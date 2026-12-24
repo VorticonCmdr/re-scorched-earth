@@ -21,6 +21,10 @@ extern int   g_sound_on;        /* 0xef46 */
 extern int   g_pal_r;           /* 0xdd4c */
 extern int   g_pal_g;           /* 0xdd4e */
 extern int   g_pal_b;           /* 0xdd50 */
+extern int   g_falling_dirt_cfg; /* 0x5158 */
+extern int   g_dirt_settling;   /* 0x50ec */
+
+struct shield { char _pad[0x18]; int active; };
 
 extern void *malloc(unsigned size);
 extern void  compute_arc(int x, int a, int r, int b, int *lo, int *hi);  /* 0x3dcc:00a1 */
@@ -34,6 +38,8 @@ extern void  wait_retrace(void);      /* 0x21e6:0220 */
 extern void  redraw_shields(void);    /* 0x262c:029f */
 extern void  reset_dirt_scan(void);   /* 0x1a1e:0107 */
 extern void  recolor_landscape(void); /* 0x3912:0465 */
+extern int   iter_shields(int *state, struct shield **objptr); /* 0x2a16:1606 */
+extern void  redraw_one_shield(struct shield *obj);            /* 0x3191:06ca */
 
 /* alloc_dirt_columns (262c:000c): allocate the three screen-width int arrays
  * that drop_dirt fills. */
@@ -106,4 +112,40 @@ void earth_disrupter_hit()
     redraw_shields();
     reset_dirt_scan();
     return recolor_landscape();
+}
+
+/* settle_dirt (262c:0238): once per frame, maybe start a round of dirt
+ * settling -- always when the config is 100%, otherwise at random with the
+ * configured probability, provided a round is not already in progress. */
+void settle_dirt()
+{
+    recolor_landscape();
+    if (g_falling_dirt_cfg == 0)
+        return;
+    if (g_dirt_alloc_flag != 0)
+        alloc_dirt_columns();
+    if (g_dirt_min_x > g_dirt_max_x)
+        return;
+    if (g_falling_dirt_cfg == 0x64 ||
+        (g_dirt_settling == 0 && game_rand(0x64) < g_falling_dirt_cfg)) {
+        g_dirt_settling = 1;
+        redraw_shields();
+        reset_dirt_scan();
+        recolor_landscape();
+    }
+    return;
+}
+
+/* redraw_shields (262c:029f): iterate the active shields and redraw each one
+ * whose active flag (+0x18) is set. */
+void redraw_shields()
+{
+    int state;
+    struct shield *obj;
+
+    state = 0;
+    while (iter_shields(&state, &obj)) {
+        if (obj->active != 0)
+            redraw_one_shield(obj);
+    }
 }
