@@ -76,6 +76,7 @@ masked; **every non-relocation byte must match exactly.**
 
 | Module (seg) | Functions | Status |
 |---|---|---|
+| quote (`3bf3`) | 2 | **2/2 byte-exact**: `random_quote`, `quote_author`. Sits immediately before random; `quote_author`'s trailing epilogue occupies `3bf9:0000..0003`. Table `g_quotes[15]` (`struct {char *text, *author;}`, 8-byte stride) at DGROUP `0x5864`. |
 | random (`3bf9`) | 8 | 7/8 byte-exact: `random_init`, `random_raw`, `random_unit`, `pick_weighted`, `normalize_weights`, `random_gauss`, `random_below`. `random_direction` is byte-exact for its whole 151-byte body but emits **one extra dead epilogue** (see below). |
 
 Codegen rules learned: a trailing explicit `return;` emits a dead second
@@ -102,8 +103,18 @@ pairs). Our BC++ 4.00 (Dec 1993) emits:
   (`random_direction`): it emits the return inline *plus* the canonical end
   epilogue *plus* the dead one.
 
-The original has 2 pairs here, i.e. it does **not** add the redundant inline
-epilogue for single-path returns. Adding `return;` gives 3 pairs, removing it
+Observed epilogue-pair counts (1 pair = `leave;retf` or `pop..;retf` once):
+
+| path to return | value-returning | void |
+|---|---|---|
+| no explicit return (falls off) | — | 1 (`random_init`) |
+| convergent (>=2 edges merge) | 1 (`random_quote`) | 2 (`normalize`, `gauss`) |
+| single straight-line `return` | 2 (`random_raw`, `quote_author`) | **3** (`random_direction`) |
+
+So a void function gets **one more dead pair** than the equivalent
+value-returning one. Every cell matches the original EXCEPT void single-path
+(`random_direction`): the original has 2 pairs there, our compilers emit 3. It
+does **not** add the redundant inline epilogue for void single-path returns. Adding `return;` gives 3 pairs, removing it
 gives 1 — **no source form yields 2**: tried do/while + return, no return,
 `for(;;)`+`if`+return, bare block, early-return convergence, int/double/void
 return types, position (direction as last function), and `-O` (which rewrites
