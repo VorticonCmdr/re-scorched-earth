@@ -44,6 +44,37 @@ def disasm(seg, off, length):
     return "\n".join(out)
 
 
+def disasm_fp(seg, off, length):
+    """Disassemble, translating Borland FP-emulator INT 34h-3Dh back to the
+    real 8087 instruction (ESC D8-DF). INT 34h+n carries ESC D8+n; the emulated
+    form is 'CD 3x <modrm...>' = (fp_len + 1) bytes."""
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_16
+    md = Cs(CS_ARCH_X86, CS_MODE_16)
+    code = read(seg, off, length)
+    out = []
+    i = 0
+    while i < len(code):
+        b = code[i]
+        if b == 0xCD and i + 1 < len(code) and 0x34 <= code[i + 1] <= 0x3B:
+            esc = 0xD8 + (code[i + 1] - 0x34)
+            fpbytes = bytes([esc]) + code[i + 2:i + 2 + 15]
+            insn = next(md.disasm(fpbytes, 0), None)
+            if insn:
+                emulen = insn.size + 1
+                raw = code[i:i + emulen]
+                out.append("%04x:%04x  %-14s %-8s %s   ; emu" %
+                           (seg, off + i, raw.hex(), insn.mnemonic, insn.op_str))
+                i += emulen
+                continue
+        insn = next(md.disasm(code[i:i + 15], off + i), None)
+        if insn is None:
+            out.append("%04x:%04x  %02x   (bad)" % (seg, off + i, b)); i += 1; continue
+        out.append("%04x:%04x  %-14s %-8s %s" %
+                   (seg, insn.address, insn.bytes.hex(), insn.mnemonic, insn.op_str))
+        i += insn.size
+    return "\n".join(out)
+
+
 def main():
     cmd = sys.argv[1]
     if cmd == "faddr":
@@ -60,6 +91,9 @@ def main():
     elif cmd == "dis":
         seg, off = parse_addr(sys.argv[2]); n = int(sys.argv[3], 0)
         print(disasm(seg, off, n))
+    elif cmd == "disfp":
+        seg, off = parse_addr(sys.argv[2]); n = int(sys.argv[3], 0)
+        print(disasm_fp(seg, off, n))
     else:
         print(__doc__); sys.exit(1)
 

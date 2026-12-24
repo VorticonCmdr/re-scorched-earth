@@ -74,7 +74,13 @@ masked; **every non-relocation byte must match exactly.**
 
 | Module (seg) | Functions | Status |
 |---|---|---|
-| random (`3bf9`) | 8 | `random_init`, `random_raw` byte-exact (243 bytes, 0x04-0xf6); 6 FP/other TODO |
+| random (`3bf9`) | 8 | 5/8 byte-exact: `random_init`, `random_raw`, `random_unit`, `pick_weighted`, `normalize_weights`. TODO: `random_gauss`, `random_direction`, `random_below` |
+
+Codegen rules learned: a trailing explicit `return;` in a void function emits a
+dead second epilogue (`leave; retf`); value-returning functions get it anyway.
+FP is the Borland emulator (INT 34h-3Dh = ESC D8-DF); `tools/exe.py disfp`
+translates it back. Float constants: `rand()` is divided by `32767.0f`
+(RAND_MAX), the R250 word by `65535.0f`.
 
 Verify as a **whole translation unit**, not isolated functions: BC4's register
 allocation depends on TU context (`random_init` compiled alone was 143 bytes;

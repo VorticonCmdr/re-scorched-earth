@@ -68,3 +68,65 @@ unsigned int random_raw(void)
         g_random_index++;
     return r;
 }
+
+/* random_unit (3bf9:00f7): an R250 step scaled to the range 0.0 .. 1.0.
+ * The step is inlined (not a call to random_raw). BYTE-EXACT. */
+double random_unit(void)
+{
+    int k2;
+    unsigned int r;
+
+    if (g_random_index >= 147)
+        k2 = g_random_index - 147;
+    else
+        k2 = g_random_index + 103;
+    r = g_rand_table[g_random_index] ^ g_rand_table[k2];
+    g_rand_table[g_random_index] = r;
+    if (g_random_index >= 249)
+        g_random_index = 0;
+    else
+        g_random_index++;
+    return r / 65535.0f;
+}
+
+/* pick_weighted (3bf9:0165): pick an index 0..n-1 with probability given by
+ * the weights w[] (which must sum to 1; see normalize_weights).  BYTE-EXACT.
+ *
+ * Bug (documented, preserved): i is incremented after the subtraction, so the
+ * returned index is one past the bucket actually chosen. Only moron_buy uses
+ * this, which is why the Moron buys the wrong items. */
+int pick_weighted(int n, double *w)
+{
+    int i;
+    double remaining;
+
+    i = 0;
+    remaining = rand() / 32767.0f;
+    while (remaining > 0.0 && i < n) {
+        remaining -= *w++;
+        i++;
+    }
+    if (i >= n)
+        i = n - 1;
+    return i;
+}
+
+/* normalize_weights (3bf9:01d5): scale w[0..n-1] so they sum to 1.  If the
+ * sum is not positive, w[0] is set to 1 instead (when n > 0).  BYTE-EXACT. */
+void normalize_weights(int n, double *w)
+{
+    int i;
+    double sum;
+
+    sum = 0.0;
+    for (i = 0; i < n; i++)
+        sum += w[i];
+    if (sum > 0.0) {
+        sum = 1.0 / sum;
+        for (i = 0; i < n; i++)
+            w[i] = w[i] * sum;
+    } else if (n > 0) {
+        w[0] = 1.0;
+    }
+    return;
+}
