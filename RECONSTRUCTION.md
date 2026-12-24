@@ -14,7 +14,9 @@ protected-mode programs, so **emu2 cannot run them**; they run through the
 `toolchain/` (gitignored):
 
 - `toolchain/dos/` is the DOS `C:` drive: `BC4/BIN`, `BC4/INCLUDE`, `BC4/LIB`
-  (copied from the ISO) and `WORK/` (build scratch).
+  (from `BORLANDC40.ISO`), `BC45/BIN|INCLUDE|LIB` (from `BORLANDC_45.ISO`,
+  BC++ 4.5, Nov 1994) and `WORK/` (build scratch). `WORK/RUN.BAT` builds with
+  4.00, `WORK/RUN45.BAT` with 4.5. So far they produce byte-identical output.
 - Mount it once per bridge session (`drive_mount C -> .../toolchain/dos`).
   Because `C:` is a host directory, write sources from the host and read
   `.obj`/logs back from the host; only execution goes through DOSBox.
@@ -101,14 +103,24 @@ pairs). Our BC++ 4.00 (Dec 1993) emits:
   epilogue *plus* the dead one.
 
 The original has 2 pairs here, i.e. it does **not** add the redundant inline
-epilogue for single-path returns. This is almost certainly a later BC4 patch
-(4.02 / 4.5; the shipped EXE is June 1995, our BCC is 4.00). Adding `return;`
-gives 3 pairs, removing it gives 1 — **no source form yields 2** under BC 4.00,
-so this cannot be fixed in the C; it needs the exact compiler build. It recurs
-for every single-path FP-ending function, so it must be resolved (obtain BC++
-4.02/4.5) before a full byte-exact link is possible. `random_direction` is kept
-in its correct C form (`do/while` + `return;`); only the trailing 2 bytes and
-`random_below`'s resulting position differ from the original.
+epilogue for single-path returns. Adding `return;` gives 3 pairs, removing it
+gives 1 — **no source form yields 2**: tried do/while + return, no return,
+`for(;;)`+`if`+return, bare block, early-return convergence, int/double/void
+return types, position (direction as last function), and `-O` (which rewrites
+the other functions and is wrong).
+
+**Not a 4.0-vs-4.5 difference.** We now have BC++ 4.00 (Dec 1993) and BC++ 4.5
+(Nov 1994) side by side under `toolchain/dos/BC4` and `toolchain/dos/BC45`.
+They produce **byte-identical** output for this whole module: all 7 functions
+exact, and both give `random_direction` the same 3 pairs. So the extra dead
+epilogue is reproduced by both Borland compilers and the shipped June-1995 EXE
+has it differently. The 7 matching functions don't exercise this exact case
+(they are convergent, value-returning, or no-return), so they can't distinguish
+the compilers. The cause is still open: a 1995 patch level (4.51/4.52), a build
+detail, or a source idiom not yet found. It recurs for every single-path
+FP-ending function, so it must be resolved before a full byte-exact link.
+`random_direction` is kept in its correct C form (`do/while` + `return;`); only
+its trailing 2 bytes and `random_below`'s resulting position differ.
 
 Verify as a **whole translation unit**, not isolated functions: BC4's register
 allocation depends on TU context (`random_init` compiled alone was 143 bytes;
