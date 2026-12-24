@@ -28,12 +28,13 @@ int find_dirt_gap();   /* defined below; called forward by find_hanging_dirt */
  * look for a dirt run with sky under it. */
 int find_hanging_dirt(int x, int col)
 {
-    int y;
+    register int y;
+    register unsigned p;
 
     y = g_field_top;
     if (g_is_cavern) {
-        while ((*g_get_pixel)(x, y) < 0x69)
-            y++;
+        for (; (p = (*g_get_pixel)(x, y)) < 0x69; y++)
+            ;
         if (y >= g_field_bottom)
             return 0;
     }
@@ -45,10 +46,10 @@ int find_hanging_dirt(int x, int col)
  * g_dirt_columns[0]/[1] at index col and return 1, else return 0. */
 int find_dirt_gap(int x, int start_y, int col)
 {
-    int top_pixel;   /* bp-4 */
-    int gap_pixel;   /* bp-2 */
-    int y;           /* si   */
-    int d;           /* di   */
+    int top_pixel;        /* bp-4 */
+    int gap_pixel;        /* bp-2 */
+    register int y;       /* si   */
+    register int d;       /* di   */
 
     for (y = start_y; y < g_field_bottom; ) {
         top_pixel = (*g_get_pixel)(x, y);
