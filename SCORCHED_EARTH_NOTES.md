@@ -36,19 +36,27 @@ A picture stored as columns, 4 bits per pixel. All ten shipped files decode to e
 | Offset | Size | Meaning |
 |---|---|---|
 | 0 | 4 | `4D 54 BE EF` ("MT", BE, EF) |
-| 4 | 2 | `00 01`, probably a version; not checked by the loader |
+| 4 | 2 | 0x0100 in all files, probably format version 1.0; never read by the game |
 | 6 | 2 | Width in columns |
 | 8 | 2 | Height of the shortest column |
 | 10 | 2 | Height of the tallest column |
 | 12 | 2 | Number of colours, always 16 |
-| 14 | 2 | File size − 24, low 16 bits only |
+| 14 | 2 | File size − 24, low 16 bits only; never read by the game |
 | 16 | 2 | Index of the colour also used as the general dirt colour, always 0 |
 | 18 | 2 | Bit mask of the colours used for loose dirt; 0 means the general dirt colour |
-| 20 | 4 | Not used by the loader |
+| 20 | 4 | Never read by the game. Probably a leftover memory pointer, see below |
 | 24 | 48 | Palette: 16 × red, green, blue, 0–255 (the game divides by 4 for VGA) |
 | 72 | … | Columns, left to right |
 
 Each column is a word `n`, then `(n+1)/2` bytes holding `n` pixels **from the bottom up**, low nibble first. Everything above the column is sky.
+
+**Bytes 20–23** look like a DOS far pointer (offset, segment) that the author's conversion program wrote out by accident with the rest of its header. This is a guess from the values: nine of the ten files have the same offset with one of two segments, as if made in batches.
+
+| Files | Segment:offset |
+|---|---|
+| ICE001, ICE002, ROCK001, ROCK002 | 38fb:29fc |
+| ICE003, ROCK003, ROCK004, ROCK005, SNOW001 | 1f31:29fc |
+| ROCK006 | 4799:0c90 |
 
 - A picture wider than the field is cropped at a random position. A narrower one is mirrored back and forth to fill it.
 - **Only the ten shipped files load.** `3c44:0676` compares name and exact size with a built-in list at `5f38:5f04`, so custom mountains need a patched EXE.
@@ -227,13 +235,27 @@ From the 7th bounce on, each bounce also loses a further 20%, so shots lose spee
 - Falling costs 2 health per pixel without a parachute. With `DAMAGE_TANKS_ON_IMPACT` it is taken on landing, otherwise during the fall.
 - A shield takes damage until its energy is used up. The rest reaches the tank.
 
-| Shield | Energy |
-|---|---|
-| Mag Deflector | 55 |
-| Shield | 100 |
-| Force Shield | 100 |
-| Heavy Shield | 150 |
-| Super Mag | 200 |
+| Number (`kind`) | Shield | Energy | Radius | `flags` |
+|---|---|---|---|---|
+| 0 | None |  |  | 0 |
+| 1 | Mag Deflector | 55 | 16 | 2 |
+| 2 | Shield | 100 | 15 | 0 |
+| 3 | Force Shield | 100 | 15 | 1 |
+| 4 | Heavy Shield | 150 | 16 | 0 |
+| 5 | Super Mag | 200 | 16 | 4 |
+
+`kind` is only the shield's own number, used by the menus. `flags` decides what happens to an enemy shot:
+
+| Flag | Effect | Used by |
+|---|---|---|
+| none | The shot explodes on the shield, which loses 10 [live] | Shield, Heavy Shield |
+| 1 | The shot bounces off with 70% of its speed. The shield loses speed / 100 [live] | Force Shield |
+| 2, 4 | Magnetic, see below. The game always tests both together | Mag Deflector (2), Super Mag (4) |
+| 8 | **Teleport:** the shot reappears at a random place with random speed and direction. The shield loses 10 [live, after setting the flag by hand] | None |
+
+Flag 8 is a finished shield type that no item uses, so it never appears in the game.
+
+A shot that reaches the Mag Deflector's outline passes through it. Your own shield does not stop your own shots.
 
 The Mag Deflector and Super Mag push shots upward if they pass above the tank within 15 columns either side.
 
@@ -326,7 +348,7 @@ damage = trunc((radius - distance) * 100 / radius) * (weapon index + 1)
 
 Anything above 100 becomes 110, enough to destroy a healthy tank. So a Baby Missile does up to 100, and all stronger weapons are deadly over a growing part of their radius. With wrap-around walls the shorter way round counts. All 48 blast cases I tested matched.
 
-- A direct hit destroys an unshielded tank. A shield loses 10 instead.
+- A direct hit destroys an unshielded tank. A shield loses 10 instead, but see the shield flags in section 3.
 - Radii are multiplied by the explosion scale: 0.5, 0.75 or 1 at 320 pixels wide, and 1, 2 or 3 at higher resolutions. Dirt weapons are not scaled.
 
 ### Weapon by weapon
@@ -398,6 +420,6 @@ All seven are visible in the machine code.
 
 ## 7. Not known or not tested
 
-- Unused or unexplained fields: bytes 4–5 and 20–23 of mountain files, and the `kind` and `flags` fields of the shield table.
+- The origin of bytes 4–5 and 20–23 of mountain files is a guess. The game never reads them.
 - Only read, not tried: team scoring, Greedy ranking, Chooser, and Cyborg's choice between several enemies.
 - Simultaneous and synchronous play, team rules beyond scoring, sound and the menus were not studied.
