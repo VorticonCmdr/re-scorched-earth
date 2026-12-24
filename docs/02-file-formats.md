@@ -64,14 +64,14 @@ Text, `KEY=value`, written by the game. It is not in `game/` until the settings 
 | `SKY` | Random | |
 | `MAX_WIND`, `CHANGING_WIND` | 200, off | |
 | `HOSTILE_ENVIRONMENT` | on | |
-| `LAND1`, `LAND2` | 20, 20 | Bumpiness and slope |
-| `FLATLAND`, `RANDOM_LAND` | off | |
+| `LAND1`, `LAND2` | 20, 20 | Bumpiness and slope. **No effect** [live], see [Bugs](15-bugs.md) |
+| `FLATLAND`, `RANDOM_LAND` | off | No effect either |
 | `MTN_PERCENT` | 20 | Chance of a scanned mountain |
 | `FAST_COMPUTERS` | off | |
 | `TALKING_TANKS` | off | off, `computers`, `all` |
 | `TALK_PROBABILITY`, `TALK_DELAY` | 100, 18 | |
 | `ATTACK_COMMENTS`, `DIE_COMMENTS` | `talk1.cfg`, `talk2.cfg` | |
-| `PLAY_MODE` | first entry | |
+| `PLAY_MODE` | first entry | See [Play modes](08-modes-teams-rankings.md) |
 | `STATUS_BAR` | off | |
 | `PLAY_ORDER`, `TEAM_MODE` | first entry | |
 | `ARMS` | 4 | Highest arms level on sale |

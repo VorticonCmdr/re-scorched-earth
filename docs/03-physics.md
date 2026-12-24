@@ -65,6 +65,8 @@ Tripling the firing delay and tripling the measured machine speed gave exactly t
 | Spring | × −2 |
 | Concrete | The shot explodes |
 
+The table holds for the sides. At the floor only Rubber and Spring bounce; elsewhere the shot explodes. None and Wrap-around have no ceiling.
+
 From the 7th bounce on, each bounce also loses a further 20%, so shots lose speed even off Rubber walls. Random picks one of the six types per round. Erratic picks again after every shot.
 
 ## Health, shields and falling
