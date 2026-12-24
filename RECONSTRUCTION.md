@@ -77,7 +77,8 @@ masked; **every non-relocation byte must match exactly.**
 | Module (seg) | Functions | Status |
 |---|---|---|
 | quote (`3bf3`) | 2 | **2/2 byte-exact**: `random_quote`, `quote_author`. Sits immediately before random; `quote_author`'s trailing epilogue occupies `3bf9:0000..0003`. Table `g_quotes[15]` (`struct {char *text, *author;}`, 8-byte stride) at DGROUP `0x5864`. |
-| random (`3bf9`) | 8 | 7/8 byte-exact: `random_init`, `random_raw`, `random_unit`, `pick_weighted`, `normalize_weights`, `random_gauss`, `random_below`. `random_direction` is byte-exact for its whole 151-byte body but emits **one extra dead epilogue** (see below). |
+| random (`3bf9`) | 8 | 7/8 byte-exact: `random_init`, `random_raw`, `random_unit`, `pick_weighted`, `normalize_weights`, `random_gauss`, `random_below`. `random_direction` is byte-exact for its whole 151-byte body but emits **one extra dead epilogue** (see below; likely fixed by the K&R-`int` finding, re-verify). |
+| timer (`4b59`) | 3 | **3/3 byte-exact** (source level): `timer_isr` (`void interrupt`), `timer_restore` (`int`), `timer_set_rate` (`int`). Fast 8253 PIT / IRQ0 driver. The one OBJ byte that differs in `timer_restore` is TLINK's far-call optimization (see below), not a source diff. Key: `timer_restore`/`timer_set_rate` are **K&R implicit `int`** (value-returning); `n` is **unsigned** (`ja`/`jbe`, zero-extend for `0x10000L/n`); `timer_restore` is literally `return timer_set_rate(0);`. Globals (DGROUP): `g_timer_old` far-ptr `ee70`, `g_timer_count` `ee74`, `g_timer_reload` `ee76`, `g_timer_ticks` `ee78`. Lib calls: `_dos_getvect`/`_dos_setvect`(8), `_chain_intr`, `atexit`, `LDIV@`. |
 
 Codegen rules learned: a trailing explicit `return;` emits a dead second
 epilogue (`leave; retf`); value-returning functions get it anyway. FP is the
@@ -89,7 +90,44 @@ double literals narrow to `m32real` loads, negated `-2.0` stays `m64real`);
 Local-variable stack slots follow **declaration order** (first declared gets the
 `[bp-8]` slot): `random_gauss` needs `double s, v1, v2, result;` in that order.
 
-### Open blocker: dead-epilogue count on straight-line returns
+### Link-time far-call optimization (TLINK)
+
+A call to another function **in the same module** that is a **backward**
+reference (callee defined earlier in the file) is emitted by BCC directly as
+the same-segment far-call form `push cs; call near rel16` (e.g.
+`random_below -> random_raw`), so it already matches the EXE in the OBJ. A
+**forward** reference (callee defined later, e.g. `timer_restore ->
+timer_set_rate`) is emitted as a real far `CALL` (`9a off seg`, with a segment
+fixup) in the OBJ; **TLINK rewrites it** to `nop; push cs; call near rel16`
+(the leading `nop` pads it back to 5 bytes so no fixup shifts) when it finds
+the target in the same segment. So for a forward intra-module call the OBJ byte
+at the opcode differs from the EXE by exactly one byte (`9a` vs `90`) plus the
+masked fixup bytes — this is expected and resolves at link time; it is **not** a
+source difference.
+
+### Dead-epilogue count -- resolved: functions are K&R implicit `int`
+
+The original is **K&R-era C**: most functions are declared with **implicit
+`int`** return (no `void`), even when they return nothing useful. The return
+type changes the epilogue codegen, and matching it is what fixes the
+"dead-epilogue" mismatches. Confirmed on the timer module:
+
+- A **value-returning** function whose final `return` carries a value already
+  in `ax` (e.g. `return timer_set_rate(0);`, the callee's result) emits the
+  **2-pair** straight-line epilogue with **no `mov ax`** before it — exactly the
+  shape seen in the EXE. A `void` version cannot produce this.
+- `n` parameters that drive `cmp ...; ja/jbe` (unsigned) and zero-extended long
+  division are **`unsigned`**, not `int` (which would give `jg/jle` + `cdq`).
+- An explicit trailing `return;` is still needed to emit the convergent `eb 00`
+  merge jump before the shared epilogue (both timer_isr and timer_set_rate).
+
+So `random_direction`'s "extra dead epilogue" is almost certainly the same
+issue: it is really an implicit-`int` function, not `void`. **Re-verify
+`random_direction` as K&R `int`** (and check whether its two trailing `*x=`/`*y=`
+stores plus an implicit/explicit return land on 2 pairs). The historical
+void-based analysis below is kept for reference.
+
+### Historical: dead-epilogue count on straight-line returns (pre-resolution)
 
 `random_direction` exposes a **compiler patch-level difference**. The original
 keeps exactly one dead epilogue (`...fstp; fwait; leave;retf; leave;retf`, 2
