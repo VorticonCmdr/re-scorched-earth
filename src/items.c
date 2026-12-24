@@ -1,30 +1,58 @@
-/* items.c -- shop item table lookups (Ghidra segment 26b3).
+/* items.c -- shop item table: lookups and one-time setup (Ghidra segment 26b3).
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
  *     BCC -c -ml -N items.c      (this module HAS the stack check -> -N on)
  *
- * The 48 shop items live in g_weapons[] (DGROUP 0x11f6, stride 0x34); each
- * entry begins with a far char* name and has an "available" flag at +0x20.
+ * The 48 shop items live in g_weapons[] (DGROUP 0x11f6, stride 0x34).  Each
+ * entry begins with a far char* name; an int price at +8; a far pointer at
+ * +0x0a that is non-null for a weapon and null for an accessory; two far
+ * function pointers at +0x10 and +0x14; and an "available" flag at +0x20.
  * g_item_count (0x1bb6) is 48.  Names are matched with the far string compare
  * at 0:581d (returns 0 on a match).
  *
- * Only the first two functions (disable_item, find_item) are reconstructed so
- * far; setup_items and set_item_names remain.
+ * Reconstructed so far: disable_item, find_item, setup_items.  set_item_names
+ * (26b3:03d5) remains.
  */
 
 struct weapon {
-    char *name;        /* +0x00: far pointer to the item's name              */
-    char  _pad0[0x1c]; /* +0x04 .. +0x1f                                     */
-    int   available;   /* +0x20: cleared to disable the item                 */
-    char  _pad1[0x12]; /* +0x22 .. +0x33  (entry is 0x34 bytes)              */
+    char *name;          /* +0x00: far pointer to the item's name            */
+    char  _pad0[4];      /* +0x04 .. +0x07                                   */
+    int   price;         /* +0x08                                            */
+    char *ptr_a;         /* +0x0a: non-null for a weapon, null for accessory */
+    char  _pad1[2];      /* +0x0e .. +0x0f                                   */
+    void (*fn1)();       /* +0x10: far function pointer                      */
+    void (*fn2)();       /* +0x14: far function pointer                      */
+    char  _pad2[8];      /* +0x18 .. +0x1f                                   */
+    int   available;     /* +0x20: cleared to disable the item               */
+    char  _pad3[0x12];   /* +0x22 .. +0x33  (entry is 0x34 bytes)            */
 };
 
 extern struct weapon g_weapons[];   /* 0x11f6 */
 extern int g_item_count;            /* 0x1bb6 */
+extern int g_items_dirty;           /* 0x1bb8 */
+extern int g_weapon_count;          /* 0xe4f0 */
+extern int g_accessory_count;       /* 0xe4f2 */
 
-extern int  item_name_cmp(char *a, char *b);                  /* 0:581d */
+extern char *g_item_names[];        /* name table, filled by set_item_names   */
+extern int   g_special[];           /* 0xd546: cached special-item indices    */
+
+struct method { char _pad[0x0e]; int item_index; };
+extern struct method *g_method_ptrs[];   /* 0x61d0 */
+
+extern int cfg_arms;                /* 0x518a */
+extern int cfg_useless_items;       /* 0x50fe */
+extern int cfg_suspend_dirt_inv;    /* 0x5158 */
+extern int cfg_tunnelling;          /* 0x513a */
+extern int cfg_trace;               /* 0x5168 */
+extern int cfg_falling_tanks;       /* 0x5162 */
+extern int cfg_play_mode;           /* 0x5188 */
+
+extern int  item_name_cmp(char *a, char *b);                     /* 0:581d */
 extern int  report_error(char *msg, int a, int b, char *detail); /* 0:1d0b:0108 */
+extern void prepare_item_table(void);                            /* 0x24e0:0073 */
+extern void item_fire_fn();                                      /* 0x3bac:0000 */
+extern void item_draw_fn();                                      /* 0x25d5:041b */
 
 /* disable_item (26b3:0002): find the item whose name matches and clear its
  * available flag. */
@@ -51,4 +79,84 @@ int find_item(char *name)
 
     report_error("item", 0x37, 0, "find_item");
     return -1;
+}
+
+/* setup_items (26b3:00a4): once after the market loads, split weapons from
+ * accessories, cache the special items by name, install two weapons' fire/draw
+ * functions, set availability from price, then disable items per the config. */
+void setup_items(void)
+{
+    int i;
+
+    if (g_items_dirty != 0) {
+        g_items_dirty = 0;
+
+        for (i = 0; i < g_item_count; i++)
+            if (g_weapons[i].ptr_a == 0)
+                break;
+        g_weapon_count = i;
+        g_accessory_count = g_item_count - g_weapon_count;
+
+        prepare_item_table();
+
+        g_special[0]  = find_item(g_item_names[5]);
+        g_special[1]  = g_weapon_count - 1;
+        g_special[2]  = find_item(g_item_names[29]);
+        g_special[3]  = find_item(g_item_names[30]);
+        g_special[4]  = find_item(g_item_names[31]);
+        g_special[5]  = find_item(g_item_names[32]);
+        g_special[6]  = find_item(g_item_names[33]);
+        g_special[7]  = find_item(g_item_names[34]);
+        g_special[8]  = find_item(g_item_names[35]);
+        g_special[9]  = find_item(g_item_names[37]);
+        g_special[10] = find_item(g_item_names[38]);
+        g_special[11] = find_item(g_item_names[42]);
+        g_special[12] = find_item(g_item_names[43]);
+        g_special[13] = find_item(g_item_names[44]);
+        g_special[14] = find_item(g_item_names[46]);
+        g_special[15] = find_item(g_item_names[47]);
+        g_special[16] = find_item(g_item_names[48]);
+
+        g_method_ptrs[0]->item_index = g_special[9];
+        g_method_ptrs[1]->item_index = g_special[10];
+        g_method_ptrs[2]->item_index = g_special[11];
+        g_method_ptrs[3]->item_index = g_special[12];
+        g_method_ptrs[4]->item_index = g_special[13];
+
+        i = find_item(g_item_names[0]);
+        g_weapons[i].fn1 = item_fire_fn;
+        g_weapons[i].fn2 = item_draw_fn;
+        i = find_item(g_item_names[1]);
+        g_weapons[i].fn1 = item_fire_fn;
+        g_weapons[i].fn2 = item_draw_fn;
+    }
+
+    for (i = 0; i < g_item_count; i++)
+        if (g_weapons[i].price > cfg_arms)
+            g_weapons[i].available = 0;
+        else
+            g_weapons[i].available = 1;
+
+    if (cfg_useless_items == 0) {
+        if (cfg_suspend_dirt_inv == 0x64)
+            disable_item(g_item_names[26]);
+        if (cfg_tunnelling == 0)
+            disable_item(g_item_names[48]);
+        if (cfg_trace != 0)
+            disable_item(g_item_names[5]);
+        if (cfg_falling_tanks == 0)
+            disable_item(g_item_names[34]);
+        if (cfg_play_mode == 1) {
+            disable_item(g_item_names[47]);
+            disable_item(g_item_names[48]);
+            disable_item(g_item_names[29]);
+            disable_item(g_item_names[30]);
+            disable_item(g_item_names[31]);
+            disable_item(g_item_names[32]);
+            disable_item(g_item_names[33]);
+        }
+        if (cfg_play_mode == 2)
+            disable_item(g_item_names[46]);
+    }
+    return;
 }
