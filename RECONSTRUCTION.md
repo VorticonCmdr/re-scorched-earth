@@ -121,11 +121,26 @@ type changes the epilogue codegen, and matching it is what fixes the
 - An explicit trailing `return;` is still needed to emit the convergent `eb 00`
   merge jump before the shared epilogue (both timer_isr and timer_set_rate).
 
-So `random_direction`'s "extra dead epilogue" is almost certainly the same
-issue: it is really an implicit-`int` function, not `void`. **Re-verify
-`random_direction` as K&R `int`** (and check whether its two trailing `*x=`/`*y=`
-stores plus an implicit/explicit return land on 2 pairs). The historical
-void-based analysis below is kept for reference.
+This fixes every **value-returning** function (the whole timer module is
+byte-exact). It does **not** fix `random_direction`, which was re-tested as
+K&R `int`: with the do/while body fixed (the `jb` loop-back must match), the
+only knobs are the return type and the trailing statement, and the measured
+module length (oracle: 1200 bytes, `3bf9:0004..04b3`) gives
+
+| form | pairs | module len |
+|---|---|---|
+| void / int, no `return` (falls off) | 1 | 1198 (2 short) |
+| void / int, bare `return;` | 3 | 1202 (2 long) |
+| int, `return <value already in ax>` | **2** | — (needs a value; none available) |
+
+`random_direction`'s tail is pure FP stores (`*x=a/len2; *y=b/len2;`), so there
+is no int value sitting in `ax` to return, and the 2-pair form is unreachable.
+It is therefore a **genuine void single-straight-line codegen difference**: the
+shipped 1995 compiler emits 2 pairs where BC++ 4.00/4.5 emit 1 or 3. The timer
+functions only matched because they are value-returning (`return
+timer_set_rate(0);`). This is the one residual class; it needs the exact 1995
+BC4 patch (4.51/4.52) or an unfound idiom. Kept as `void ... return;` (3 pairs,
+body byte-exact). The historical analysis below is kept for reference.
 
 ### Historical: dead-epilogue count on straight-line returns (pre-resolution)
 
