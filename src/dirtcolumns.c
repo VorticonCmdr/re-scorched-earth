@@ -149,3 +149,19 @@ void redraw_shields()
             redraw_one_shield(obj);
     }
 }
+
+/* bit_width (262c:02e5): number of bits needed to hold x, i.e. how many right
+ * shifts reduce it to zero.  A leaf helper used by the distance/magnitude
+ * lookup that follows it. */
+unsigned bit_width(x)
+unsigned x;
+{
+    unsigned n;
+
+    n = 0;
+    while (x) {
+        x >>= 1;
+        n++;
+    }
+    return n;
+}
