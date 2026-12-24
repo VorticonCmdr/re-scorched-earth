@@ -11,8 +11,7 @@
  * g_item_count (0x1bb6) is 48.  Names are matched with the far string compare
  * at 0:581d (returns 0 on a match).
  *
- * Reconstructed so far: disable_item, find_item, setup_items.  set_item_names
- * (26b3:03d5) remains.
+ * Reconstructed: disable_item, find_item, setup_items, set_item_names (all four).
  */
 
 struct weapon {
@@ -159,4 +158,58 @@ void setup_items(void)
             disable_item(g_item_names[46]);
     }
     return;
+}
+
+/* set_item_names (26b3:03d5): copy each item's name pointer from the name table
+ * (g_item_names) into g_weapons[].name.  Unrolled, one assignment per item. */
+void set_item_names(void)
+{
+    g_weapons[0].name = g_item_names[0];
+    g_weapons[1].name = g_item_names[1];
+    g_weapons[2].name = g_item_names[2];
+    g_weapons[3].name = g_item_names[3];
+    g_weapons[4].name = g_item_names[4];
+    g_weapons[5].name = g_item_names[5];
+    g_weapons[6].name = g_item_names[6];
+    g_weapons[7].name = g_item_names[7];
+    g_weapons[8].name = g_item_names[8];
+    g_weapons[9].name = g_item_names[9];
+    g_weapons[10].name = g_item_names[10];
+    g_weapons[11].name = g_item_names[11];
+    g_weapons[12].name = g_item_names[12];
+    g_weapons[13].name = g_item_names[13];
+    g_weapons[14].name = g_item_names[14];
+    g_weapons[15].name = g_item_names[15];
+    g_weapons[16].name = g_item_names[16];
+    g_weapons[17].name = g_item_names[17];
+    g_weapons[18].name = g_item_names[18];
+    g_weapons[19].name = g_item_names[19];
+    g_weapons[20].name = g_item_names[20];
+    g_weapons[21].name = g_item_names[21];
+    g_weapons[22].name = g_item_names[22];
+    g_weapons[23].name = g_item_names[23];
+    g_weapons[24].name = g_item_names[24];
+    g_weapons[25].name = g_item_names[25];
+    g_weapons[26].name = g_item_names[26];
+    g_weapons[27].name = g_item_names[27];
+    g_weapons[28].name = g_item_names[28];
+    g_weapons[29].name = g_item_names[29];
+    g_weapons[30].name = g_item_names[30];
+    g_weapons[31].name = g_item_names[31];
+    g_weapons[32].name = g_item_names[32];
+    g_weapons[33].name = g_item_names[33];
+    g_weapons[34].name = g_item_names[34];
+    g_weapons[35].name = g_item_names[35];
+    g_weapons[36].name = g_item_names[36];
+    g_weapons[37].name = g_item_names[37];
+    g_weapons[38].name = g_item_names[38];
+    g_weapons[39].name = g_item_names[39];
+    g_weapons[40].name = g_item_names[40];
+    g_weapons[41].name = g_item_names[41];
+    g_weapons[42].name = g_item_names[42];
+    g_weapons[43].name = g_item_names[43];
+    g_weapons[44].name = g_item_names[44];
+    g_weapons[45].name = g_item_names[45];
+    g_weapons[46].name = g_item_names[46];
+    g_weapons[47].name = g_item_names[47];
 }
