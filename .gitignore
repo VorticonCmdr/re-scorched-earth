@@ -2,3 +2,6 @@
 /ghidra/
 /private/
 .DS_Store
+/toolchain/
+__pycache__/
+*.pyc

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Minimal 16-bit OMF object-file reader for the reconstruction harness.
+
+Extracts, per LNAMES/SEGDEF segment, the emitted code/data bytes (from LEDATA,
+LIDATA expanded) and the byte offsets covered by FIXUPP records (relocation
+sites, which we mask when byte-comparing against the linked original).
+
+Enough of OMF for Borland C++ 4.0 .OBJ output; not a general parser.
+"""
+import sys, struct
+
+
+def records(data):
+    i = 0
+    while i < len(data):
+        rectype = data[i]
+        length = struct.unpack_from("<H", data, i + 1)[0]
+        body = data[i + 3:i + 3 + length - 1]  # last byte is checksum
+        yield rectype, body
+        i += 3 + length
+
+
+def read_index(body, p):
+    """OMF index: 1 byte if <0x80, else 2 bytes."""
+    b = body[p]
+    if b & 0x80:
+        return ((b & 0x7F) << 8) | body[p + 1], p + 2
+    return b, p + 1
+
+
+class Obj:
+    def __init__(self, data):
+        self.lnames = [""]          # 1-based
+        self.segs = []              # list of dict(name, length, data=bytearray, fixups=set)
+        self._parse(data)
+
+    def _parse(self, data):
+        cur = None
+        for rt, body in records(data):
+            if rt in (0x96,):  # LNAMES
+                p = 0
+                while p < len(body):
+                    n = body[p]; name = body[p + 1:p + 1 + n].decode("latin1")
+                    self.lnames.append(name); p += 1 + n
+            elif rt in (0x98, 0x99):  # SEGDEF (16/32)
+                attr = body[0]; p = 1
+                if (attr >> 5) & 7 == 0:   # frame/offset present if ACBP A field==0
+                    p += 3
+                if rt == 0x98:
+                    length = struct.unpack_from("<H", body, p)[0]; p += 2
+                else:
+                    length = struct.unpack_from("<I", body, p)[0]; p += 4
+                segname_i, p = read_index(body, p)
+                name = self.lnames[segname_i] if segname_i < len(self.lnames) else "?%d" % segname_i
+                self.segs.append(dict(name=name, length=length,
+                                      data=bytearray(length), fixups=set()))
+            elif rt in (0xA0, 0xA1):  # LEDATA (16/32)
+                segidx, p = read_index(body, 0)
+                if rt == 0xA0:
+                    off = struct.unpack_from("<H", body, p)[0]; p += 2
+                else:
+                    off = struct.unpack_from("<I", body, p)[0]; p += 4
+                chunk = body[p:]
+                seg = self.segs[segidx - 1]
+                seg["data"][off:off + len(chunk)] = chunk
+                cur = (segidx - 1, off, len(chunk))
+            elif rt in (0x9C, 0x9D):  # FIXUPP
+                self._fixupp(body, cur)
+
+    def _fixupp(self, body, cur):
+        if cur is None:
+            return
+        segi, ledata_off, ledata_len = cur
+        p = 0
+        while p < len(body):
+            b = body[p]
+            if b & 0x80 == 0:
+                # THREAD subrecord: bit6=D(frame/target), bits4-2=method
+                method = (b >> 2) & 7
+                p += 1
+                if method <= 2:          # F0/F1/F2 or T0/T1/T2 carry an index
+                    _, p = read_index(body, p)
+                continue
+            locat = struct.unpack_from(">H", body, p)[0]; p += 2  # big-endian in OMF
+            loc = (locat >> 10) & 0xF
+            data_off = locat & 0x3FF
+            fixdat = body[p]; p += 1
+            F = (fixdat >> 7) & 1
+            frame = (fixdat >> 4) & 7
+            T = (fixdat >> 3) & 1
+            P = (fixdat >> 2) & 1
+            targt = fixdat & 3
+            if F == 0 and frame <= 2:         # F0/F1/F2 carry a datum; F4/F5 do not
+                _, p = read_index(body, p)   # frame datum
+            if T == 0:
+                _, p = read_index(body, p)   # target datum (T0/T1/T2)
+            if P == 0:
+                p += 2                        # target displacement (16-bit)
+            # record masked byte range in the segment
+            size = {0: 1, 1: 2, 2: 2, 3: 4, 4: 1, 5: 2, 9: 4, 11: 4}.get(loc, 2)
+            base = ledata_off + data_off
+            for q in range(base, base + size):
+                self.segs[segi]["fixups"].add(q)
+
+
+def main():
+    o = Obj(open(sys.argv[1], "rb").read())
+    for s in o.segs:
+        print("SEG %-12s len=%d fixups=%d" % (s["name"], s["length"], len(s["fixups"])))
+        if len(sys.argv) > 2 and sys.argv[2] == s["name"]:
+            d = s["data"]
+            for i in range(0, len(d), 16):
+                print("%04x %s" % (i, " ".join("%02x" % x for x in d[i:i+16])))
+
+
+if __name__ == "__main__":
+    main()
