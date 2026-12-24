@@ -33,8 +33,12 @@ Baseline, confirmed byte-exact on the random module (`random_init`, `random_raw`
 BCC -c -ml -N <file>.c
 ```
 
-- `-ml` large model, `-N` stack-overflow checking (the original has the check
-  in every function: `cmp [5f38:519a],sp; ja +5; lcall far __stkcheck`).
+- `-ml` large model, `-N` stack-overflow checking (`cmp [5f38:519a],sp; ja +5;
+  lcall far F_OVERFLOW@` right after the prologue). **`-N` is per-module, not
+  universal**: random/timer/quote have the check, but the `vgacolor` module
+  (`556b`) has none, so it was built *without* `-N`. Detect it per module by
+  whether the original's functions carry the stack-check prologue; compile that
+  module to match.
 - `-Oe` (global register allocation) is **wrong**: it rewrites `random_raw`
   into 60 byte-diffs. `-O2` left the sample functions unchanged. The exact
   optimization set is still being pinned down as more functions are matched.
@@ -78,6 +82,7 @@ masked; **every non-relocation byte must match exactly.**
 |---|---|---|
 | quote (`3bf3`) | 2 | **2/2 byte-exact**: `random_quote`, `quote_author`. Sits immediately before random; `quote_author`'s trailing epilogue occupies `3bf9:0000..0003`. Table `g_quotes[15]` (`struct {char *text, *author;}`, 8-byte stride) at DGROUP `0x5864`. |
 | random (`3bf9`) | 8 | 7/8 byte-exact: `random_init`, `random_raw`, `random_unit`, `pick_weighted`, `normalize_weights`, `random_gauss`, `random_below`. `random_direction` is byte-exact for its whole 151-byte body but emits **one extra dead epilogue** (see below; likely fixed by the K&R-`int` finding, re-verify). |
+| vgacolor (`556b`) | 2 | **2/2 byte-exact** (compiled **without `-N`**): `set_vga_color` (INT 10h AX=1010h, DAC register), `set_overscan_color` (AX=1001h). Thin `int86(0x10, &r, &r)` wrappers using a `union REGS` local. Module is `556b:0005..0066`; `0000-0004` is the previous module's tail. |
 | timer (`4b59`) | 3 | **3/3 byte-exact** (source level): `timer_isr` (`void interrupt`), `timer_restore` (`int`), `timer_set_rate` (`int`). Fast 8253 PIT / IRQ0 driver. The one OBJ byte that differs in `timer_restore` is TLINK's far-call optimization (see below), not a source diff. Key: `timer_restore`/`timer_set_rate` are **K&R implicit `int`** (value-returning); `n` is **unsigned** (`ja`/`jbe`, zero-extend for `0x10000L/n`); `timer_restore` is literally `return timer_set_rate(0);`. Globals (DGROUP): `g_timer_old` far-ptr `ee70`, `g_timer_count` `ee74`, `g_timer_reload` `ee76`, `g_timer_ticks` `ee78`. Lib calls: `_dos_getvect`/`_dos_setvect`(8), `_chain_intr`, `atexit`, `LDIV@`. |
 
 Codegen rules learned: a trailing explicit `return;` emits a dead second
