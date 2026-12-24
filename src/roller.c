@@ -85,11 +85,7 @@ roller_hit(int x, int y)   /* K&R implicit int */
     int radius;      /* bp-4  */
     int start_dir;   /* bp-6  */
     int idx;         /* bp-8  */
-    int left_wall;   /* bp-0c */
-    int right_wall;  /* bp-0e */
-    int left_steps;  /* bp-10 */
-    int right_steps; /* bp-12 */
-    int yy;          /* bp-14 */
+    /* the FP-status temp from the compare below takes bp-0a */
 
     if (x < g_field_left || x > g_field_right)
         return;
@@ -111,53 +107,60 @@ roller_hit(int x, int y)   /* K&R implicit int */
     (*g_put_pixel)(x, y, 0xff);
 
     /* initial lean comes from the shot's horizontal direction. */
-    dir = (g_shot_vx < 0.0) ? 1 : -1;
+    dir = (g_shot_vx > 0.0) ? 1 : -1;
     start_dir = dir;
 
-    left_wall = 0;
-    right_wall = 0;
-    left_steps = 0;
-    right_steps = 0;
+    {
+        int left_wall;   /* bp-0c */
+        int right_wall;  /* bp-0e */
+        int left_steps;  /* bp-10 */
+        int right_steps; /* bp-12 */
+        int yy;          /* bp-14 */
 
-    /* drop to the ground directly under the impact point. */
-    for (yy = y; yy < g_field_bottom; yy++)
-        if ((*g_get_pixel)(x, yy + 1) < 0x69)
-            break;
+        left_wall = 0;
+        right_wall = 0;
+        left_steps = 0;
+        right_steps = 0;
 
-    if (yy < g_field_bottom) {
-        int d;
-
-        /* probe to the right: how far can it roll before a wall, and is there
-         * a step down? */
-        for (d = 1; x + d <= g_field_right; d++) {
-            if ((*g_get_pixel)(x + d, yy) < 0x69)
+        /* drop to the ground directly under the impact point. */
+        for (yy = y; yy < g_field_bottom; yy++)
+            if ((*g_get_pixel)(x, yy + 1) < 0x69)
                 break;
-            if ((*g_get_pixel)(x + d, yy + 1) > 0x69) {
-                right_wall = 1;
-                break;
+
+        if (yy < g_field_bottom) {
+            int d;
+
+            /* probe right: how far can it roll before a wall, step down? */
+            for (d = 1; x + d <= g_field_right; d++) {
+                if ((*g_get_pixel)(x + d, yy) < 0x69)
+                    break;
+                if ((*g_get_pixel)(x + d, yy + 1) > 0x69) {
+                    right_wall = 1;
+                    break;
+                }
+                right_steps++;
             }
-            right_steps++;
-        }
 
-        /* probe to the left. */
-        for (d = -1; x + d >= g_field_left; d--) {
-            if ((*g_get_pixel)(x + d, yy) < 0x69)
-                break;
-            if ((*g_get_pixel)(x + d, yy + 1) > 0x69) {
-                left_wall = 1;
-                break;
+            /* probe left. */
+            for (d = -1; x + d >= g_field_left; d--) {
+                if ((*g_get_pixel)(x + d, yy) < 0x69)
+                    break;
+                if ((*g_get_pixel)(x + d, yy + 1) > 0x69) {
+                    left_wall = 1;
+                    break;
+                }
+                left_steps++;
             }
-            left_steps++;
+
+            if (left_wall == 1 && right_wall == 0)
+                dir = -1;
+            else if (left_wall == 0 && right_wall == 1)
+                dir = 1;
+
+            /* on broad, open ground fall back to the shot's direction. */
+            if (left_steps + right_steps > 6 && left_steps > 2 && right_steps > 2)
+                dir = start_dir;
         }
-
-        if (left_wall == 1 && right_wall == 0)
-            dir = -1;
-        else if (left_wall == 0 && right_wall == 1)
-            dir = 1;
-
-        /* on broad, open ground fall back to the shot's direction. */
-        if (left_steps + right_steps > 6 && left_steps > 2 && right_steps > 2)
-            dir = start_dir;
     }
 
     idx = spawn_projectile(g_current_player, g_current_weapon, 0, 0, 0,
