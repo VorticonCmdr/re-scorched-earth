@@ -253,7 +253,9 @@ From the 7th bounce on, each bounce also loses a further 20%, so shots lose spee
 | 2, 4 | Magnetic, see below. The game always tests both together | Mag Deflector (2), Super Mag (4) |
 | 8 | **Teleport:** the shot reappears at a random place with random speed and direction. The shield loses 10 [live, after setting the flag by hand] | None |
 
-Flag 8 is a finished shield type that no item uses, so it never appears in the game.
+Flag 8 is a finished shield effect that no item uses, so it never appears in the game. It was probably meant for the "Teleport Shield" in the list below.
+
+The program still holds the names of nine items that the item setup code never loads, so they can't be bought: Teleporter, Jump Jets, Popcorn Bomb, Dirt Tower, Plasma Laser, Warp Shield, Teleport Shield, Flicker Shield and Patriot Missiles.
 
 A shot that reaches the Mag Deflector's outline passes through it. Your own shield does not stop your own shots.
 
@@ -420,6 +422,7 @@ All seven are visible in the machine code.
 
 ## 7. Not known or not tested
 
+- Most functions have not been studied. Without the 214 identified Borland library functions, about 1,120 remain. Of these, 187 have names, about a fifth of the decompiled code. Largest areas without names: menus and windows, start-up and settings, graphics and mouse, ranking and status screens, teams, sound.
 - The origin of bytes 4–5 and 20–23 of mountain files is a guess. The game never reads them.
 - Only read, not tried: team scoring, Greedy ranking, Chooser, and Cyborg's choice between several enemies.
 - Simultaneous and synchronous play, team rules beyond scoring, sound and the menus were not studied.
