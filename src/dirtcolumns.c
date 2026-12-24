@@ -17,10 +17,23 @@ extern int   g_field_right;     /* 0xef3c */
 extern int   g_dirt_min_x;      /* 0x5174 */
 extern int   g_dirt_max_x;      /* 0x5176 */
 extern int   g_wall_type;       /* 0x5154 */
+extern int   g_sound_on;        /* 0xef46 */
+extern int   g_pal_r;           /* 0xdd4c */
+extern int   g_pal_g;           /* 0xdd4e */
+extern int   g_pal_b;           /* 0xdd50 */
 
 extern void *malloc(unsigned size);
 extern void  compute_arc(int x, int a, int r, int b, int *lo, int *hi);  /* 0x3dcc:00a1 */
 extern void  mark_dirt_columns(int a, int b);
+extern int   game_rand(int n);        /* 0x2bf9:048b */
+extern void  sound_tone(int freq);    /* 0:a281 */
+extern void  set_dac_rgb(int i, int r, int g, int b); /* 0x456b:0005 */
+extern void  vga_wait(int n);         /* 0:9af6 */
+extern void  sound_stop(void);        /* 0x4571:0168 */
+extern void  wait_retrace(void);      /* 0x21e6:0220 */
+extern void  redraw_shields(void);    /* 0x262c:029f */
+extern void  reset_dirt_scan(void);   /* 0x1a1e:0107 */
+extern void  recolor_landscape(void); /* 0x3912:0465 */
 
 /* alloc_dirt_columns (262c:000c): allocate the three screen-width int arrays
  * that drop_dirt fills. */
@@ -61,4 +74,36 @@ int a, b;
         g_dirt_min_x = a;
     if (g_dirt_max_x < b)
         g_dirt_max_x = b;
+    return;
+}
+
+/* earth_disrupter_hit (262c:013e): the Earth Disrupter weapon's screen effect --
+ * flash palette index 0x50 through 100 steps of a cross-fade between the current
+ * landscape colour and a bright tint, then restore the colour and redraw. */
+void earth_disrupter_hit()
+{
+    int inv;
+    register int i;
+    register int v;
+
+    if (g_dirt_alloc_flag != 0)
+        alloc_dirt_columns();
+    for (i = 0; i < 100; i++) {
+        if (g_sound_on != 0)
+            sound_tone(game_rand(100) * 100 + 1000);
+        v = game_rand(101);
+        inv = 100 - v;
+        set_dac_rgb(0x50,
+                    (g_pal_r * v) / 100 + (inv * 0x3f) / 100,
+                    (g_pal_g * v) / 100 + (inv * 0x3f) / 100,
+                    (g_pal_b * v) / 100 + (inv * 0x3f) / 100);
+        vga_wait(2);
+        if (g_sound_on != 0)
+            sound_stop();
+        wait_retrace();
+    }
+    set_dac_rgb(0x50, g_pal_r, g_pal_g, g_pal_b);
+    redraw_shields();
+    reset_dirt_scan();
+    return recolor_landscape();
 }
