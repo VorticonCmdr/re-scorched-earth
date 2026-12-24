@@ -1,0 +1,256 @@
+/* roller.c -- the Roller weapon (Ghidra segment 3fbd).
+ *
+ * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
+ *
+ *     BCC -c -ml -N roller.c        (this module HAS the stack check)
+ *
+ * Two functions in segment order:
+ *   roller_hit(x,y)  3fbd:0003  -- a roller round landed: if it hit a tank
+ *                                   directly, just explode; otherwise probe the
+ *                                   terrain at the impact point to pick the
+ *                                   downhill direction and launch a rolling
+ *                                   projectile whose per-step function is
+ *                                   roller_step.
+ *   roller_step()    3fbd:027b  -- advances the rolling projectile by however
+ *                                   many sub-steps the step accumulator allows;
+ *                                   falls into pits, rolls along the ground,
+ *                                   handles the field edges by wall type, and
+ *                                   explodes when it reaches a dip, a tank, or a
+ *                                   solid cell.
+ *
+ * Pixel convention used throughout: a screen pixel value >= 0x69 is sky/air,
+ * < 0x69 is land (dirt/tank/concrete).
+ */
+
+/* ---- shared field / shot state (DGROUP) ---------------------------------- */
+extern int    g_field_left;     /* ef42: first column of the playing field   */
+extern int    g_field_right;    /* ef3c: last column                          */
+extern int    g_field_bottom;   /* ef38: last row                             */
+extern int    g_current_weapon; /* e344: current player's weapon index        */
+extern int    g_impact_x;       /* e346: where the last shot ended            */
+extern int    g_impact_y;       /* e348                                       */
+extern double g_shot_vx;        /* e4dc: horizontal velocity of the shot      */
+extern int    g_hit_was_shield; /* e1e8: 1 if the shot struck a shield        */
+extern int    g_wall_type;      /* 5154: wall behaviour in effect             */
+extern int    g_projectile_index; /* e4da: projectile being updated           */
+extern double g_step_time;      /* ceac: velocity->position factor per step   */
+extern double g_step_accum;     /* 6110: sub-step accumulator (UNCERTAIN name) */
+
+/* ---- the graphics driver function pointers (far) ------------------------- */
+extern int (*g_put_pixel)(int x, int y, int color);  /* eef4 */
+extern int (*g_get_pixel)(int x, int y);             /* eef8 */
+
+/* ---- the weapon table: stride 0x34, first word is the blast radius ------- */
+struct weapon { int radius; char _rest[0x34 - 2]; };
+extern struct weapon g_weapon_table[];   /* 120e */
+
+/* ---- a tank ------------------------------------------------------------- */
+struct Player {
+    char _0[0xa2];
+    int  roller_damage;   /* +0xa2: damage a direct roller hit deals (UNCERTAIN) */
+};
+extern struct Player *g_hit_player;    /* e1e4: tank struck by the shot, or 0  */
+extern struct Player *g_current_player;/* 5182: whose turn it is               */
+
+/* ---- a projectile record (0x6c bytes) ----------------------------------- */
+struct Projectile {
+    char   _0[0x14];
+    double x;              /* +0x14 */
+    double y;              /* +0x1c */
+    char   _24[0x44 - 0x24];
+    int    field_44;       /* +0x44 */
+    int    field_46;       /* +0x46 */
+    char   _48[0x4c - 0x48];
+    int  (*step_fn)();      /* +0x4c offset, +0x4e segment (far fn ptr)        */
+    char   _50[0x66 - 0x50];
+    int    dir;            /* +0x66: roll direction, +1 or -1                 */
+    char   _68[0x6c - 0x68];
+};
+extern struct Projectile *g_projectiles;   /* ceb8: 100 records               */
+
+/* ---- helpers (far) ------------------------------------------------------- */
+extern int  explode(int x, int y, int radius, int settle);      /* 4d1e:015a */
+extern int  player_damage(struct Player *p, int amount, int add_grudge); /* 3a16:0fe8 */
+extern int  spawn_projectile();                                 /* 2a4a:0763 */
+extern void draw_sky_pixel(int x, int y);                       /* 42c2:1519 */
+extern void free_projectile(int projectile);                    /* 2a4a:2827 */
+extern void settle_after_shot(void);                            /* 2a4a:23f8 */
+extern void beep(unsigned freq, unsigned ms);                   /* 5571:0007 */
+
+int roller_step();   /* defined below; roller_hit stores it as the step fn */
+
+roller_hit(int x, int y)   /* K&R implicit int */
+{
+    int dir;         /* bp-2  */
+    int radius;      /* bp-4  */
+    int start_dir;   /* bp-6  */
+    int idx;         /* bp-8  */
+    int left_wall;   /* bp-0c */
+    int right_wall;  /* bp-0e */
+    int left_steps;  /* bp-10 */
+    int right_steps; /* bp-12 */
+    int yy;          /* bp-14 */
+
+    if (x < g_field_left || x > g_field_right)
+        return;
+
+    radius = g_weapon_table[g_current_weapon].radius;
+
+    /* a direct, non-shield hit on a tank: blow up and damage it, done. */
+    if (g_hit_player != 0 && g_hit_was_shield == 0) {
+        explode(x, y, radius, 1);
+        return player_damage(g_hit_player, g_hit_player->roller_damage, 1);
+    }
+
+    /* otherwise start rolling from the shot's impact point. */
+    x = g_impact_x;
+    y = g_impact_y;
+    if (x == 0 && y == 0)
+        return explode(x, y, radius, 1);
+
+    (*g_put_pixel)(x, y, 0xff);
+
+    /* initial lean comes from the shot's horizontal direction. */
+    dir = (g_shot_vx < 0.0) ? 1 : -1;
+    start_dir = dir;
+
+    left_wall = 0;
+    right_wall = 0;
+    left_steps = 0;
+    right_steps = 0;
+
+    /* drop to the ground directly under the impact point. */
+    for (yy = y; yy < g_field_bottom; yy++)
+        if ((*g_get_pixel)(x, yy + 1) < 0x69)
+            break;
+
+    if (yy < g_field_bottom) {
+        int d;
+
+        /* probe to the right: how far can it roll before a wall, and is there
+         * a step down? */
+        for (d = 1; x + d <= g_field_right; d++) {
+            if ((*g_get_pixel)(x + d, yy) < 0x69)
+                break;
+            if ((*g_get_pixel)(x + d, yy + 1) > 0x69) {
+                right_wall = 1;
+                break;
+            }
+            right_steps++;
+        }
+
+        /* probe to the left. */
+        for (d = -1; x + d >= g_field_left; d--) {
+            if ((*g_get_pixel)(x + d, yy) < 0x69)
+                break;
+            if ((*g_get_pixel)(x + d, yy + 1) > 0x69) {
+                left_wall = 1;
+                break;
+            }
+            left_steps++;
+        }
+
+        if (left_wall == 1 && right_wall == 0)
+            dir = -1;
+        else if (left_wall == 0 && right_wall == 1)
+            dir = 1;
+
+        /* on broad, open ground fall back to the shot's direction. */
+        if (left_steps + right_steps > 6 && left_steps > 2 && right_steps > 2)
+            dir = start_dir;
+    }
+
+    idx = spawn_projectile(g_current_player, g_current_weapon, 0, 0, 0,
+                           x, y, (float)10.0, (float)10.0);
+    if (idx < 0)
+        return;
+
+    g_projectiles[idx].step_fn = roller_step;
+    g_projectiles[idx].field_44 = -100;
+    g_projectiles[idx].field_46 = -100;
+    g_projectiles[idx].dir = dir;
+}
+
+int roller_step()
+{
+    int radius;   /* bp-8 */
+    int x;        /* bp-4 (also si) */
+    int y;        /* bp-6 (also di) */
+    int dir;      /* bp-2 */
+
+    radius = g_weapon_table[g_current_weapon].radius;
+    y = (int)g_projectiles[g_projectile_index].y;
+    x = (int)g_projectiles[g_projectile_index].x;
+    dir = g_projectiles[g_projectile_index].dir;
+
+    g_step_accum += g_step_time * 50.0;
+
+    while (g_step_accum >= 1.0) {
+        int nx = x;
+        int ny = y;
+
+        /* fall if there is air directly below. */
+        if (ny < g_field_bottom && (*g_get_pixel)(nx, ny + 1) >= 0x69) {
+            ny++;
+        } else {
+            nx += dir;
+            if (nx < g_field_left || nx > g_field_right) {
+                /* ran off the side of the field: behaviour depends on walls. */
+                if (g_wall_type == 0) {
+                    g_impact_x = x;
+                    g_impact_y = y;
+                    draw_sky_pixel(g_impact_x, g_impact_y);
+                    free_projectile(g_projectile_index);
+                    return 0;
+                }
+                if (g_wall_type == 5) {
+                    g_impact_x = x;
+                    g_impact_y = y;
+                    draw_sky_pixel(g_impact_x, g_impact_y);
+                    explode(nx, ny, radius, 1);
+                    free_projectile(g_projectile_index);
+                    settle_after_shot();
+                    return 0;
+                }
+                if (g_wall_type == 1) {
+                    /* wrap to the opposite edge. */
+                    nx = (nx >= g_field_left) ? g_field_left : g_field_right;
+                    if ((*g_get_pixel)(nx, ny) < 0x69) {
+                        g_impact_x = x;
+                        g_impact_y = y;
+                        draw_sky_pixel(g_impact_x, g_impact_y);
+                        explode(nx, ny, radius, 1);
+                        free_projectile(g_projectile_index);
+                        settle_after_shot();
+                        return 0;
+                    }
+                } else {
+                    /* bounce off the wall. */
+                    dir = -dir;
+                    nx = x;
+                    g_projectiles[g_projectile_index].dir = dir;
+                    beep(0x3e8, 0x14);
+                }
+            }
+            /* hit something solid in the new cell: explode. */
+            if ((*g_get_pixel)(nx, ny) < 0x69) {
+                g_impact_x = x;
+                g_impact_y = y;
+                explode(nx, ny, radius, 1);
+                free_projectile(g_projectile_index);
+                settle_after_shot();
+                return 0;
+            }
+        }
+
+        (*g_put_pixel)(nx, ny, 0xff);
+        draw_sky_pixel(x, y);
+        x = nx;
+        y = ny;
+        g_step_accum -= 1.0;
+    }
+
+    g_projectiles[g_projectile_index].x = (double)x;
+    g_projectiles[g_projectile_index].y = (double)y;
+    return 0;
+}

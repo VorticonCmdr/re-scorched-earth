@@ -86,12 +86,24 @@ masked; **every non-relocation byte must match exactly.**
 | numfmt (`4e50`) | 3 | **3/3 byte-exact** (no `-N`): `write_digits_commas` (recursive, shared depth counter `g_comma_depth` at eef2, digit via `g_digit_chars` ptr at 6e16, comma every 3rd), `write_long_commas` (sign then call), `long_to_string_commas` (into shared buffer `g_number_buf` at eea2, returns it). Unsigned-long `/` and `%` are `F_LUDIV@`/`LUMOD@`. Module `4e50:000c..010c`. |
 | keymap (`565a`) | 2 | **2/2 byte-exact** (no `-N`): `key_to_scancode` (`return g_getch_to_scan[c];`), `scancode_to_char` (`g_scan_to_char[sc]`, uppercased via `islower`+`toupper` when Shift held). Word tables at DGROUP 0x9510/0x9910. Module `565a:0003..0050`. |
 | vgacolor (`556b`) | 2 | **2/2 byte-exact** (compiled **without `-N`**): `set_vga_color` (INT 10h AX=1010h, DAC register), `set_overscan_color` (AX=1001h). Thin `int86(0x10, &r, &r)` wrappers using a `union REGS` local. Module is `556b:0005..0066`; `0000-0004` is the previous module's tail. |
+| dirt (`25a0`) | 2 | **WIP**: `dirt_ball_hit` **byte-exact** (growing disc of dirt; K&R `int`, ends `return region_b();`; weapon table `0x120e` stride 0x34, dirt pixel range 0x50..0x68, `-N` on). `dirt_charge_hit` is ~2KB of inline-FP wedge geometry, currently a **scaffold only** (control flow + globals mapped by the fan-out fork; FP body not yet byte-targeted). Module `25a0:0009..08cb`. First module drafted via a parallel `fork` subagent. |
+| roller (`3fbd`) | 2 | **WIP**: `roller_hit` (0x278) + `roller_step` (0x274), `-N` on, drafted by a `fork`. Logic + inline FP are **substantially correct** but not yet verifiable: the inline FP compare (`g_shot_vx` vs 0) is emitted as ESC in the OBJ vs INT 34-3D in the EXE (see FP-emulator note below) which cmpfn does not yet mask; genuine remaining source diff is the FP-status temp's `bp` offset (local-allocation order). Projectile struct stride 0x6c (`g_projectiles` at `ceb8`); step fn stored at `+0x4c/+0x4e` = `roller_step`. Module `3fbd:0003..04ee` (ends at next seg `400b`). |
 | timer (`4b59`) | 3 | **3/3 byte-exact** (source level): `timer_isr` (`void interrupt`), `timer_restore` (`int`), `timer_set_rate` (`int`). Fast 8253 PIT / IRQ0 driver. The one OBJ byte that differs in `timer_restore` is TLINK's far-call optimization (see below), not a source diff. Key: `timer_restore`/`timer_set_rate` are **K&R implicit `int`** (value-returning); `n` is **unsigned** (`ja`/`jbe`, zero-extend for `0x10000L/n`); `timer_restore` is literally `return timer_set_rate(0);`. Globals (DGROUP): `g_timer_old` far-ptr `ee70`, `g_timer_count` `ee74`, `g_timer_reload` `ee76`, `g_timer_ticks` `ee78`. Lib calls: `_dos_getvect`/`_dos_setvect`(8), `_chain_intr`, `atexit`, `LDIV@`. |
 
 Codegen rules learned: a trailing explicit `return;` emits a dead second
-epilogue (`leave; retf`); value-returning functions get it anyway. FP is the
+epilogue (`leave; retf`); value-returning functions get it anyway. **Exit-jump
+idiom:** any `return;` placed right after a call emits an extra dead jump; write
+`return <call>(...)` instead (the callee is K&R implicit `int`), which emits a
+single exit jump — this fixed draw3d's straight-line functions, `dirt_ball_hit`,
+and roller_hit's early returns. FP is the
 Borland emulator (INT 34h-3Dh = ESC D8-DF); `tools/exe.py disfp` translates it
-back. Float/double constants seen so far: `rand()/32767.0f` (RAND_MAX),
+back. **Inline FP is a link-time transform** (like the far-call opt below): the
+OBJ holds the real 8087 form `9b <ESC> ...` and TLINK rewrites each to `cd <int>`
+in the EXE, length-preserved, `int = 0x34 + (ESC - 0xD8)` (standalone FWAIT is
+`90 9b` in the OBJ -> `cd 3d`). cmpfn.py does **not** mask these yet, so inline-FP
+modules (e.g. roller) can't be verified until it masks the 2-byte FP opcode the
+way it masks relocations. random matched only because its FP is all library
+*calls*, not inline ops. Float/double constants seen so far: `rand()/32767.0f` (RAND_MAX),
 `word/65535.0f`; `random_gauss` uses `*2.0`, `-2.0`, `/8.0`, `+0.5` (positive
 double literals narrow to `m32real` loads, negated `-2.0` stays `m64real`);
 `random_direction` rejects when `len2 < 0.001` (a `double`, not float-exact).
