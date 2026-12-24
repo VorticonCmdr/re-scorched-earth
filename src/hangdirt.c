@@ -47,8 +47,9 @@ int x, col;
  * run (0x50..0x68) whose bottom pixel is floor (>=0x69); store the run's top
  * row and the floor row in g_dirt_arrays->{top,gap}[col].  Returns 1 if found. */
 struct dirt_gap_arrays {
-    int far *top;       /* +0 */
-    int far *gap;       /* +4 */
+    int far *top;       /* +0 : dirt-run top row per hanging column   */
+    int far *gap;       /* +4 : floor/gap row per hanging column       */
+    int far *cols;      /* +8 : the x of each hanging column           */
 };
 extern struct dirt_gap_arrays far *g_dirt_arrays;   /* 0xce18 */
 
@@ -77,4 +78,63 @@ int x, start, col;
         }
     }
     return 0;
+}
+
+extern int g_field_left;     /* 0xef42 */
+extern int g_field_right;    /* 0xef3c */
+extern int g_dirt_xmin;      /* 0x5174 */
+extern int g_dirt_xmax;      /* 0x5176 */
+extern void dirt_settle_begin();  /* 162c:029f (inter-seg far call) */
+extern void dirt_settle_pass();   /* 21e6:0220 (inter-seg far call) */
+extern void dirt_erase_at();      /* 32c2:1519 (col, row)           */
+extern void dirt_draw_at();       /* 223a:0c20 (col, row)           */
+
+/* drop_dirt (2a1e:0107): make the marked columns fall.  Expand the dirt bounds
+ * by 5 (clamped to the field), find every hanging-dirt column into the arrays,
+ * then repeatedly settle each: erase the old run, walk the gap down, and when a
+ * column stops hanging compact it out of the arrays. */
+drop_dirt()
+{
+    int c;        /* [bp-2] */
+    int col;      /* [bp-4] */
+    register unsigned si;
+    register unsigned di;
+
+    g_dirt_xmin -= 5;
+    g_dirt_xmax += 5;
+    if (g_dirt_xmin < g_field_left)
+        g_dirt_xmin = g_field_left;
+    if (g_dirt_xmax > g_field_right)
+        g_dirt_xmax = g_field_right;
+    di = 0;
+    for (si = g_dirt_xmin; si <= g_dirt_xmax; si++) {
+        if (find_hanging_dirt(si, di) != 0) {
+            g_dirt_arrays->cols[di] = si;
+            di++;
+        }
+    }
+    g_dirt_xmin = g_field_right * 2;
+    g_dirt_xmax = 0;
+    if (di == 0)
+        return;
+    dirt_settle_begin();
+    while (di > 0) {
+        dirt_settle_pass();
+        for (si = 0; si < di; si++) {
+            col = g_dirt_arrays->cols[si];
+            dirt_erase_at(col, g_dirt_arrays->top[si]++);
+            dirt_draw_at(col, g_dirt_arrays->gap[si]);
+            while ((c = (*g_get_pixel)(col, ++g_dirt_arrays->gap[si]), c) >= 0x50 && c <= 0x68)
+                ;
+            if ((unsigned)c <= 0x69 || g_dirt_arrays->gap[si] > (int)g_field_bottom) {
+                if (find_dirt_gap(col, g_dirt_arrays->gap[si], si) == 0) {
+                    di--;
+                    g_dirt_arrays->top[si] = g_dirt_arrays->top[di];
+                    g_dirt_arrays->gap[si] = g_dirt_arrays->gap[di];
+                    g_dirt_arrays->cols[si] = g_dirt_arrays->cols[di];
+                    si--;
+                }
+            }
+        }
+    }
 }
