@@ -21,8 +21,13 @@
  */
 #include <stdlib.h>
 
+#include <math.h>
+
 int g_random_index;              /* DS:ec06 -- position in the R250 table   */
 unsigned int g_rand_table[250];  /* DS:ea12 -- the 250-word state table      */
+
+static int g_gauss_has_spare;    /* DS:5ede -- a second gaussian is ready    */
+static double g_gauss_spare;     /* DS:ec08 -- the kept second value         */
 
 /* random_init (3bf9:0004): seed the table from rand() and make 16 rows of
  * the table linearly independent in their high bits (classic R250 setup).
@@ -129,4 +134,66 @@ void normalize_weights(int n, double *w)
         w[0] = 1.0;
     }
     return;
+}
+
+/* random_gauss (3bf9:0275): a value with a normal distribution, mean 0.5 and
+ * deviation 1/8, clamped to 0..1 (Marsaglia polar Box-Muller; the second
+ * value of each pair is kept for the next call).  BYTE-EXACT. */
+double random_gauss(void)
+{
+    double s, v1, v2, result;
+
+    if (g_gauss_has_spare) {
+        g_gauss_has_spare = 0;
+        return g_gauss_spare;
+    }
+    g_gauss_has_spare = 1;
+    do {
+        v1 = random_unit() * 2.0 - 1.0;
+        v2 = random_unit() * 2.0 - 1.0;
+        s = v1 * v1 + v2 * v2;
+    } while (s >= 1.0);
+    s = sqrt(-2.0 * log(s) / s);
+    result = v1 * s;
+    g_gauss_spare = v2 * s;
+    result = result / 8.0 + 0.5;
+    g_gauss_spare = g_gauss_spare / 8.0 + 0.5;
+    if (result < 0.0)
+        result = 0.0;
+    else if (result > 1.0)
+        result = 1.0;
+    if (g_gauss_spare < 0.0)
+        g_gauss_spare = 0.0;
+    else if (g_gauss_spare > 1.0)
+        g_gauss_spare = 1.0;
+    return result;
+}
+
+/* random_direction (3bf9:03f4): a 2D unit-ish vector in *x,*y.  Three values
+ * in -0.5..0.5 are drawn; the first two become the vector, divided by the sum
+ * of all three squares, so the length varies.  Retries if that sum is tiny.
+ * Body byte-exact; BC++ 4.00 adds one extra dead epilogue here vs the shipped
+ * EXE (a later-patch codegen difference -- see RECONSTRUCTION.md). */
+void random_direction(double *x, double *y)
+{
+    double a, b, len2;
+
+    do {
+        a = random_unit() - 0.5;
+        b = random_unit() - 0.5;
+        len2 = random_unit() - 0.5;
+        len2 = a * a + b * b + len2 * len2;
+    } while (len2 < 0.001);
+    *x = a / len2;
+    *y = b / len2;
+    return;
+}
+
+/* random_below (3bf9:048b): a random value in 0 .. n-1 (0 if n is 0).
+ * Byte-exact in content; its position shifts with random_direction's epilogue. */
+int random_below(int n)
+{
+    if (n == 0)
+        return n;
+    return random_raw() % n;
 }

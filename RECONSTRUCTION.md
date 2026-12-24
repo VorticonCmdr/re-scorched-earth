@@ -74,13 +74,41 @@ masked; **every non-relocation byte must match exactly.**
 
 | Module (seg) | Functions | Status |
 |---|---|---|
-| random (`3bf9`) | 8 | 5/8 byte-exact: `random_init`, `random_raw`, `random_unit`, `pick_weighted`, `normalize_weights`. TODO: `random_gauss`, `random_direction`, `random_below` |
+| random (`3bf9`) | 8 | 7/8 byte-exact: `random_init`, `random_raw`, `random_unit`, `pick_weighted`, `normalize_weights`, `random_gauss`, `random_below`. `random_direction` is byte-exact for its whole 151-byte body but emits **one extra dead epilogue** (see below). |
 
-Codegen rules learned: a trailing explicit `return;` in a void function emits a
-dead second epilogue (`leave; retf`); value-returning functions get it anyway.
-FP is the Borland emulator (INT 34h-3Dh = ESC D8-DF); `tools/exe.py disfp`
-translates it back. Float constants: `rand()` is divided by `32767.0f`
-(RAND_MAX), the R250 word by `65535.0f`.
+Codegen rules learned: a trailing explicit `return;` emits a dead second
+epilogue (`leave; retf`); value-returning functions get it anyway. FP is the
+Borland emulator (INT 34h-3Dh = ESC D8-DF); `tools/exe.py disfp` translates it
+back. Float/double constants seen so far: `rand()/32767.0f` (RAND_MAX),
+`word/65535.0f`; `random_gauss` uses `*2.0`, `-2.0`, `/8.0`, `+0.5` (positive
+double literals narrow to `m32real` loads, negated `-2.0` stays `m64real`);
+`random_direction` rejects when `len2 < 0.001` (a `double`, not float-exact).
+Local-variable stack slots follow **declaration order** (first declared gets the
+`[bp-8]` slot): `random_gauss` needs `double s, v1, v2, result;` in that order.
+
+### Open blocker: dead-epilogue count on straight-line returns
+
+`random_direction` exposes a **compiler patch-level difference**. The original
+keeps exactly one dead epilogue (`...fstp; fwait; leave;retf; leave;retf`, 2
+pairs). Our BC++ 4.00 (Dec 1993) emits:
+
+- **1 pair** for a void function that falls off the end (no `return`) — matches
+  the original's `random_init`.
+- **2 pairs** when the final `return` is a control-flow **merge point** (several
+  edges land on it) — matches `normalize_weights` and `random_gauss`.
+- **3 pairs** for a **single straight-line** `return` that ends in an FP store
+  (`random_direction`): it emits the return inline *plus* the canonical end
+  epilogue *plus* the dead one.
+
+The original has 2 pairs here, i.e. it does **not** add the redundant inline
+epilogue for single-path returns. This is almost certainly a later BC4 patch
+(4.02 / 4.5; the shipped EXE is June 1995, our BCC is 4.00). Adding `return;`
+gives 3 pairs, removing it gives 1 — **no source form yields 2** under BC 4.00,
+so this cannot be fixed in the C; it needs the exact compiler build. It recurs
+for every single-path FP-ending function, so it must be resolved (obtain BC++
+4.02/4.5) before a full byte-exact link is possible. `random_direction` is kept
+in its correct C form (`do/while` + `return;`); only the trailing 2 bytes and
+`random_below`'s resulting position differ from the original.
 
 Verify as a **whole translation unit**, not isolated functions: BC4's register
 allocation depends on TU context (`random_init` compiled alone was 143 bytes;
