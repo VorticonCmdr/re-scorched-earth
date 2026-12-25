@@ -39,6 +39,18 @@ extern struct player g_players[];       /* 0xd568, stride 0xca */
 extern struct player far *g_current_player;  /* 0x5182 */
 extern struct player far *g_hit_player;      /* 0xe1e4 */
 
+extern float g_laser_range;         /* 0x50c6 */
+extern int g_current_weapon;        /* 0xe344 */
+struct weapon {
+    int kind;                       /* 0x00 */
+    char _pad[0x32];
+};
+extern struct weapon g_weapons[];   /* 0x120e, stride 0x34 */
+extern void walk_line();            /* 171b:0733 */
+extern void plasma_laser_setup();   /* 3d1e:00ae */
+extern void tank_set_reflecting();  /* 3912:091b */
+extern void delay();                /* 0000:9af6 */
+
 extern unsigned char far *g_plasma_tex;  /* 0x5104 */
 extern int g_plasma_tex_w;          /* 0xe51e */
 extern int g_plasma_tex_h;          /* 0xe520 */
@@ -219,4 +231,45 @@ int y;
         return 0;
     }
     return 1;
+}
+
+/* laser_fire (3319:0516): fire the laser/plasma beam from (x, y) at the given
+ * angle.  Beam energy is power*10 (no batteries).  Depending on the weapon
+ * kind, walks the beam with laser_step (+ an erase pass) or plasma_laser_step. */
+void laser_fire(x, y, power, angle)
+int x;
+int y;
+int power;
+double angle;
+{
+    int dx;
+    int dy;
+    int kind;
+
+    g_laser_energy = power * 10;
+    kind = g_weapons[g_current_weapon].kind;
+    dx = (int)(cos(angle) * g_laser_range + x);
+    dy = (int)(y - sin(angle) * g_laser_range);
+    if (tank_reflects_laser(g_current_player))
+        tank_set_reflecting(g_current_player, 1);
+    switch (kind) {
+    case 0:
+        laser_make_side_wave(angle);
+        laser_sound(0xe6, 0x14, 0x3c, 0x3c);
+        laser_sound(0xe7, 0x14, 0x3c, 0x14);
+        laser_sound(0xe8, 0x14, 0x14, 0x3c);
+        g_wave_idx = 0;
+        walk_line(x, y, dx, dy, laser_step);
+        delay(0x64);
+        g_wave_idx = 0;
+        walk_line(x, y, dx, dy, laser_erase_pixel);
+        break;
+    case 1:
+        plasma_laser_setup();
+        walk_line(x, y, dx, dy, plasma_laser_step);
+        break;
+    }
+    if (tank_reflects_laser(g_current_player))
+        tank_set_reflecting(g_current_player, 0);
+    return;
 }
