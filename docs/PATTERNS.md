@@ -21,6 +21,13 @@ Snippets are the original's own bytes, disassembled. `word ptr` is left out.
 
 ## Checklist for a draft
 
+0. **Is it C++?** If the prologue, right after the stack-check, does
+   `mov ax,<seg>; mov bx,<off>; lcall 0, 0x2d25` (registering a cs:offset cleanup
+   handler) and the body saves/restores `ss:[0x14]`, it is a **C++ function with
+   local class objects** (BigInt/Player etc., freed via a destructor call with a
+   flags arg like `bigint_free(&o, 2)`). DEFER it to the C++ pass; do not draft it
+   in C. A sibling without the `0:0x2d25` call is plain C. See
+   [[cpp-constructor-wall]].
 1. **Get the true length** with `python3 tools/fnlen.py SEG:OFF`. For the last
    function in a segment, disassemble to the next prologue.
 2. **Disassemble the original** with `tools/exe.py disfp`. Work from this, not
