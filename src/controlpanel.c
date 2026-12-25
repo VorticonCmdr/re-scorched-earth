@@ -35,7 +35,7 @@ struct player {
     char _c1[0x9a - 0x98];
     int  f9a;                 /* +0x9a: guidance-item group base */
     char _c2a[0xa2 - 0x9c];
-    char far *fa2;            /* +0xa2: health string / name2 far ptr */
+    long health;              /* +0xa2: current health (long) */
     char _c2b[0xb2 - 0xa6];
     int far *inv;             /* +0xb2: per-item owned counts */
     char far *name;           /* +0xb6: player name string */
@@ -270,7 +270,7 @@ struct cp_win far *win;
         set_text_color(g_color_text);
         draw_text(win->items[g_wid_x40]->f50 + win->x,
                   win->y + win->items[g_wid_x40]->f4a,
-                  g_buf1c1c, g_current_player->fa2);
+                  g_buf1c1c, g_current_player->health);
         if (g_current_player->inv[g_item_battery] == 0)
             set_text_color(g_color_dim);
         draw_text(win->items[g_wid_x4a]->f50 + win->x,
