@@ -1,28 +1,16 @@
 /* leapfrog.c -- the LeapFrog weapon (Ghidra segment 3382).
  *
- *     BCC -c -ml -N leapfrog.c      (-N on; DOS name LEAPFROG.C)
+ *     BCC -c -ml -N -v leapfrog.c      (-N on; DOS name LEAPFROG.C)
  *
  * leapfrog_hit (3382:0006, len 0x1ee, myoff 0):   void leapfrog_hit(int x, int y)
- *   WIP 234/494 (-N).  The current projectile has landed.  Record where it hit,
+ *   BYTE-EXACT 0/494.  The current projectile has landed.  Record where it hit,
  *   flash/damage the struck tank, blast a crater whose radius shrinks with each
  *   hop, and -- while hops remain -- relaunch a fresh projectile at the same
  *   angle and 1/1.5 the speed, decrementing the hop count.
  *
- *   STATUS: structure fully reverse-engineered and believed correct --
- *   globals, the 0x6c-byte projectile record, the interleaved hit/shield/blast
- *   control flow (shield absorbs the blast: jumps past explode_at), the FP
- *   argument passing (sin/cos * newspeed as the trailing double args), and the
- *   relaunch field writes.  The far-pointer FP accesses (g_projectiles[i].field_56
- *   etc.) emit an ES-override that is correctly fixup-masked -- NOT a diff.
- *
- *   SOLE RESIDUAL: BC4 4.0 tail-merges the shield branch's `add sp,8` cleanup
- *   into the explosion's (routing the shield exit through the shared cleanup),
- *   where the 1995 build keeps them separate (shield: inline `add sp,8; jmp`).
- *   That saves 1 byte and misaligns everything after 0x96 -- the entire 234-diff
- *   tail is this single [[return-convergence-dead-jump]] residual's cascade.
- *   Tried: unconditional-explode, goto-blast, nested-if+goto, if/else, block vs
- *   function-scope pointer -- none avoids the merge.  DEFER to the compiler-
- *   pinning pass; the body is otherwise instruction-for-instruction exact.
+ *   Needs -v: without it BC4 merges the shield branch's `add sp,8` into the
+ *   explosion's.  Projectile field 0x2a is one far pointer (0x2a/0x2c are pushed
+ *   from a single address), and the speed divisor at 0x50d0 is a float (1.5f).
  *
  * Sole function in segment 3382.
  *
@@ -35,8 +23,7 @@ struct proj {
     int    field_24;        /* 0x24 guidance item */
     int    field_26;        /* 0x26 weapon */
     char   pad28[2];        /* 0x28 trace colour */
-    int    field_2a;        /* 0x2a player who fired */
-    int    field_2c;        /* 0x2c */
+    char far *field_2a;     /* 0x2a player who fired */
     int    field_2e;        /* 0x2e explode-on-contact */
     char   pad30[0x24];     /* 0x30 */
     int    field_54;        /* 0x54 hops left */
@@ -54,7 +41,7 @@ extern struct proj   far *g_projectiles;      /* 0xceb8 */
 extern int                g_projectile_index; /* 0xe4da */
 extern int                g_leapfrog_radius[3];/* 0x50ca : 20,25,30 */
 extern double             g_explosion_scale;  /* 0x50da */
-extern double             g_leap_speed_divisor;/* 0x50d0 : 1.5 */
+extern float              g_leap_speed_divisor;/* 0x50d0 : 1.5 */
 extern int                g_shot_drawn_x[100]; /* 0xe34a */
 extern int                g_shot_drawn_y[100]; /* 0xe412 */
 extern struct player far *g_hit_player;       /* 0xe1e4 */
@@ -104,7 +91,6 @@ after_blast:
     angle = g_projectiles[g_projectile_index].field_5e;
     new_idx = launch_projectile(
         g_projectiles[g_projectile_index].field_2a,
-        g_projectiles[g_projectile_index].field_2c,
         g_projectiles[g_projectile_index].field_26,
         g_projectiles[g_projectile_index].field_2e,
         g_projectiles[g_projectile_index].field_24,
@@ -118,4 +104,5 @@ after_blast:
         g_projectiles[new_idx].field_56 = newspeed;
         g_projectiles[new_idx].field_5e = angle;
     }
+    return;
 }

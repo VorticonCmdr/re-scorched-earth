@@ -1,6 +1,6 @@
 /* mathutil.c -- small integer helpers (Ghidra segment 3e76).
  *
- *     BCC -c -ml -N mathutil.c      (-N on)
+ *     BCC -c -ml -N -v mathutil.c      (-N on)
  */
 
 /* max_int (3e76:000c): the larger of two ints. */

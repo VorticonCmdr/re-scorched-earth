@@ -1,6 +1,6 @@
 /* tosser.c -- Tosser computer-player aim routine (Ghidra segment 4b6b).
  *
- *     BCC -c -ml -N tosser.c        (-N ON: has the stack-check prologue)
+ *     BCC -c -ml -N -v tosser.c        (-N ON: has the stack-check prologue)
  *
  * tosser_aim (4b6b:0007, len 0xf7, myoff 0, segment-leading):
  *   If this tank already has a live AI target locked, keep the current aim.
@@ -44,26 +44,22 @@ struct player far *p;
     int midy;           /* [bp-8] */
     register int tx;    /* si */
 
-    if (p->ai_target != 0 && p->ai_target->alive != 0)
+    if (p->ai_target == 0 || p->ai_target->alive == 0) {
+        dir = count_enemies_by_side(p, &left, &right);
+        p->angle = random_below(0x46) + 0xa;
+        if (dir == -1) {
+            p->angle = 0xb4 - p->angle;
+            tx = g_field_left + (p->x - g_field_left) / 2;
+        } else {
+            tx = p->x + (g_field_right - p->x) / 2;
+        }
+        midy = g_screen_bottom / 2;
+        p->power = solve_power(p, tx, midy, 0);
+        p->ai_target = p;
+        ai_pick_weapon(p);
         return;
-    dir = count_enemies_by_side(p, &left, &right);
-    p->angle = random_below(0x46) + 0xa;
-    if (dir == -1) {
-        p->angle = 0xb4 - p->angle;
-        tx = g_field_left + (p->x - g_field_left) / 2;
-    } else {
-        tx = p->x + (g_field_right - p->x) / 2;
     }
-    midy = g_screen_bottom / 2;
-    p->power = solve_power(p, tx, midy, 0);
-    p->ai_target = p;
-    ai_pick_weapon(p);
     return;
-    /* WIP 1/247 (best form). The trailing return; is required (it creates the
-     * eb02/eb00 tail; removing it drops to 8 diffs, wrapping the body in the
-     * inverse || loses the eb02 = 7 diffs). Lone residual: the &&-guard's early
-     * return is near-jump-threaded to the epilogue (jmp 0xfb) where the 1995
-     * build routed it through the dead eb00 (jmp 0xf9) -- one displacement byte.
-     * A true jump-threading micro-diff, not source-shape-reachable from BC4 4.0
-     * (unlike the three debunked "walls"). */
+    /* BYTE-EXACT 0/247 with -v.  Both returns are needed: they are the original's
+     * eb02;eb00 tail, and the locked-target path jumps to the second one. */
 }

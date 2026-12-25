@@ -3,7 +3,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml palette.c          (this module has NO stack check -> -N off;
+ *     BCC -c -ml -v palette.c          (this module has NO stack check -> -N off;
  *                                    inline asm -- may need -B if BCC balks)
  *
  * Functions reconstructed so far: palette_read.

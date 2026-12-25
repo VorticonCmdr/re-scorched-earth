@@ -1,6 +1,6 @@
 /* vgacolor2.c -- set one VGA DAC colour register via BIOS (Ghidra segment 556b).
  *
- *     BCC -c -ml vgacolor2.c        (-N off)
+ *     BCC -c -ml -v vgacolor2.c        (-N off)
  *
  * Reconstructed so far: set_vga_color (segment-leading).
  */

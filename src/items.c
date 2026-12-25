@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N items.c      (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v items.c      (this module HAS the stack check -> -N on)
  *
  * The 48 shop items live in g_weapons[] (DGROUP 0x11f6, stride 0x34).  Each
  * entry begins with a far char* name; an int price at +8; a far pointer at

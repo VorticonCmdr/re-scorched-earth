@@ -1,6 +1,6 @@
 /* statshld.c -- status panel: shield cell (Ghidra segment 4713).
  *
- *     BCC -c -ml -N statshld.c      (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v statshld.c      (-N ON: stack-check prologue present)
  *
  * status_draw_shield (4713:0000, len 0x164, myoff 0):   BYTE-EXACT 0/356 (-N)
  *   Draws the shield status cell for player p: clears the cell, then either a

@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml draw3d.c        (no -N: this module has no stack check)
+ *     BCC -c -ml -v draw3d.c        (no -N: this module has no stack check)
  *
  * All drawing goes through the graphics driver's line/rectangle function
  * pointers.  g_box_edge_rows is 2 normally, 3 when the pixels are tall, giving

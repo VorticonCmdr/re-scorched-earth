@@ -1,6 +1,6 @@
 /* heattarget.c -- heat-seeker target acquisition (Ghidra segment 2e50).
  *
- *     BCC -c -ml -N heattarget.c    (-N on)
+ *     BCC -c -ml -N -v heattarget.c    (-N on)
  *
  * heat_find_target (2e50:0001, len 0xce, myoff 0):
  *   Scans players in order for the first living tank that is not the shot's

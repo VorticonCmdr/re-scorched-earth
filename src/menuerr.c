@@ -1,6 +1,6 @@
 /* menuerr.c -- fatal-error reporter for the menu system (Ghidra segment 4f19).
  *
- *     BCC -c -ml menuerr.c          (-N OFF: no stack-check prologue)
+ *     BCC -c -ml -v menuerr.c          (-N OFF: no stack-check prologue)
  *
  * menu_fatal_error (4f19:000c, len 0x40, myoff 0, segment-leading):
  *   printf-style: format the message into the shared menu text buffer, drop

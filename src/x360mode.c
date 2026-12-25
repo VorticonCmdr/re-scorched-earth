@@ -1,6 +1,6 @@
 /* x360mode.c -- enable the custom 360x480 256-colour mode (Ghidra seg 4d6e).
  *
- *     BCC -c -ml x360mode.c         (-N off)   [inline asm; may need -B]
+ *     BCC -c -ml -v x360mode.c         (-N off)   [inline asm; may need -B]
  *
  * x360_set_mode (4d6e:000c): BIOS mode 12h then 13h, then reprogram the
  * Sequencer/CRTC for 360x480x256.  Pure inline assembler.

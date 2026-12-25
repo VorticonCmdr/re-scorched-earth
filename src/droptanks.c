@@ -3,7 +3,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N droptanks.c      (module HAS the stack-check prologue -> -N)
+ *     BCC -c -ml -N -v droptanks.c      (module HAS the stack-check prologue -> -N)
  *
  * drop_tanks: BYTE-EXACT 2/414 (-N) -- the 2 diffs are the expected TLINK
  * far-call-opt bytes for the forward intra-module calls to

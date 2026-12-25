@@ -1,6 +1,6 @@
 /* dbgprintf.c -- developer debug output (Ghidra segment 4e60).
  *
- *     BCC -c -ml dbgprintf.c        (-N OFF: no stack-check prologue, plain
+ *     BCC -c -ml -v dbgprintf.c        (-N OFF: no stack-check prologue, plain
  *                                    `enter 4,0`)
  *
  * Verify:

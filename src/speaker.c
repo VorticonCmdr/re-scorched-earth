@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml speaker.c          (this module has NO stack check -> -N off)
+ *     BCC -c -ml -v speaker.c          (this module has NO stack check -> -N off)
  *
  * Functions reconstructed so far: beep.
  */

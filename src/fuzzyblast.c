@@ -1,6 +1,6 @@
 /* fuzzyblast.c -- draw a fuzzy (dithered grey) explosion disc (segment 4451).
  *
- *     BCC -c -ml -N fuzzyblast.c    (-N ON)
+ *     BCC -c -ml -N -v fuzzyblast.c    (-N ON)
  *
  * fuzzy_blast_disc (4451:000f): optional sound, then draw concentric rings
  * colouring 0xdc down toward 0xc9 as the radius grows, update the blast

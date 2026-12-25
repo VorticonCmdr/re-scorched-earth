@@ -1,7 +1,7 @@
 /* exitquote.c -- the random war quotation shown when the program exits
  * (Ghidra segment 269a).
  *
- *     BCC -c -ml -N exitquote.c      (-N on)
+ *     BCC -c -ml -N -v exitquote.c      (-N on)
  *
  * print_exit_quote (269a:0001, len 0x191, myoff 0):   BYTE-EXACT 0/401 (-N)
  *   (the only tweak to the first draft: the tail is `return draw_text(d11a7);`

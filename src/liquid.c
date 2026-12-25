@@ -1,6 +1,6 @@
 /* liquid.c -- liquid "drop" pool allocator (Ghidra segment 36e6).
  *
- *     BCC -c -ml -N liquid.c        (-N on)
+ *     BCC -c -ml -N -v liquid.c        (-N on)
  *
  * liquid_alloc_drop (36e6:000b): hand out a free drop slot (1..100), or -1 when
  * none are free.  Before the pool wraps it just bumps a cursor; after wrapping

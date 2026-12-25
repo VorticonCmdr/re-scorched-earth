@@ -1,7 +1,7 @@
 /* random.c -- the R250 random-number module (Ghidra segment 3bf9).
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
- *     BCC -c -ml -N random.c
+ *     BCC -c -ml -N -v random.c
  * (large model, stack-overflow checking on; see docs/ and RECONSTRUCTION.md).
  * Verify as a whole translation unit: register allocation depends on TU
  * context, so an isolated function can differ from the in-module result.
@@ -9,12 +9,12 @@
  * Functions appear in the original segment order so offsets line up:
  *   3bf9:0004 random_init        [BYTE-EXACT]
  *   3bf9:0099 random_raw         [BYTE-EXACT]
- *   3bf9:00f7 random_unit        [TODO: FP]
- *   3bf9:0165 pick_weighted      [TODO: FP]
- *   3bf9:01d5 normalize_weights  [TODO: FP]
- *   3bf9:0275 random_gauss       [TODO: FP]
- *   3bf9:03f4 random_direction   [TODO: FP]
- *   3bf9:048b random_below       [TODO]
+ *   3bf9:00f7 random_unit        [BYTE-EXACT]
+ *   3bf9:0165 pick_weighted      [BYTE-EXACT]
+ *   3bf9:01d5 normalize_weights  [BYTE-EXACT]
+ *   3bf9:0275 random_gauss       [BYTE-EXACT]
+ *   3bf9:03f4 random_direction   [BYTE-EXACT]
+ *   3bf9:048b random_below       [BYTE-EXACT]
  *
  * The R250 lagged-shift-register generator: a 250-word table seeded from the
  * C library rand(), advanced by XORing element j with element (j+103) mod 250.
@@ -172,8 +172,7 @@ double random_gauss(void)
 /* random_direction (3bf9:03f4): a 2D unit-ish vector in *x,*y.  Three values
  * in -0.5..0.5 are drawn; the first two become the vector, divided by the sum
  * of all three squares, so the length varies.  Retries if that sum is tiny.
- * Body byte-exact; BC++ 4.00 adds one extra dead epilogue here vs the shipped
- * EXE (a later-patch codegen difference -- see RECONSTRUCTION.md). */
+ * BYTE-EXACT with -v; without it BC4 adds one extra dead epilogue. */
 void random_direction(double *x, double *y)
 {
     double a, b, len2;
@@ -190,10 +189,9 @@ void random_direction(double *x, double *y)
 }
 
 /* random_below (3bf9:048b): a random value in 0 .. n-1 (0 if n is 0).
- * Byte-exact in content; its position shifts with random_direction's epilogue. */
+ * BYTE-EXACT.  One conditional expression: the n == 0 path jumps to the shared
+ * return, which separate return statements do not produce. */
 int random_below(int n)
 {
-    if (n == 0)
-        return n;
-    return random_raw() % n;
+    return (n == 0) ? n : random_raw() % n;
 }

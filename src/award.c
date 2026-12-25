@@ -1,6 +1,6 @@
 /* award.c -- player payouts (Ghidra segment 4098).
  *
- *     BCC -c -ml -N award.c        (-N on)
+ *     BCC -c -ml -N -v award.c        (-N on)
  *
  * award_survivors (4098:0001, len 0xf2, myoff 0): the Mass Kill payout.  Builds
  * a prize pool as a double, then splits it equally among the living tanks by

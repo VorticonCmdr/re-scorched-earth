@@ -1,6 +1,6 @@
 /* config.c -- scorch.cfg handling (Ghidra segment 246a).
  *
- *     BCC -c -ml -N config.c        (-N on)
+ *     BCC -c -ml -N -v config.c        (-N on)
  *
  * Reconstructed so far: config_open (the segment-leading function).
  */

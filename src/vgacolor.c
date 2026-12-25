@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N vgacolor.c
+ *     BCC -c -ml -v vgacolor.c      (no -N: no stack-check prologue)
  *
  * Two thin wrappers over INT 10h that program the VGA DAC: one DAC colour
  * register (function 1010h) and the screen-border/overscan colour (1001h).

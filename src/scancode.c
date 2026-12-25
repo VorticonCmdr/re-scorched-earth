@@ -1,7 +1,7 @@
 /* scancode.c -- getch-code to keyboard-scan-code table lookup
  * (Ghidra segment 565a).
  *
- *     BCC -c -ml scancode.c          (-N OFF)
+ *     BCC -c -ml -v scancode.c          (-N OFF)
  */
 
 extern int g_scancode_table[];      /* near int[] at DGROUP 0x9510 */

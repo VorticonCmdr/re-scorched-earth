@@ -1,6 +1,6 @@
 /* tanksbtw.c -- count tanks between two players (Ghidra segment 24c8).
  *
- *     BCC -c -ml -N tanksbtw.c     (-N on)
+ *     BCC -c -ml -N -v tanksbtw.c     (-N on)
  *
  * tanks_between (24c8:000a, len 0x150, myoff 0):   BYTE-EXACT 0/336 (-N)
  *   int tanks_between(struct player *a, struct player *b, struct player **nearest)

@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N roller.c        (this module HAS the stack check)
+ *     BCC -c -ml -N -v roller.c        (this module HAS the stack check)
  *
  * Two functions in segment order:
  *   roller_hit(x,y)  3fbd:0003  -- a roller round landed: if it hit a tank

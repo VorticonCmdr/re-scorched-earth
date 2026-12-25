@@ -1,6 +1,6 @@
 /* flame.c -- the flame/fire walk_disc callback (Ghidra segment 2d4f).
  *
- *     BCC -c -ml -N flame.c         (-N on)
+ *     BCC -c -ml -N -v flame.c         (-N on)
  *
  * flame_pixel (2d4f:0005): a walk_disc callback painting one pixel of a
  * flame effect: over fire-coloured pixels it lays the flame colour; over

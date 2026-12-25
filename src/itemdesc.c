@@ -1,6 +1,6 @@
 /* itemdesc.c -- the item-description panel (Ghidra segment 2ff4).
  *
- *     BCC -c -ml -N itemdesc.c      (-N on)
+ *     BCC -c -ml -N -v itemdesc.c      (-N on)
  *
  * Reconstructed so far: item_description_draw (segment-leading).
  */

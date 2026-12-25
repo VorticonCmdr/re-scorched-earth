@@ -1,6 +1,6 @@
 /* sell.c -- the shop "sell" price (Ghidra segment 40f5).
  *
- *     BCC -c -ml -N sell.c           (-N ON)
+ *     BCC -c -ml -N -v sell.c           (-N ON)
  *
  * price * quantity * factor / bundle_size, as a whole number.
  * factor is 0.8 normally, 0.65 once FREE_MARKET is on.

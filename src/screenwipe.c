@@ -1,6 +1,6 @@
 /* screenwipe.c -- screen-wipe dispatcher (Ghidra segment 2917).
  *
- *     BCC -c -ml -N screenwipe.c    (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v screenwipe.c    (-N ON: stack-check prologue present)
  *
  * screen_wipe (2917:000b, len 0xb7, myoff 0):
  *   Normalise the two corners so (x1,y1) is the top-left and (x2,y2) the

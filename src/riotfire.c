@@ -1,6 +1,6 @@
 /* riotfire.c -- Riot Charge / Riot Blast fire routine (Ghidra segment 3f76).
  *
- *     BCC -c -ml -N riotfire.c      (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v riotfire.c      (-N ON: stack-check prologue present)
  *
  * riot_charge_fire (3f76:000d, len 0x104, myoff 0):
  *   Clears a wedge of dirt around the turret.  Looks up the weapon's riot kind

@@ -1,6 +1,6 @@
 /* intdist.c -- integer distance between two points (Ghidra segment 2fa0).
  *
- *     BCC -c -ml -N intdist.c        (-N ON)
+ *     BCC -c -ml -N -v intdist.c        (-N ON)
  */
 
 extern double sqrt(double x);

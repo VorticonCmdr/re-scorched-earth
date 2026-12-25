@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N aisolve.c       (-N ON: has the stack-check prologue)
+ *     BCC -c -ml -N -v aisolve.c       (-N ON: has the stack-check prologue)
  *
  * Verify:
  *   python3 tools/cmpfn.py toolchain/dos/WORK/AISOLVE.OBJ AISOLVE_TEXT 44b2:000a 0x159 0x0
@@ -90,13 +90,8 @@ struct player far *p;
     if (rc <= 0)
         rc = (int)(10L * p->health);
     p->power = rc;
+    return;
 }
 
-/* WIP 6/345: body byte-exact (339/345); the loop, angle nudges, wall apex
- * check, flags oscillation, unreachable[] mark and the 10L*health fallback all
- * match. Sole residual is the TRAILING dead epilogue jump: the 1995 build emits
- * a single `eb00` after `p->power = rc;`, but BC4 4.0 emits none (fall straight
- * to the epilogue) with no trailing return, or a PAIR (eb02;eb00) with a bare
- * `return;`. void vs implicit-int is byte-identical. Dead-epilogue-count class
- * (same family as random_direction's void-single-trailing case) -- not source-
- * reachable from BC4 4.0; the body is complete. */
+/* BYTE-EXACT 0/345 with -v.  The final `return;` gives the trailing eb00; without
+ * -v it would compile to the pair eb02;eb00. */

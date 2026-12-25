@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml strutil.c          (this module has NO stack check -> -N off)
+ *     BCC -c -ml -v strutil.c          (this module has NO stack check -> -N off)
  *
  * Functions reconstructed so far: string_new_copy.
  */

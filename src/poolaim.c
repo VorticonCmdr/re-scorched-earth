@@ -1,6 +1,6 @@
 /* poolaim.c -- the Poolshark computer player's aim (Ghidra segment 415d).
  *
- *     BCC -c -ml -N poolaim.c       (-N on)
+ *     BCC -c -ml -N -v poolaim.c       (-N on)
  *
  * poolshark_aim (415d:000c)  WIP 300/565 (-N) -- fork draft, needs interactive pass.
  *   Wall dispatch matches to 0x42; the FP aiming body has register-alloc

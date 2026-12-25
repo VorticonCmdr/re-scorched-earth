@@ -1,6 +1,6 @@
 /* initgfx.c -- install the active graphics-mode driver (Ghidra segment 4ea1).
  *
- *     BCC -c -ml -N initgfx.c       (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v initgfx.c       (-N ON: stack-check prologue present)
  *
  * init_graphics (4ea1:0003, len 0x195, myoff 0):
  *   Clamp the selected mode index, point at g_graphics_modes[index] (stride

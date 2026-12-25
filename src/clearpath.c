@@ -1,6 +1,6 @@
 /* clearpath.c -- the "line of fire" walk_line callback (Ghidra segment 2276).
  *
- *     BCC -c -ml -N clearpath.c     (-N on)
+ *     BCC -c -ml -N -v clearpath.c     (-N on)
  *
  * clear_path_pixel (2276:000d): walk_line callback used to test whether the
  * path to a target is clear.  For each pixel inside the play field it reads

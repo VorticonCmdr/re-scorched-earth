@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml keymap.c        (no -N: this module has no stack check)
+ *     BCC -c -ml -v keymap.c        (no -N: this module has no stack check)
  *
  * Two small table lookups that map between the BIOS getch() codes, keyboard
  * scan codes and characters.

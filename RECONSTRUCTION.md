@@ -30,7 +30,7 @@ host, re-issue `drive_mount C` to refresh the view (this resets the DOS cwd to
 Baseline, confirmed byte-exact on the random module (`random_init`, `random_raw`):
 
 ```
-BCC -c -ml -N <file>.c
+BCC -c -ml -N -v <file>.c
 ```
 
 - `-ml` large model, `-N` stack-overflow checking (`cmp [5f38:519a],sp; ja +5;
@@ -39,6 +39,13 @@ BCC -c -ml -N <file>.c
   (`556b`) has none, so it was built *without* `-N`. Detect it per module by
   whether the original's functions carry the stack-check prologue; compile that
   module to match.
+- **`-v` (debug info) is required.** Without it BC4 merges identical call tails
+  and `add sp,N` cleanups across statements and adds or moves dead epilogue
+  jumps, which the shipped code does not have. `-y` (line numbers) produces
+  identical code in all 92 files, so the original could have used either; `-v`
+  is our standard. `-Od` is wrong (it breaks `digger_hit` and `random`). Every
+  function that matched without `-v` still matches with it. Older notes that
+  blame a "compiler patch level" or "tail-merge residual" predate this.
 - `-Oe` (global register allocation) is **wrong**: it rewrites `random_raw`
   into 60 byte-diffs. `-O2` left the sample functions unchanged. The exact
   optimization set is still being pinned down as more functions are matched.
@@ -81,7 +88,7 @@ masked; **every non-relocation byte must match exactly.**
 | Module (seg) | Functions | Status |
 |---|---|---|
 | quote (`3bf3`) | 2 | **2/2 byte-exact**: `random_quote`, `quote_author`. Sits immediately before random; `quote_author`'s trailing epilogue occupies `3bf9:0000..0003`. Table `g_quotes[15]` (`struct {char *text, *author;}`, 8-byte stride) at DGROUP `0x5864`. |
-| random (`3bf9`) | 8 | 7/8 byte-exact: `random_init`, `random_raw`, `random_unit`, `pick_weighted`, `normalize_weights`, `random_gauss`, `random_below`. `random_direction` is byte-exact for its whole 151-byte body but emits **one extra dead epilogue** (see below; likely fixed by the K&R-`int` finding, re-verify). |
+| random (`3bf9`) | 8 | **8/8 byte-exact — COMPLETE** (`-N -v`, 0/1200 over the whole module). `random_below` is one conditional expression, `return (n == 0) ? n : random_raw() % n;`. |
 | draw3d (`4dab`) | 3 | **3/3 byte-exact** (no `-N`): `draw_raised_box` (bevelled filled box, `g_box_edge_rows==3` adds an extra highlight/shadow row), `draw_sunken_frame` (recessed 1px frame), `draw_groove` (vertical light+dark double line). All drawing via the driver function pointers `g_hline`/`g_vline`/`g_fill_rect` (far ptrs at ef0c/ef10/ef14), edge colours ef26/ef2e/ef30/ef32. **Key idiom:** the straight-line functions end with `return (*g_hline)(...)` — a value-return (the driver fns are K&R implicit `int`) emits one exit jump; a bare call + `return;` emits a dead `eb 02` too. Module `4dab:000b..0213`. |
 | numfmt (`4e50`) | 3 | **3/3 byte-exact** (no `-N`): `write_digits_commas` (recursive, shared depth counter `g_comma_depth` at eef2, digit via `g_digit_chars` ptr at 6e16, comma every 3rd), `write_long_commas` (sign then call), `long_to_string_commas` (into shared buffer `g_number_buf` at eea2, returns it). Unsigned-long `/` and `%` are `F_LUDIV@`/`LUMOD@`. Module `4e50:000c..010c`. |
 | keymap (`565a`) | 2 | **2/2 byte-exact** (no `-N`): `key_to_scancode` (`return g_getch_to_scan[c];`), `scancode_to_char` (`g_scan_to_char[sc]`, uppercased via `islower`+`toupper` when Shift held). Word tables at DGROUP 0x9510/0x9910. Module `565a:0003..0050`. |
@@ -100,7 +107,7 @@ masked; **every non-relocation byte must match exactly.**
 | dirttower (`4baa`) | 1 | `unused_direct_fire_stub` (000e, segment-leading) **byte-exact** (`-N`): empty `{ return; }` fire routine (Dirt Tower?) started without a projectile. 0/18. |
 | mathutil (`3e76`) | 1+ | `max_int` (000c, leading) **byte-exact** (`-N`): `if(a>b) return a; return b;` -- two *different* return values take two inline epilogues (NOT a ternary, which shares one via jmp). 0/32. |
 | dissolve (`265a`) | **3/3 COMPLETE** (`-N`): `dissolve_bit_width` (0005), `dissolve_all` (0027), `dissolve_some` (00fb). Galois 32-bit LFSR screen dissolve: walk a maximal-length LFSR (`unsigned long lfsr`, taps from `g_lfsr_taps[xbits+ybits]` dword table at 0xb28) over the WxH grid, `plot(x,y)` each in-range cell (x=high bits=`lfsr>>ybits` via the long-shift helper 0:1905, y=`(int)lfsr & ((1<<ybits)-1)`). `_all` ends with `plot(0,0)`; `_some` stops after `count` cells (count in si, no final plot). Locals declared in [bp] order; LFSR step `if(lfsr&1) lfsr=(lfsr>>1)^taps; else lfsr>>=1`. 0/34+0/212+0/197. |
-| scatter (`2676`) | **4/5** | `scatter_bit_width` (0003, 0/34, signed sar loop), `scatter_begin` (0025, 0/244, interleave setup -- reads the stored GLOBAL `scatter_bit_width(g_scat_xmax)` not the param), `scatter_set_range` (0119, 0/42), `scatter_get_position` (0143, 0/25) all **byte-exact** (`-N`). `scatter_next` (015c): body byte-exact incl. the two `>=` continue-guards (jl-proceed/jmp-continue); 35-byte residual = output block out-of-line + extra trampoline (1995 less-jump-opt family, see return-convergence-dead-jump). |
+| scatter (`2676`) | **4/5** | `scatter_bit_width` (0003, 0/34, signed sar loop), `scatter_begin` (0025, 0/244, interleave setup -- reads the stored GLOBAL `scatter_bit_width(g_scat_xmax)` not the param), `scatter_set_range` (0119, 0/42), `scatter_get_position` (0143, 0/25) all **byte-exact** (`-N`). `scatter_next` (015c): body byte-exact incl. the two `>=` continue-guards (jl-proceed/jmp-continue); 33 bytes still differ (output block out-of-line + extra trampoline); `-v` does not change it, so treat it as source shape. |
 | tracer (`4d1e`) | 1+ | `tracer_hit` (0002, leading) **byte-exact** (`-N`): the Tracer's hit is only a sound, `return play_tone(0xc8,0x1e);` (params x,y unused). Value-returning the call gives 2 epilogue pairs with no exit jump. 0/30. |
 | shield (`4191`) | 1+ | `has_magnetic_shield` (0004, leading) **byte-exact** (`-N`): `if(p->shield_energy>0) return p->shield->flags & 6; return 0;` -- Player +0x96 energy, far shield ptr +0xc6, flags +0xc. 0/48. |
 | projectiles (`2a4a`) | 1+ | `alloc_projectiles` (000d, leading) **byte-exact** (`-N`): `g_projectiles = malloc(0x2a30);` (0xceb8; 100 * 0x6c). 0/32. |
@@ -157,6 +164,12 @@ masked; **every non-relocation byte must match exactly.**
 | drawtank (`4912`) | 1+ | `draw_tank` (0007, leading) **byte-exact** (`-N`, 3 far-call-opt): draw body; if `with_barrel==1 && barrel_x` draw barrel; if `has_chute` draw parachute (erase swaps the two colour args, shared x/y tail) else if `shield>0` draw ring. `return;` INSIDE the else so the parachute arm jumps to the epilogue while the shield arm converges via eb00. 0/234. *fork-drafted; parachute arg-swap + else-return.* |
 | environment (`323a`) | 1+ | `draw_wind_pixel` (0004, leading) **byte-exact** (`-N`): wind-indicator pixel -- `c=get_pixel(x,y); if((c>=0x50&&c<=0x68)!=0) put_pixel(x,y,0x57); else put_pixel(x,y,0x9a);`. The if/else with two full put_pixel calls tail-merges to a per-branch colour push + shared x,y,call -- NOT a ternary arg (which materialises via ax). 0/78. *was mis-parked as "wall".* |
 | hangdirt (`2a1e`) | 3/3 **MODULE COMPLETE** | `find_hanging_dirt` (0007) + `find_dirt_gap` (0059) + `drop_dirt` (0107, 0/454: `g-=5` memory-op, `(c=gp(),c)>=K1&&c<=K2` scan loop, `(int)` cast for signed jg) **byte-exact** (find_hanging_dirt's 1 byte is the expected far-call-opt) |
+| leapfrog (`3382`) | 1/1 **MODULE COMPLETE** | `leapfrog_hit` (0006) **byte-exact** (`-N -v`). 0/494. Projectile field 0x2a is a far pointer; the speed divisor at 0x50d0 is a `float`. |
+| chooser (`2132`) | 1+ | `chooser_aim` (000f, leading) **byte-exact** (`-N -v`): final `return;` needed. 0/225. |
+| digger (`251b`) | 1+ | `digger_hit` (000a, leading) **byte-exact** (`-N -v`, 1 far-call-opt). 278 bytes. |
+| funky (`2dce`) | 1+ | `funky_bomb_hit` (0000, leading) **byte-exact** (`-N -v`, 1 far-call-opt). 137 bytes. |
+| aisolve (`44b2`) | 1+ | `ai_solve_shot` (000a, leading) **byte-exact** (`-N -v`): final `return;` needed. 0/345. |
+| tosser (`4b6b`) | 1+ | `tosser_aim` (0007, leading) **byte-exact** (`-N -v`): body inside `if (no live target) { ...; return; }` followed by a second `return;`. 0/247. |
 | timer (`4b59`) | 3 | **3/3 byte-exact** (source level): `timer_isr` (`void interrupt`), `timer_restore` (`int`), `timer_set_rate` (`int`). Fast 8253 PIT / IRQ0 driver. The one OBJ byte that differs in `timer_restore` is TLINK's far-call optimization (see below), not a source diff. Key: `timer_restore`/`timer_set_rate` are **K&R implicit `int`** (value-returning); `n` is **unsigned** (`ja`/`jbe`, zero-extend for `0x10000L/n`); `timer_restore` is literally `return timer_set_rate(0);`. Globals (DGROUP): `g_timer_old` far-ptr `ee70`, `g_timer_count` `ee74`, `g_timer_reload` `ee76`, `g_timer_ticks` `ee78`. Lib calls: `_dos_getvect`/`_dos_setvect`(8), `_chain_intr`, `atexit`, `LDIV@`. |
 
 Codegen rules learned: a trailing explicit `return;` emits a dead second
@@ -169,9 +182,9 @@ Borland emulator (INT 34h-3Dh = ESC D8-DF); `tools/exe.py disfp` translates it
 back. **Inline FP is a link-time transform** (like the far-call opt below): the
 OBJ holds the real 8087 form `9b <ESC> ...` and TLINK rewrites each to `cd <int>`
 in the EXE, length-preserved, `int = 0x34 + (ESC - 0xD8)` (standalone FWAIT is
-`90 9b` in the OBJ -> `cd 3d`). cmpfn.py does **not** mask these yet, so inline-FP
-modules (e.g. roller) can't be verified until it masks the 2-byte FP opcode the
-way it masks relocations. random matched only because its FP is all library
+`90 9b` in the OBJ -> `cd 3d`). cmpfn.py translates these opcodes and
+**checks** them, so a float/double/int operand mix-up shows as a diff (tag `fp` =
+checked and equal). random matched only because its FP is all library
 *calls*, not inline ops. Float/double constants seen so far: `rand()/32767.0f` (RAND_MAX),
 `word/65535.0f`; `random_gauss` uses `*2.0`, `-2.0`, `/8.0`, `+0.5` (positive
 double literals narrow to `m32real` loads, negated `-2.0` stays `m64real`);
@@ -210,70 +223,10 @@ type changes the epilogue codegen, and matching it is what fixes the
 - An explicit trailing `return;` is still needed to emit the convergent `eb 00`
   merge jump before the shared epilogue (both timer_isr and timer_set_rate).
 
-This fixes every **value-returning** function (the whole timer module is
-byte-exact). It does **not** fix `random_direction`, which was re-tested as
-K&R `int`: with the do/while body fixed (the `jb` loop-back must match), the
-only knobs are the return type and the trailing statement, and the measured
-module length (oracle: 1200 bytes, `3bf9:0004..04b3`) gives
-
-| form | pairs | module len |
-|---|---|---|
-| void / int, no `return` (falls off) | 1 | 1198 (2 short) |
-| void / int, bare `return;` | 3 | 1202 (2 long) |
-| int, `return <value already in ax>` | **2** | — (needs a value; none available) |
-
-`random_direction`'s tail is pure FP stores (`*x=a/len2; *y=b/len2;`), so there
-is no int value sitting in `ax` to return, and the 2-pair form is unreachable.
-It is therefore a **genuine void single-straight-line codegen difference**: the
-shipped 1995 compiler emits 2 pairs where BC++ 4.00/4.5 emit 1 or 3. The timer
-functions only matched because they are value-returning (`return
-timer_set_rate(0);`). This is the one residual class; it needs the exact 1995
-BC4 patch (4.51/4.52) or an unfound idiom. Kept as `void ... return;` (3 pairs,
-body byte-exact). The historical analysis below is kept for reference.
-
-### Historical: dead-epilogue count on straight-line returns (pre-resolution)
-
-`random_direction` exposes a **compiler patch-level difference**. The original
-keeps exactly one dead epilogue (`...fstp; fwait; leave;retf; leave;retf`, 2
-pairs). Our BC++ 4.00 (Dec 1993) emits:
-
-- **1 pair** for a void function that falls off the end (no `return`) — matches
-  the original's `random_init`.
-- **2 pairs** when the final `return` is a control-flow **merge point** (several
-  edges land on it) — matches `normalize_weights` and `random_gauss`.
-- **3 pairs** for a **single straight-line** `return` that ends in an FP store
-  (`random_direction`): it emits the return inline *plus* the canonical end
-  epilogue *plus* the dead one.
-
-Observed epilogue-pair counts (1 pair = `leave;retf` or `pop..;retf` once):
-
-| path to return | value-returning | void |
-|---|---|---|
-| no explicit return (falls off) | — | 1 (`random_init`) |
-| convergent (>=2 edges merge) | 1 (`random_quote`) | 2 (`normalize`, `gauss`) |
-| single straight-line `return` | 2 (`random_raw`, `quote_author`) | **3** (`random_direction`) |
-
-So a void function gets **one more dead pair** than the equivalent
-value-returning one. Every cell matches the original EXCEPT void single-path
-(`random_direction`): the original has 2 pairs there, our compilers emit 3. It
-does **not** add the redundant inline epilogue for void single-path returns. Adding `return;` gives 3 pairs, removing it
-gives 1 — **no source form yields 2**: tried do/while + return, no return,
-`for(;;)`+`if`+return, bare block, early-return convergence, int/double/void
-return types, position (direction as last function), and `-O` (which rewrites
-the other functions and is wrong).
-
-**Not a 4.0-vs-4.5 difference.** We now have BC++ 4.00 (Dec 1993) and BC++ 4.5
-(Nov 1994) side by side under `toolchain/dos/BC4` and `toolchain/dos/BC45`.
-They produce **byte-identical** output for this whole module: all 7 functions
-exact, and both give `random_direction` the same 3 pairs. So the extra dead
-epilogue is reproduced by both Borland compilers and the shipped June-1995 EXE
-has it differently. The 7 matching functions don't exercise this exact case
-(they are convergent, value-returning, or no-return), so they can't distinguish
-the compilers. The cause is still open: a 1995 patch level (4.51/4.52), a build
-detail, or a source idiom not yet found. It recurs for every single-path
-FP-ending function, so it must be resolved before a full byte-exact link.
-`random_direction` is kept in its correct C form (`do/while` + `return;`); only
-its trailing 2 bytes and `random_below`'s resulting position differ.
+The three-pair result for a `void` function ending in a bare `return;`
+(`random_direction`) was not a compiler difference: it came from building without
+`-v` (see "Compiler flags" above). With `-v` that form gives the original's two
+pairs, so `random_direction` matches as `void ... return;`.
 
 Verify as a **whole translation unit**, not isolated functions: BC4's register
 allocation depends on TU context (`random_init` compiled alone was 143 bytes;

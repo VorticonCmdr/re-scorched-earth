@@ -1,6 +1,6 @@
 /* star.c -- set one star bit in the sky bitmap (Ghidra segment 42c2).
  *
- *     BCC -c -ml -N star.c          (-N on)
+ *     BCC -c -ml -N -v star.c          (-N on)
  *
  * sky_mark_star (42c2:0008): a callback that sets the bit for one pixel in
  * the monochrome "sky" bitmap.  The bitmap is an array (indexed by column)

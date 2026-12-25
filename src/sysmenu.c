@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N sysmenu.c       (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v sysmenu.c       (this module HAS the stack check -> -N on)
  *
  * Functions reconstructed so far: sysmenu_can_clear.
  */

@@ -1,6 +1,6 @@
 /* savearea.c -- save a screen rectangle to RAM or a temp file (segment 4ed0).
  *
- *     BCC -c -ml -N savearea.c      (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v savearea.c      (-N ON: stack-check prologue present)
  *
  * save_screen_area (4ed0:000d, len 0x1e7, myoff 0):
  *   Allocate a 14-byte record describing the rect (x1,y1,w,h); if w*h+4 fits in

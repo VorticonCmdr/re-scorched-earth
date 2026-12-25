@@ -1,6 +1,6 @@
 /* discpix.c -- disc/ring put-pixel callback (Ghidra segment 4c70).
  *
- *     BCC -c -ml -N discpix.c       (-N on)
+ *     BCC -c -ml -N -v discpix.c       (-N on)
  *
  * disc_put_pixel (4c70:000a, len 0x21, myoff 0):
  *   The pixel callback used while filling a growing disc: plots (x, y) in the

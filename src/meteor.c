@@ -1,6 +1,6 @@
 /* meteor.c -- the Stars weapon's between-turns meteor (Ghidra segment 3581).
  *
- *     BCC -c -ml -N meteor.c        (-N on)
+ *     BCC -c -ml -N -v meteor.c        (-N on)
  *
  * meteor_strike (3581:000f, len 0xc5, myoff 0):
  *   Picks random entry/exit points across the play field, flashes a bright

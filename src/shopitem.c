@@ -1,6 +1,6 @@
 /* shopitem.c -- shop item-table helpers (Ghidra segment 26b3).
  *
- *     BCC -c -ml -N shopitem.c      (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v shopitem.c      (-N ON: stack-check prologue present)
  *
  * disable_item (26b3:0002, len 0x49, myoff 0):
  *   Scan the item table for the entry whose name matches, and clear its

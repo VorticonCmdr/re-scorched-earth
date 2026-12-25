@@ -1,6 +1,6 @@
 /* rankcols.c -- ranking screen column-width measurement (Ghidra segment 3cc4).
  *
- *     BCC -c -ml -N rankcols.c      (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v rankcols.c      (-N ON: stack-check prologue present)
  *
  * ranking_column_widths (3cc4:000f, len 0x119, myoff 0):
  *   Measure, in pixels, the widest player name (into *namew) and the widest

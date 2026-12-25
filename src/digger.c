@@ -1,7 +1,7 @@
 /* digger.c -- Digger / Sandhog weapon impact and tunnelling
  * (Ghidra segment 251b).
  *
- *     BCC -c -ml -N digger.c        (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v digger.c        (-N ON: stack-check prologue present)
  *
  * digger_hit (251b:000a, len 0x116, myoff 0):
  *   If the shot struck a tank, beep and deal 10 damage (to the shield only when
@@ -14,24 +14,9 @@
  *   python3 tools/cmpfn.py toolchain/dos/WORK/DIGGER.OBJ DIGGER_TEXT 251b:000a 0x116 0x0
  */
 
-/* WIP: body is byte-exact INSTRUCTION-FOR-INSTRUCTION -- prologue (x->si, plain
- * `int n`->di), hit_tank temp-branch, materialized dirt check `(c>=0x50 &&
- * c<=0x68)==0`, || bounds, weapon stride 0x34, n*-2, sound block, tunnel_run,
- * mark_dirt_columns all align.
- *
- * One former "residual" turned out to be source shape: the dirt-fail path was
- * `beep(); return;`, and BC4 adds a spurious jmp after a bare call+return. The
- * exit-jump idiom `return beep(0xc8,0x28)` removes it (dirt-return is now the
- * single short jmp the build has). See [[exit-jump-idiom]].
- *
- * SOLE remaining diff: the tail `g_dirt_settle_defer=0; return;` -- BC4 4.0/4.5
- * emit `eb02; eb00` (dead-epilogue PAIR) where the 1995 build emits a single
- * `eb00`. fall-off (no return) emits ZERO jumps (loses the eb00 too); `return;`
- * emits the pair; neither yields exactly one. The eb00 is the build's; the eb02
- * is BC4's spurious add -- same genuine class-2 residual as [[return-convergence-dead-jump]]
- * (aisolve/lightning/tosser/random_direction). No call at the tail to exit-jump
- * on, so not source-reachable here; needs the exact 1995 BC4 patch-level.
- * Everything else matches (plus the expected far-call-opt byte on tunnel_run). */
+/* BYTE-EXACT with -v (1 far-call-opt byte on tunnel_run).  The dirt-fail path is
+ * `return beep(0xc8,0x28);`, not `beep(); return;` ([[exit-jump-idiom]]).
+ * Without -v the final `return;` compiles to an extra eb02. */
 
 struct player { char _pad[2]; };     /* only ever used as a far pointer here */
 

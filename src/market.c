@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N market.c      (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v market.c      (this module HAS the stack check -> -N on)
  *
  * The market state lives in extra fields of the shared g_weapons[] table
  * (DGROUP 0x11f6, stride 0x34): base_qty at +4, a long "demand" at +0x1a, two

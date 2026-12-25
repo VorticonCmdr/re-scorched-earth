@@ -1,6 +1,6 @@
 /* updatewin.c -- the "update" info window body (Ghidra segment 4c2f).
  *
- *     BCC -c -ml -N updatewin.c     (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v updatewin.c     (-N ON: stack-check prologue present)
  *
  * Verify:
  *   python3 tools/cmpfn.py toolchain/dos/WORK/UPDATEWI.OBJ UPDATEWI_TEXT 4c2f:0025 0x20b 0x0

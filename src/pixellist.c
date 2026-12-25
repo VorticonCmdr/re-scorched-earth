@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N pixellist.c     (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v pixellist.c     (this module HAS the stack check -> -N on)
  *
  * Functions reconstructed so far: clear_pixel_list.
  */

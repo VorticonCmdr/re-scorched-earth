@@ -1,6 +1,6 @@
 /* projectiles.c -- the projectile pool (Ghidra segment 2a4a).
  *
- *     BCC -c -ml -N projectiles.c   (-N on)
+ *     BCC -c -ml -N -v projectiles.c   (-N on)
  */
 
 extern void *g_projectiles;     /* 0xceb8: far pointer to the projectile array */

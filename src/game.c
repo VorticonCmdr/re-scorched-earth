@@ -1,6 +1,6 @@
 /* game.c -- main game module (Ghidra segment 33a1).
  *
- *     BCC -c -ml -N game.c          (-N on)
+ *     BCC -c -ml -N -v game.c          (-N on)
  *
  * The large central module; reconstructed so far: ctrl_break_handler.
  */

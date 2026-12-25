@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N dirtfall.c     (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v dirtfall.c     (this module HAS the stack check -> -N on)
  *
  * Functions in segment order:
  *   find_hanging_dirt (2a1e:0007)

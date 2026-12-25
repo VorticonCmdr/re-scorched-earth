@@ -1,6 +1,6 @@
 /* quote.c -- the random end-of-game quotation (Ghidra segment 3bf3).
  *
- *     BCC -c -ml -N quote.c         (-N on)
+ *     BCC -c -ml -N -v quote.c         (-N on)
  *
  * random_quote (3bf3:000b): pick one of 15 quotations; store its number through
  * `out` if non-null; return the far pointer to the quotation text.

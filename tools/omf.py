@@ -10,6 +10,10 @@ Enough of OMF for Borland C++ 4.0 .OBJ output; not a general parser.
 import sys, struct
 
 
+# Borland FP-emulator fixups: TLINK uses them to turn `9b <ESC>` into `cd <int>`.
+FP_FIXUPS = ("FIDRQQ", "FIERQQ", "FICRQQ", "FISRQQ", "FIARQQ", "FIWRQQ")
+
+
 def records(data):
     i = 0
     while i < len(data):
@@ -31,7 +35,8 @@ def read_index(body, p):
 class Obj:
     def __init__(self, data):
         self.lnames = [""]          # 1-based
-        self.segs = []              # list of dict(name, length, data=bytearray, fixups=set)
+        self.segs = []              # list of dict(name, length, data=bytearray, fixups=set, fpfix=dict)
+        self.exts = [""]            # 1-based external names
         self._parse(data)
 
     def _parse(self, data):
@@ -42,6 +47,22 @@ class Obj:
                 while p < len(body):
                     n = body[p]; name = body[p + 1:p + 1 + n].decode("latin1")
                     self.lnames.append(name); p += 1 + n
+            elif rt in (0x8C, 0xB4):  # EXTDEF / LEXTDEF
+                p = 0
+                while p < len(body):
+                    n = body[p]
+                    self.exts.append(body[p + 1:p + 1 + n].decode("latin1"))
+                    _, p = read_index(body, p + 1 + n)      # type index
+            elif rt in (0xB0, 0xB8):  # COMDEF / LCOMDEF also take external indexes
+                p = 0
+                while p < len(body):
+                    n = body[p]
+                    self.exts.append(body[p + 1:p + 1 + n].decode("latin1"))
+                    _, p = read_index(body, p + 1 + n)
+                    dt = body[p]; p += 1
+                    for _ in range(2 if dt == 0x61 else 1):
+                        lead = body[p]
+                        p += {0x81: 3, 0x84: 4, 0x88: 5}.get(lead, 1)
             elif rt in (0x98, 0x99):  # SEGDEF (16/32)
                 attr = body[0]; p = 1
                 if (attr >> 5) & 7 == 0:   # frame/offset present if ACBP A field==0
@@ -53,7 +74,7 @@ class Obj:
                 segname_i, p = read_index(body, p)
                 name = self.lnames[segname_i] if segname_i < len(self.lnames) else "?%d" % segname_i
                 self.segs.append(dict(name=name, length=length,
-                                      data=bytearray(length), fixups=set()))
+                                      data=bytearray(length), fixups=set(), fpfix={}))
             elif rt in (0xA0, 0xA1):  # LEDATA (16/32)
                 segidx, p = read_index(body, 0)
                 if rt == 0xA0:
@@ -92,13 +113,18 @@ class Obj:
             targt = fixdat & 3
             if F == 0 and frame <= 2:         # F0/F1/F2 carry a datum; F4/F5 do not
                 _, p = read_index(body, p)   # frame datum
+            ext = None
             if T == 0:
-                _, p = read_index(body, p)   # target datum (T0/T1/T2)
+                datum, p = read_index(body, p)   # target datum (T0/T1/T2)
+                if targt == 2 and datum < len(self.exts):
+                    ext = self.exts[datum]
             if P == 0:
                 p += 2                        # target displacement (16-bit)
             # record masked byte range in the segment
             size = {0: 1, 1: 2, 2: 2, 3: 4, 4: 1, 5: 2, 9: 4, 11: 4}.get(loc, 2)
             base = ledata_off + data_off
+            if ext in FP_FIXUPS:
+                self.segs[segi]["fpfix"][base] = ext
             for q in range(base, base + size):
                 self.segs[segi]["fixups"].add(q)
 

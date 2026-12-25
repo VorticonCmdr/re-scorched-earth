@@ -1,6 +1,6 @@
 /* lineoff.c -- line_of_fire_clear step callback (Ghidra segment 420d).
  *
- *     BCC -c -ml -N lineoff.c       (-N on)
+ *     BCC -c -ml -N -v lineoff.c       (-N on)
  *
  * Externs: g_get_pixel 0xeef8; g_line_is_clear 0xec8a.
  *

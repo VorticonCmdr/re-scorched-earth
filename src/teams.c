@@ -1,6 +1,6 @@
 /* teams.c -- team-setup validation (Ghidra segment 4a4c).
  *
- *     BCC -c -ml -N teams.c         (-N on)
+ *     BCC -c -ml -N -v teams.c         (-N on)
  *
  * teams_valid (4a4c:0008, len 0xcf, myoff 0):
  *   Enable callback for the setup "Ok" button.  Tallies how many players are on

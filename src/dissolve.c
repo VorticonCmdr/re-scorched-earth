@@ -1,6 +1,6 @@
 /* dissolve.c -- the dissolve screen transition (Ghidra segment 265a).
  *
- *     BCC -c -ml -N dissolve.c      (-N on)
+ *     BCC -c -ml -N -v dissolve.c      (-N on)
  */
 
 extern unsigned long g_lfsr_taps[];    /* 0xb28: XOR taps per LFSR bit-length */

@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N controlpanel.c  (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v controlpanel.c  (this module HAS the stack check -> -N on)
  *
  * Functions reconstructed so far: panel_guidance_enabled.
  */

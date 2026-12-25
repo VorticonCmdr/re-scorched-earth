@@ -1,7 +1,7 @@
 /* mirvdmg.c -- apply the pooled MIRV / Death's Head warhead damage
  * (Ghidra segment 35d5).
  *
- *     BCC -c -ml -N mirvdmg.c       (-N on)
+ *     BCC -c -ml -N -v mirvdmg.c       (-N on)
  *
  * mirv_apply_damage (35d5:0009, len 0x230, myoff 0):   BYTE-EXACT 0/560 (-N)
  *   void mirv_apply_damage(void)

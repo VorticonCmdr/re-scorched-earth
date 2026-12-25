@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N joystick.c      (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -v joystick.c      (no -N: no stack-check prologue)
  *
  * Functions reconstructed so far: joystick_to_step.
  */

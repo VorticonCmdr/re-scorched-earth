@@ -1,6 +1,6 @@
 /* pointerpal.c -- recolour the mouse-pointer arrow (Ghidra segment 54e7).
  *
- *     BCC -c -ml pointerpal.c       (-N OFF)
+ *     BCC -c -ml -v pointerpal.c       (-N OFF)
  *
  * pointer_set_colors (54e7:0009): write the six grey shades into the arrow's
  * 28-entry pixel table (6-byte stride, colour at +0).  BC4 caches five of the

@@ -1,6 +1,6 @@
 /* shotfall.c -- MIRV / Death's Head descent test (Ghidra segment 4bac).
  *
- *     BCC -c -ml -N shotfall.c      (-N on)
+ *     BCC -c -ml -N -v shotfall.c      (-N on)
  *
  * Externs: g_projectiles 0xceb8 (far Projectile*, stride 0x6c, vy double at +0xc).
  */

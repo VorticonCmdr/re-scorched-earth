@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N dirtcolumns.c   (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v dirtcolumns.c   (this module HAS the stack check -> -N on)
  *
  * g_dirt_columns (0xce18) is a far pointer to three far int arrays, one screen
  * width each (top row, sky row, column index), used by drop_dirt.  Functions

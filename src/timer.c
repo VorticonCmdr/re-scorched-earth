@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N timer.c
+ *     BCC -c -ml -N -v timer.c
  *
  * Reprograms the 8253 PIT (channel 0 / IRQ0) to tick n times faster and
  * installs its own handler, which forwards to the BIOS handler at the normal

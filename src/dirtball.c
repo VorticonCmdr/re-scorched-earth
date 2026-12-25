@@ -1,6 +1,6 @@
 /* dirtball.c -- the Dirt Ball weapon impact (Ghidra segment 25a0).
  *
- *     BCC -c -ml -N dirtball.c      (-N on)
+ *     BCC -c -ml -N -v dirtball.c      (-N on)
  *
  * dirt_ball_hit (25a0:0009): drops a ball of dirt, animated as a sequence of
  * growing discs with a rising tone, then settles the columns and repaints.

@@ -1,6 +1,6 @@
 /* scatter.c -- the scatter screen transition (Ghidra segment 2676).
  *
- *     BCC -c -ml -N scatter.c       (-N on)
+ *     BCC -c -ml -N -v scatter.c       (-N on)
  *
  * A stateful "scatter" iterator over a WxH grid.  scatter_begin sets up a
  * bit-interleave scheme (X bits and Y bits woven together by relative width);
@@ -96,8 +96,9 @@ long scatter_get_position()
  * block OUT OF LINE (after the loop-back trampoline, reached by an extra `jmp`),
  * while BC4 4.0/4.5 inline it right after the last guard (one fewer jump). Same
  * "1995 build does less jump/block optimization" family as
- * [[return-convergence-dead-jump]]; not source-reachable here. 35 bytes differ,
- * all the output-block offset shift. */
+ * [[return-convergence-dead-jump]]. 35 bytes differ, all the output-block offset
+ * shift. -v does not change this function, so the "compiler" verdict is unproven;
+ * treat it as source shape still to be found. */
 scatter_next(px, py)
 int far *px;
 int far *py;

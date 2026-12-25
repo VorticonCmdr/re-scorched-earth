@@ -1,7 +1,7 @@
 /* drawtank.c -- draw a player's tank, optionally with the barrel, in a given
  * draw/erase mode (Ghidra segment 4912).
  *
- *     BCC -c -ml -N drawtank.c      (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v drawtank.c      (-N ON: stack-check prologue present)
  *
  * draw_tank (4912:0007, len 0xea, myoff 0):
  *   Draws the tank body, then (when with_barrel == 1 and the barrel tip is set)

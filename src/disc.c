@@ -3,7 +3,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N disc.c          (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v disc.c          (this module HAS the stack check -> -N on)
  *
  * Functions reconstructed so far: disc_put_pixel.
  */

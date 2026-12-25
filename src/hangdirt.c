@@ -1,7 +1,7 @@
 /* hangdirt.c -- find a hanging-dirt column, skipping the cavern ceiling
  * (Ghidra segment 2a1e).
  *
- *     BCC -c -ml -N hangdirt.c      (-N on)
+ *     BCC -c -ml -N -v hangdirt.c      (-N on)
  *
  * Functions: find_hanging_dirt, find_dirt_gap.
  *

@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N dirt.c        (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v dirt.c        (this module HAS the stack check -> -N on)
  *
  * Two functions, in segment order:
  *   25a0:0009  dirt_ball_hit(x, y)    -- a growing disc of dirt

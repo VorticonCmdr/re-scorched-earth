@@ -1,7 +1,7 @@
 /* tankicon.c -- draw a tank icon (one colour, barrel at 45 deg) for the menus
  * (Ghidra segment 49d4).
  *
- *     BCC -c -ml -N tankicon.c      (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v tankicon.c      (-N ON: stack-check prologue present)
  *
  * draw_tank_icon (49d4:0007, len 0x11a, myoff 0):
  *   Draw the body pixels of a tank shape in a single colour, then draw the

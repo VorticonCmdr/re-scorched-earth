@@ -1,6 +1,6 @@
 /* shield.c -- shield queries (Ghidra segment 4191).
  *
- *     BCC -c -ml -N shield.c        (-N on)
+ *     BCC -c -ml -N -v shield.c        (-N on)
  */
 
 struct shield_obj { char _pad[0xc]; int flags; };

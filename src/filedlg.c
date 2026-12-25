@@ -1,6 +1,6 @@
 /* filedlg.c -- the file-selector dialog (Ghidra segment 400b).
  *
- *     BCC -c -ml -N filedlg.c       (-N on)
+ *     BCC -c -ml -N -v filedlg.c       (-N on)
  *
  * file_dialog_draw (400b:000f): the separating line under the title.  Same
  * shape as item_description_draw but using items[0] (no selection index).

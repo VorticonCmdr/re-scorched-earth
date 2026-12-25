@@ -1,6 +1,6 @@
 /* firewall.c -- anti-tamper check counter (Ghidra segment 2d0b).
  *
- *     BCC -c -ml -N firewall.c      (-N on)
+ *     BCC -c -ml -N -v firewall.c      (-N on)
  *
  * firewall_count (2d0b:0009, len 0x3a, myoff 0):
  *   Bumps a failed-check counter; while the flag is still armed, looks up the

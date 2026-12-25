@@ -1,6 +1,6 @@
 /* plasma.c -- allocate a plasma-texture buffer for a weapon blast (segment 3869).
  *
- *     BCC -c -ml -N plasma.c        (-N ON)
+ *     BCC -c -ml -N -v plasma.c        (-N ON)
  *
  * make_plasma_disc (3869:0008): project the bounding box of a disc of radius r
  * around (x,y) with compute_arc, then allocate the texture for that box.

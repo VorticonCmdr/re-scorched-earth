@@ -1,6 +1,6 @@
 /* drawicon.c -- blit a run-coded icon pixel by pixel (Ghidra segment 2f71).
  *
- *     BCC -c -ml -N drawicon.c      (-N ON)
+ *     BCC -c -ml -N -v drawicon.c      (-N ON)
  *
  * draw_icon_pixels (2f71:0000): walk the icon's byte stream (row-major, `width`
  * columns per row, terminated by the byte -99) and plot each pixel.  Three

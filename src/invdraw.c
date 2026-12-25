@@ -1,6 +1,6 @@
 /* invdraw.c -- Inventory window draw callback (Ghidra segment 4755).
  *
- *     BCC -c -ml -N invdraw.c       (-N ON: stack-check prologue present)
+ *     BCC -c -ml -N -v invdraw.c       (-N ON: stack-check prologue present)
  *
  * inventory_draw (4755:0001, len 0x1c5, myoff 0):
  *   Draws the two top rules, the column separators, the row separators, then

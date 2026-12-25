@@ -2,7 +2,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml numfmt.c        (no -N: this module has no stack check)
+ *     BCC -c -ml -v numfmt.c        (no -N: this module has no stack check)
  *
  * Produces text such as "12,345".  write_digits_commas recurses to print the
  * most significant digit first, using a shared depth counter so it can insert

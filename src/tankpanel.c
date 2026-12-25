@@ -1,6 +1,6 @@
 /* tankpanel.c -- the Fuel / Move panel and its input loop (Ghidra segment 3667).
  *
- *     BCC -c -ml -N tankpanel.c      (-N on; DOS name TANKPANL.C)
+ *     BCC -c -ml -N -v tankpanel.c      (-N on; DOS name TANKPANL.C)
  *
  * tank_move_panel (3667:0004, len 0x2d8, myoff 0):   WIP 112/728 (-N)
  *   STATUS: fork-drafted, structurally plausible but needs an interactive

@@ -3,7 +3,7 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N lightning.c     (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v lightning.c     (this module HAS the stack check -> -N on)
  *
  * Verify:
  *   python3 tools/cmpfn.py toolchain/dos/WORK/LIGHTNIN.OBJ LIGHTNIN_TEXT 480f:000c 0x138 0x0
@@ -102,7 +102,11 @@ int x, y;
     return 0;
 }
 
-/* WIP: 180/312 but it is ONE spurious jump, not 180 real diffs. The bounds
+/* NOTE: the counts and the "residual" verdict below predate -v, which fixed that
+ * family elsewhere.  With -v this function still differs, so it is source shape:
+ * re-derive it.
+ *
+ * WIP: 180/312 but it is ONE spurious jump, not 180 real diffs. The bounds
  * check, wrap check, the four bolt stores and the whole tail (xor ax,ax; eb00)
  * are byte-identical to the shipped code; the entire cascade is misalignment
  * from a single extra `jmp SHARED_RETURN` that BC4 emits right after the wrap==0

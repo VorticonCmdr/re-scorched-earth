@@ -1,6 +1,6 @@
 /* tracer.c -- the Tracer weapon (Ghidra segment 4d1e).
  *
- *     BCC -c -ml -N tracer.c        (-N on)
+ *     BCC -c -ml -N -v tracer.c        (-N on)
  */
 
 extern int play_tone(int freq, int ms);   /* 0x4571:0007 */

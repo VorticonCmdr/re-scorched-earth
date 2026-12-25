@@ -1,7 +1,7 @@
 /* digits.c -- format an unsigned long with thousands separators
  * (Ghidra segment 4e50).
  *
- *     BCC -c -ml digits.c            (-N OFF)
+ *     BCC -c -ml -v digits.c            (-N OFF)
  *
  * Recursive: one decimal digit per level, a comma after every third digit
  * (counting from the right), and a terminating NUL at the outermost level.
