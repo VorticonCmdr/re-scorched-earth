@@ -37,7 +37,10 @@ python3 tools/diag.py MODULE FUNCTION   # where a function differs, resynchronis
 `check` is the authority for the count. It finds each function in the EXE by its
 bytes, requires it to end where the next one starts, and verifies the target of
 every near call instead of excusing it. State on 2026-12-25: **862 functions,
-244,881 bytes, 0 differences**. `palette.asm` and `x360mode.asm` need TASM 3.1 in
+244,881 bytes, 0 differences**. That is 859 functions
+of `ghidra/game_symbols.txt`, the interrupt handlers `timer_isr` and `kb_isr` (861),
+and `dialog_ok`, 10 bytes behind the jump table of `dialog_run` that the list does
+not have. The 16 other game entries of the list are marked there as not a function. `palette.asm` and `x360mode.asm` need TASM 3.1 in
 `toolchain/dos/TASM` (from the BC++ 3.1 floppies).
 
 ### Compiler flags
