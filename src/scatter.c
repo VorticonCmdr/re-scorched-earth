@@ -1,7 +1,22 @@
 /* scatter.c -- the scatter screen transition (Ghidra segment 2676).
  *
  *     BCC -c -ml -N scatter.c       (-N on)
+ *
+ * A stateful "scatter" iterator over a WxH grid.  scatter_begin sets up a
+ * bit-interleave scheme (X bits and Y bits woven together by relative width);
+ * scatter_next walks the LFSR-style index, de-interleaves it back into (x,y),
+ * skips out-of-range cells, and reports each in-range cell exactly once.
  */
+
+extern int g_scat_x0;              /* 0xce1c : x origin           */
+extern int g_scat_y0;              /* 0xce1e : y origin           */
+extern int g_scat_xmax;            /* 0xce20 : x extent           */
+extern int g_scat_ymax;            /* 0xce22 : y extent           */
+extern unsigned long g_scat_index;      /* 0xce24 : current index      */
+extern unsigned long g_scat_interleave; /* 0xce28 : X/Y bit selector   */
+extern unsigned long g_scat_end;        /* 0xce2c : one past last index */
+extern int g_scat_totbits;         /* 0xce30 : xbits + ybits      */
+extern int g_scat_xsmaller;        /* 0xce32 : xbits < ybits      */
 
 /* scatter_bit_width (2676:0003): number of bits needed to hold x (signed). */
 scatter_bit_width(x)
@@ -15,4 +30,115 @@ int x;
         n++;
     }
     return n;
+}
+
+/* scatter_begin (2676:0025): set the grid, compute the X/Y bit interleave mask
+ * (wider axis gets bits first, ties broken by g_scat_xsmaller), reset the index
+ * to 0 and the end to 2^totbits.  Returns the end (number of index states). */
+long scatter_begin(width, height, xmax, ymax)
+int width, height, xmax, ymax;
+{
+    int xbits;            /* di */
+    int ybits;            /* si */
+    unsigned long bit;    /* [bp-2:-4] */
+
+    g_scat_x0 = width;
+    g_scat_y0 = height;
+    g_scat_xmax = xmax;
+    g_scat_ymax = ymax;
+    xbits = scatter_bit_width(g_scat_xmax);
+    ybits = scatter_bit_width(g_scat_ymax);
+    g_scat_totbits = xbits + ybits;
+    g_scat_xsmaller = (xbits < ybits);
+    g_scat_index = 0;
+    g_scat_end = 1L << g_scat_totbits;
+    g_scat_interleave = 0;
+    bit = 1;
+    while (xbits != 0 || ybits != 0) {
+        if (xbits > ybits || (xbits == ybits && g_scat_xsmaller != 0)) {
+            xbits--;
+            bit <<= 1;
+        }
+        if (ybits > 0) {
+            if (ybits > xbits || (xbits == ybits && g_scat_xsmaller == 0)) {
+                ybits--;
+                g_scat_interleave |= bit;
+                bit <<= 1;
+            }
+        }
+    }
+    return g_scat_end;
+}
+
+/* scatter_set_range (2676:0119): seek the iterator to [start, end). */
+scatter_set_range(start, end)
+unsigned long start, end;
+{
+    g_scat_index = start;
+    g_scat_end = end;
+}
+
+/* scatter_get_position (2676:0143): the current raw index. */
+long scatter_get_position()
+{
+    return g_scat_index;
+}
+
+/* scatter_next (2676:015c): advance to the next in-range cell.  Returns 1 when
+ * the index has reached the end, else writes the cell into *px,*py (offset by
+ * the origin) and returns 0.
+ *
+ * WIP: body byte-exact (deinterleave loop, index++, the xsmaller fold, the two
+ * `>=` continue-guards with their jl-proceed/jmp-continue encoding). The two
+ * separate `if (x>=max) continue;` guards (not `||`, not a positive `&&` break)
+ * were needed to reproduce the non-inverted guard jumps -- see
+ * [[jump-inversion-wall]]. SOLE residual: the 1995 build places the output
+ * block OUT OF LINE (after the loop-back trampoline, reached by an extra `jmp`),
+ * while BC4 4.0/4.5 inline it right after the last guard (one fewer jump). Same
+ * "1995 build does less jump/block optimization" family as
+ * [[return-convergence-dead-jump]]; not source-reachable here. 35 bytes differ,
+ * all the output-block offset shift. */
+scatter_next(px, py)
+int far *px;
+int far *py;
+{
+    long interleave;      /* [bp-2:-4] */
+    long index;           /* [bp-6:-8] */
+    int i;                /* di */
+    int accy;             /* cx */
+    int accx;             /* si */
+
+    for (;;) {
+        if (g_scat_index == g_scat_end)
+            return 1;
+        interleave = g_scat_interleave;
+        index = g_scat_index;
+        i = g_scat_totbits;
+        accy = accx = 0;
+        while (i-- > 0) {
+            if (interleave & 1) {
+                accx <<= 1;
+                if (index & 1)
+                    accx++;
+            } else {
+                accy <<= 1;
+                if (index & 1)
+                    accy++;
+            }
+            interleave >>= 1;
+            index >>= 1;
+        }
+        g_scat_index++;
+        if (g_scat_xsmaller != 0)
+            accx = accy ^ accx;
+        else
+            accy = accy ^ accx;
+        if (accy >= g_scat_xmax)
+            continue;
+        if (accx >= g_scat_ymax)
+            continue;
+        *px = accy + g_scat_x0;
+        *py = accx + g_scat_y0;
+        return 0;
+    }
 }
