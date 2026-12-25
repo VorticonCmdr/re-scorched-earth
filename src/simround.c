@@ -18,14 +18,17 @@
  */
 
 struct player {
-    char _pad0[0x18];
+    char _pad0[0x16];
+    int  weapon;                    /* 0x16 */
     int  alive;                     /* 0x18 */
     int  color_index;               /* 0x1a */
     int  r;                         /* 0x1c */
     int  g;                         /* 0x1e */
     int  b;                         /* 0x20 */
     int  control;                   /* 0x22: 0 = human, >0 = computer type */
-    char _pad24[0xca - 0x24];
+    char _pad24[0x2e - 0x24];
+    int  shot_in_air;               /* 0x2e */
+    char _pad30[0xca - 0x30];
 };
 extern struct player g_players[];   /* 0xd568 */
 
@@ -51,8 +54,13 @@ extern int g_fast_mode;                 /* 0x50f0 */
 extern int g_projectiles_active;        /* 0x1c78 */
 extern int g_computer_step_flag;        /* 0x50ec */
 extern int cfg_sky;                     /* 0x5110 */
+extern int g_current_weapon;            /* 0xe344 */
 
 extern void set_palette();              /* 456b:0005 (index, r, g, b) */
+extern void turn_barrel();              /* 3a16:12e0 (cp, dir) */
+extern void adjust_power();             /* 3a16:0abe (cp, delta) */
+extern void fire_weapon();              /* 38b5:1102 */
+extern void cycle_weapon();             /* 38b5:13c0 (dir) */
 
 /* masked external/forward calls (names do not affect the bytes) */
 extern void fg_begin_frame();                   /* 21e6:0498 */
@@ -184,4 +192,47 @@ int mode;
     }
     set_palette(g_players[i].color_index,
                 g_players[i].r, g_players[i].g, g_players[i].b);
+}
+
+/* simultaneous_player_action (4249:02fe): run one action for a player's key:
+ * 0/1 turn the barrel, 2/3 power +2/-2, 4 fire (if no shot is airborne),
+ * 5 next weapon. */
+void simultaneous_player_action(player, key)
+int player;
+int key;
+{
+    int n;
+    int m;
+
+    g_current_player = &g_players[player];
+    g_current_weapon = g_current_player->weapon;
+    switch (key) {
+    case 0:
+        turn_barrel(g_current_player, 1);
+        break;
+    case 1:
+        turn_barrel(g_current_player, -1);
+        break;
+    case 2:
+        adjust_power(g_current_player, 2);
+        flash_player_colour(player, 1);
+        break;
+    case 3:
+        adjust_power(g_current_player, -2);
+        flash_player_colour(player, 0);
+        break;
+    case 4:
+        n = player;
+        g_held_keys[n] = 0;
+        if (g_current_player->shot_in_air == 0)
+            fire_weapon();
+        break;
+    case 5:
+        m = player;
+        g_held_keys[m] = 0;
+        cycle_weapon(1);
+        flash_player_colour(player, 2);
+        break;
+    }
+    return;
 }
