@@ -3,6 +3,12 @@
  *     BCC -c -ml -N -v poolaim.c       (-N on)
  *
  * poolshark_aim (415d:000c)  WIP 108/565 (-N -v) -- improved from 300.
+ *   FINAL RETURN applied: the function ends `return ai_finish_aim(p);` (the
+ *   exit-jump idiom, pattern 2) which emits the `eb 00` before the epilogue
+ *   that the bare-call form lacked -- +2 bytes toward the real 0x235 length
+ *   (now 0x233; the last 2 bytes and the 0x1c8 cascade are the ai_atan2
+ *   residual below).  The compiler arg-order explanation is UNPROVEN; this
+ *   function stays in the PATTERNS.md retry table.
  *   Fixed per PATTERNS.md hypotheses + register order:
  *     - `if (--r == -1)` (pre-dec in the condition, not `r--; if(r==-1)`)
  *     - `aimx /= denom` (compound, emits fdivr)
@@ -151,7 +157,7 @@ struct player far *p;
         p->aim_mark_x = target->x;
         p->aim_mark_y = target->y;
     }
-    ai_finish_aim(p);
+    return ai_finish_aim(p);
 }
 
 

@@ -626,6 +626,7 @@ inferred and none has been compiled.**
 
 | Function | What the code shows | Try |
 |---|---|---|
+| `poolshark_aim` (`415d:000c`) | 108/565, build is `0x233` vs real `0x235`. Diffs at `0046`, `012b` (small value diffs, pre-cascade) and a cascade from `01c8` where the `ai_atan2(aimx, (double)(p->y - g_field_top))` args load in the opposite order. The compiler arg-order explanation is UNPROVEN. | The `eb 00` final-return (pattern 2) is now applied (`return ai_finish_aim(p);`, +2 bytes). Remaining: force the FP arg eval order (store `(double)(p->y - g_field_top)` into a named `double` local BEFORE the `ai_atan2` call, or split `aimx` differently); also check `0046`/`012b` as separate small diffs (an immediate/displacement), not part of the atan2 cascade. |
 | `tosser_after_shot` (`4b6b:00fe`) | At `0189`: first test jumps to the `jmp`, second hops over it. This is pattern 3. At `024d`: a hop over `jmp`. | `if (p->unreachable[si] != 0 \|\| g_players[si].alive == 0) continue;` then `if (XSIDE(..) != XSIDE(..)) continue;`. The notes list `&&`, nested `if` and separate `continue` as tried, but not `\|\|`. |
 | `old_simulate_shot` (`1d84:0007`) | `fld speed; fdivr vx` is `/=`. `fld; jmp; fld;` with one `fstp` is a ternary. The constants are 1000000, 1000, 50, 10 and 40. | `vx /= speed;` and `+=`, `-=`, `*=` in the other lines. Plain literals (`speed > 1000000.0`) instead of `extern float`. `bounce = (..) ? -1.0 : -1.5;` |
 
