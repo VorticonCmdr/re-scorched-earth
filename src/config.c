@@ -234,4 +234,5 @@ void config_free()
     config_close();
     free(g_config_name);
     g_config_name = 0;
+    g_config_exists = 0;
 }
