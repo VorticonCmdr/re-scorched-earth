@@ -14,6 +14,8 @@
  *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:04a3 0x6b 0xee
  *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:050e 0x35 0x159
  *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x18e
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:081b 0x69 0x276
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0884 0x59 0x2df
  */
 
 extern int   cfg_sound;             /* 0xef46 */
@@ -34,6 +36,17 @@ extern int   (*g_get_pixel)();      /* 0xeef8 */
 extern void  (*g_put_pixel)();      /* 0xeef4 */
 extern void  restore_sky_pixel();   /* 32c2:1519 */
 extern int   (*g_palette_rotate)();  /* 0xef04 : (first, count) */
+extern void  set_player_palette();   /* 3014:19e5 */
+extern unsigned char *grab_tank_pixels();  /* 39d4:0177 : (p, &count) -> far buf */
+extern void  scatter_tank_pixels();  /* 27d2:0392 : (x, y, buf, count, 0) */
+extern void  crumble_pixels();       /* 27d2:004a : (x, y, buf, count) */
+extern void  free();                 /* 0:164f */
+
+struct player {
+    char _a[0x0e];
+    int  x;             /* +0x0e */
+    int  y;             /* +0x10 */
+};
 
 /* death_siren (271b:03b5): cycle the dying tank's eight colours 40 times with a
  * rising 1000..4000 Hz tone (or a short delay when sound is off). */
@@ -159,5 +172,34 @@ int (*fn)();
             d += ddiag;
         }
     }
+    return;
+}
+
+/* tank_fly_apart (271b:081b): death effect / Mass Kill -- grab the tank's pixels
+ * and scatter them off the field, then free the buffer. */
+void tank_fly_apart(p)
+struct player *p;
+{
+    int count;
+    unsigned char *pixels;
+
+    set_player_palette(p);
+    pixels = grab_tank_pixels(p, &count);
+    scatter_tank_pixels(p->x, p->y, pixels, count, 0);
+    free(pixels);
+    return;
+}
+
+/* tank_crumble (271b:0884): like tank_fly_apart, but the pixels trickle down into
+ * a heap (unused in the shipped game). */
+void tank_crumble(p)
+struct player *p;
+{
+    int count;
+    unsigned char *pixels;
+
+    pixels = grab_tank_pixels(p, &count);
+    crumble_pixels(p->x, p->y, pixels, count);
+    free(pixels);
     return;
 }
