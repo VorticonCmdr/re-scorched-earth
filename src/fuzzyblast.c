@@ -14,6 +14,34 @@ extern void compute_arc();          /* 0x3dcc:00a1 */
 extern void settle_dirt_columns();  /* 0x162c:0078 */
 
 extern void draw_sky_pixel();       /* 0x32c2:1519 (x,y) */
+extern void (*g_palette_set_entry)();  /* 0xef08 (index,r,g,b) far fn ptr */
+extern void (*g_palette_upload)();     /* 0xeefc (first,count) far fn ptr */
+extern void stop_tone();            /* 0:a2b1 */
+extern void fuzzy_box_walk();       /* 0x165a:0027 (w,h,far fn) */
+/* compute_arc declared above */
+extern double cos();                /* 0:13d1 */
+extern double sin();                /* 0:1204 */
+extern double g_deg2rad;            /* 0x6274 */
+extern int g_field_top;             /* 0xef40 */
+extern int g_field_bottom;          /* 0xef38 */
+extern int cfg_sound;               /* 0xef46 */
+extern void fuzzy_blast_erase();
+
+struct player {
+    char _pad0[0x0e];
+    int  x;                         /* +0x0e */
+    int  y;                         /* +0x10 */
+    char _pad12[0x18 - 0x12];
+    int  alive;                     /* +0x18 */
+    char _pad1a[0xca - 0x1a];
+};
+extern struct player g_players[];   /* 0xd568 : records of 0xca bytes */
+extern int cfg_maxplayers;          /* 0x50d4 */
+extern int g_current_weapon;        /* 0xe344 */
+extern float g_falloff;             /* 0x627c (dword) */
+extern double blast_dist_sq();      /* 0x3c70:002b (x,y,px,py)->double */
+extern double sqrt();               /* 0:0fc8 */
+extern void player_damage();        /* 0x3912:04b2 (far *p, dmg, flag) */
 
 extern int g_sound_on;      /* 0xef46 */
 extern int g_blast_xmin;    /* 0xecc0 */
@@ -74,4 +102,121 @@ int x, y;
     c = (*g_get_pixel)(sx, sy);
     if (c >= 0xaa)
         draw_sky_pixel(sx, sy);
+}
+
+/* fuzzy_blast_death (4451:016f): the big death cloud.  Set the grey ramp
+ * palette, draw the core disc, then scatter smaller discs around it at random
+ * polar offsets, expand and clamp the blast box, and sweep it erasing. */
+void fuzzy_blast_death(x, y)
+int x, y;
+{
+    int j;              /* [bp-2] */
+    int ex;             /* [bp-4] */
+    int ey;             /* [bp-6] */
+    int dx;             /* [bp-8] */
+    int dy;             /* [bp-0xa] */
+    double radius;      /* [bp-0x12] */
+    double angle;       /* [bp-0x1a] */
+    int i;              /* si */
+
+    g_blast_xmin = g_blast_xmax = x;
+    g_blast_ymin = g_blast_ymax = y;
+    for (i = 0; i < 0x14; i++)
+        (*g_palette_set_entry)(i, i * 0x3f / 0x13, i * 0x3f / 0x13, i * 0x3f / 0x13);
+    for (i = 0; i < 0x14; i++)
+        (*g_palette_set_entry)(i + 0x14, (0x13 - i) * 0x3f / 0x13,
+                            (0x13 - i) * 0x3f / 0x13, (0x13 - i) * 0x3f / 0x13);
+    (*g_palette_upload)(0xc8, 0x28);
+    fuzzy_blast_disc(x, y, 0x1e);
+    for (i = 0x14; i > 5; i--) {
+        for (j = 0; j < 4; j++) {
+            radius = (double)random_below(0x14 - i + 0x14);
+            angle = (double)random_below(0x168) * g_deg2rad;
+            dx = (int)(cos(angle) * radius);
+            dy = (int)(sin(angle) * radius);
+            compute_arc(x, y, dx, dy, &ex, &ey);
+            fuzzy_blast_disc(ex, ey, i);
+        }
+    }
+    if (cfg_sound != 0)
+        stop_tone();
+    g_blast_xmin--;
+    g_blast_xmax++;
+    g_blast_ymin--;
+    g_blast_ymax++;
+    if (g_blast_ymin < g_field_top)
+        g_blast_ymin = g_field_top;
+    if (g_blast_ymax > g_field_bottom)
+        g_blast_ymax = g_field_bottom;
+    if (g_blast_ymax < g_field_top)
+        g_blast_ymax = g_field_top;
+    if (g_blast_ymin > g_field_bottom)
+        g_blast_ymin = g_field_bottom;
+    fuzzy_box_walk(g_blast_xmax - g_blast_xmin + 1, g_blast_ymax - g_blast_ymin + 1,
+                   fuzzy_blast_erase);
+}
+
+/* fuzzy_blast_damage (4451:0365): like fuzzy_blast_death but sized by r and it
+ * also damages every living tank within r of the centre (linear falloff). */
+void fuzzy_blast_damage(x, y, r)
+int x, y, r;
+{
+    int j;              /* [bp-2] */
+    int ex;             /* [bp-4] */
+    int ey;             /* [bp-6] */
+    int dx;             /* [bp-8] */
+    int dy;             /* [bp-0xa] */
+    double radius;      /* [bp-0x12] */
+    double angle;       /* [bp-0x1a] */
+    int i;              /* si */
+
+    g_blast_xmin = g_blast_xmax = x;
+    g_blast_ymin = g_blast_ymax = y;
+    for (i = 0; i < 0x14; i++)
+        (*g_palette_set_entry)(i, i * 0x3f / 0x13, i * 0x3f / 0x13, i * 0x3f / 0x13);
+    for (i = 0; i < 0x14; i++)
+        (*g_palette_set_entry)(i + 0x14, (0x13 - i) * 0x3f / 0x13,
+                            (0x13 - i) * 0x3f / 0x13, (0x13 - i) * 0x3f / 0x13);
+    (*g_palette_upload)(0xc8, 0x28);
+    fuzzy_blast_disc(x, y, r);
+    for (i = r; i > 3; i--) {
+        for (j = 0; j < 4; j++) {
+            radius = (double)random_below(2 * r - i);
+            angle = (double)random_below(0x168) * g_deg2rad;
+            dx = (int)(cos(angle) * radius);
+            dy = (int)(sin(angle) * radius);
+            compute_arc(x, y, dx, dy, &ex, &ey);
+            fuzzy_blast_disc(ex, ey, i);
+        }
+    }
+    for (i = 0; i < cfg_maxplayers; i++) {
+        if (g_players[i].alive != 0) {
+            double dist;
+            int dmg;
+            dist = sqrt(blast_dist_sq(x, y, g_players[i].x, g_players[i].y));
+            if ((double)r > dist) {
+                dmg = (int)((r - dist) * g_falloff / r);
+                dmg = (g_current_weapon + 1) * dmg;
+                if (dmg > 0x64)
+                    dmg = 0x6e;
+                player_damage(&g_players[i], dmg, 1);
+            }
+        }
+    }
+    if (cfg_sound != 0)
+        stop_tone();
+    g_blast_xmin--;
+    g_blast_xmax++;
+    g_blast_ymin--;
+    g_blast_ymax++;
+    if (g_blast_ymin < g_field_top)
+        g_blast_ymin = g_field_top;
+    if (g_blast_ymax > g_field_bottom)
+        g_blast_ymax = g_field_bottom;
+    if (g_blast_ymax < g_field_top)
+        g_blast_ymax = g_field_top;
+    if (g_blast_ymin > g_field_bottom)
+        g_blast_ymin = g_field_bottom;
+    fuzzy_box_walk(g_blast_xmax - g_blast_xmin + 1, g_blast_ymax - g_blast_ymin + 1,
+                   fuzzy_blast_erase);
 }
