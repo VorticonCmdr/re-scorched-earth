@@ -179,4 +179,5 @@ struct player far *p;
         return;
     }
     p->power += 10;
+    return;
 }

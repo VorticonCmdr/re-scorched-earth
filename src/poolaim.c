@@ -184,4 +184,5 @@ struct player far *p;
         return;
     }
     p->angle--;
+    return;
 }
