@@ -203,32 +203,23 @@ int key;
  * relocations, so only argument shapes, field offsets, literals and the FP
  * spinner sequence must match.
  *
- * WIP -- NOT yet byte-exact (552/828 diffs).  The logic/structure is fully
- * reconstructed from the disassembly and compiles cleanly, but one codegen
- * shape cascades through the whole body:
- *
- *   The original stores each far-POINTER field (win->on_f1c/on_change/on_draw)
- *   with a RELOAD-SPILL-les sequence:
- *       mov dx,[bp-2]; mov ax,[bp-4]      ; reload win into dx:ax
- *       mov [bp-0xc],dx; mov [bp-0xe],ax  ; spill win to a fresh temp
- *       les bx,[bp-0xe]                   ; les the temp
- *       mov es:[bx+0x1e],seg; es:[bx+0x1c],off
- *   i.e. win is materialised into dx:ax and spilled to a NEW 4-byte temp for
- *   EACH of the three stores (temps at bp-0xc, bp-0x10, bp-0x14), plus a
- *   (double) temp at bp-0x18 and a tk_set_bounds win-copy at bp-0x1a.  That is
- *   why the original frame is `enter 0x1c` (28 bytes).
- *
- *   My `win->on_f1c = fn;` compiles to a DIRECT `les bx,[bp-4]` (no temp), so
- *   the frame is only `enter 0x0c` and every later offset shifts.  Note the
- *   asymmetry: the later field READ `win->items[ctrl_accept]` DOES use a direct
- *   les in the original -- so it is specific to far-pointer field STORES, not a
- *   uniform cast on win.  A no-op `(void far *)`/`(struct win far *)` cast is
- *   elided by BC4 (tested: still direct les), so the forcing construct is not a
- *   cast.  Deferred: needs the exact source idiom (or a debugger trace of the
- *   1995 object) that makes BC4 spill the base pointer before a far-ptr-field
- *   store.  Everything below the three stores (spinner FP block, the
- *   win->items[]->f48 edit x, the key binds, show/focus/run, and the parachute
- *   tail) is believed correct and will re-verify once the stores match. */
+ * 0/828 BYTE-EXACT (-N -v).  The "far-ptr-field-store wall" was a source-shape
+ * problem all along -- PATTERNS.md pattern 15.  The 1995 source uses a SEPARATE
+ * pointer variable for each far-pointer field store, each assigned `= win`
+ * first:
+ *       w1 = win; w1->on_f1c  = win_cb_f1c;        (field 0x1c, temps bp-0xc/-0xe)
+ *       w2 = win; w2->on_change = sell_quantity_changed; (0x18, bp-0x10/-0x12)
+ *       w3 = win; w3->on_draw = sell_dialog_draw;  (0x14, bp-0x14/-0x16)
+ *   and a FOURTH pointer for tk_set_bounds, declared in an INNER BLOCK so it
+ *   lands at bp-0x1a/-0x1c, below the hidden FP temp at bp-0x18:
+ *       { struct win far *w4; w4 = win; tk_set_bounds(w4, 0,0, right,bottom); }
+ *   That makes the frame `enter 0x1c` (28 bytes).  The direct field READ
+ *   `win->items[ctrl_accept]` stays a direct les (pattern 15 is per-variable:
+ *   a pointer copied to its own slot before use is a separate C variable).
+ *   Two tail fixes: the parachute check lives INSIDE the `if (g_sell_done)`
+ *   block (the g_sell_done==0 je jumps past both), and a trailing `return;`
+ *   emits the dead second epilogue (eb00).  This also unblocks identify_tank
+ *   and tank_control_panel.  [[far-ptr-field-store-spill]] corrected. */
 void sell_item_dialog(player, item)
 struct splayer far *player;
 int item;
@@ -237,6 +228,9 @@ int item;
     int ctrl_dec;       /* bp-6 */
     int ctrl_accept;    /* bp-8 */
     int ctrl_offer;     /* bp-0xa */
+    struct win far *w1; /* bp-0xc/-0xe  */
+    struct win far *w2; /* bp-0x10/-0x12 */
+    struct win far *w3; /* bp-0x14/-0x16 */
 
     g_sell_item = item;
     g_sell_player = player;
@@ -244,9 +238,12 @@ int item;
     g_sell_quantity = 1;
 
     win = tk_open(0, 0, 0, 0);
-    win->on_f1c = win_cb_f1c;
-    win->on_change = sell_quantity_changed;
-    win->on_draw = sell_dialog_draw;
+    w1 = win;
+    w1->on_f1c = win_cb_f1c;
+    w2 = win;
+    w2->on_change = sell_quantity_changed;
+    w3 = win;
+    w3->on_draw = sell_dialog_draw;
 
     g_sell_qty_ctrl = tk_add_label(win, 0x14, 5, g_sell_title, tk_default);
     g_sell_price_ctrl = tk_add_label(win, 0xa, 0x17, g_weapons[item].name, tk_default);
@@ -265,7 +262,12 @@ int item;
     tk_add_key(win, 0x50, tk_default, 0xffb0, sell_dialog_key);
 
     tk_set_font(win, 0xa);
-    tk_set_bounds(win, 0, 0, g_screen_right, g_screen_bottom);
+    {
+        struct win far *w4;     /* bp-0x1a/-0x1c (below the hidden temp) */
+
+        w4 = win;
+        tk_set_bounds(w4, 0, 0, g_screen_right, g_screen_bottom);
+    }
 
     tk_show(win, g_sell_qty_ctrl);
     tk_show(win, ctrl_offer);
@@ -279,7 +281,8 @@ int item;
     if (g_sell_done) {
         win_begin();
         win_commit(g_sell_player);
+        if (player->inv[g_item_parachute] <= 0 && player->f28 != 0)
+            player->f28 = 0;
     }
-    if (player->inv[g_item_parachute] <= 0 && player->f28 != 0)
-        player->f28 = 0;
+    return;
 }
