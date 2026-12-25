@@ -15,6 +15,14 @@ extern double g_laser_wave_freq;    /* 0x50ba (qword) */
 extern float g_laser_wave_div;      /* 0x50c2 (dword) */
 extern int g_laser_wave_a[];        /* 0xd508 */
 extern int g_laser_wave_b[];        /* 0xd526 */
+extern int g_wave_idx;              /* 0xd544 */
+extern int (*g_get_pixel)();        /* 0xeef8 */
+extern void draw_sky_pixel();       /* 0x32c2:1519 */
+extern int g_field_top;             /* 0xef40 */
+extern int g_field_bottom;          /* 0xef38 */
+extern int g_field_left;            /* 0xef42 */
+extern int g_field_right;           /* 0xef3c */
+extern int g_wrap_mode;             /* 0x5154 */
 
 /* laser_stub (3319:0004): an empty fire routine -- fire_shot recognises the
  * laser by this function's address rather than by launching a projectile. */
@@ -43,4 +51,35 @@ double angle;
         g_laser_wave_b[i] = (int)(t * sx);
     }
     return;
+}
+
+/* laser_erase_pixel (3319:00d8): erase one column of the laser beam (its three
+ * colour strands at the centre and +/- the ripple offset), advancing the wave
+ * index each call.  Honours field bounds and wrap-around walls. */
+int laser_erase_pixel(x, y)
+int x;
+int y;
+{
+    if (y < g_field_top || y > g_field_bottom)
+        return 0;
+    if (x < g_field_left || x > g_field_right) {
+        if (g_wrap_mode == 0)
+            return 0;
+        if (g_wrap_mode == 1) {
+            if (x < g_field_left)
+                x += g_field_right - g_field_left + 1;
+            else
+                x -= g_field_right - g_field_left + 1;
+        } else
+            return 0;
+    }
+    if ((*g_get_pixel)(x, y) == 0xe6)
+        draw_sky_pixel(x, y);
+    if ((*g_get_pixel)(g_laser_wave_a[g_wave_idx] + x, g_laser_wave_b[g_wave_idx] + y) == 0xe7)
+        draw_sky_pixel(g_laser_wave_a[g_wave_idx] + x, g_laser_wave_b[g_wave_idx] + y);
+    if ((*g_get_pixel)(x - g_laser_wave_a[g_wave_idx], y - g_laser_wave_b[g_wave_idx]) == 0xe8)
+        draw_sky_pixel(x - g_laser_wave_a[g_wave_idx], y - g_laser_wave_b[g_wave_idx]);
+    if (++g_wave_idx >= 0xf)
+        g_wave_idx = 0;
+    return 1;
 }
