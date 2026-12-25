@@ -60,3 +60,60 @@ void debug_printf(char *fmt, ...)
     }
     return;
 }
+
+extern char far *g_mono_screen;     /* 0xef4c : b000:0000 */
+extern int  g_mono_row;             /* 0xef50 */
+extern int  g_mono_col;             /* 0xef52 */
+extern char g_mono_attr;            /* 0x6e62 */
+void mono_scroll();
+
+/* mono_puts (4e60:00b6): text to the monochrome screen. */
+void mono_puts(char far *s)
+{
+    while (*s != 0) {
+        switch (*s) {
+        case '\n':
+        case '\r':
+            g_mono_col = 0;
+            g_mono_row++;
+            mono_scroll();
+            break;
+        default:
+            *(g_mono_screen + g_mono_row * 160 + g_mono_col * 2) = *s;
+            g_mono_col++;
+            break;
+        }
+        s++;
+    }
+}
+
+/* mono_scroll (4e60:0114): scroll by one line once the cursor is past row 24. */
+void mono_scroll()
+{
+    int x, y;
+
+    if (g_mono_row > 24) {
+        for (y = 0; y < 24; y++)
+            for (x = 0; x <= 79; x++)
+                *(int far *)(g_mono_screen + y * 160 + x * 2) =
+                    *(int far *)(g_mono_screen + (y + 1) * 160 + x * 2);
+        for (x = 0; x <= 79; x++)
+            *(g_mono_screen + x * 2 + 24 * 160) = ' ';
+        g_mono_row = 24;
+    }
+}
+
+/* mono_clear (4e60:0181) */
+void mono_clear()
+{
+    int x, y;
+
+    g_mono_screen = (char far *)0xb0000000L;
+    for (x = 0; x <= 79; x++)
+        for (y = 0; y <= 24; y++) {
+            *(g_mono_screen + y * 160 + x * 2) = ' ';
+            *(g_mono_screen + y * 160 + x * 2 + 1) = g_mono_attr;
+        }
+    g_mono_col = 0;
+    g_mono_row = 0;
+}

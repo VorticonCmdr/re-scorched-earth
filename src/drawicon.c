@@ -63,3 +63,84 @@ int color, shaded;
     }
     return;
 }
+
+/* Icon records of 125 bytes: x offset, y offset, width, pixels.  They are plain
+ * char arrays: with -a a struct would be padded to 126 bytes. */
+extern char g_item_icons[][125];    /* 0x3826: items 0-47 */
+extern char g_small_icons[][125];   /* 0x324a: 0-11 */
+extern void assert_failed();        /* 0x1d0b:00da */
+
+/* draw_item_icon (2f71:00c7): icon of an item in one colour. */
+void draw_item_icon(x, y, item, color)
+int x, y;
+register int item;
+int color;
+{
+    if (item >= 0 && item < 48)
+        ;
+    else
+        assert_failed("icons.cpp", 610L);
+    draw_icon_pixels(x, y, g_item_icons[item][0], g_item_icons[item][1],
+                     g_item_icons[item][2], g_item_icons[item] + 3, color, 1);
+}
+
+/* draw_item_icon_shaded (2f71:0135): colours 169 and up. */
+void draw_item_icon_shaded(x, y, item)
+int x, y;
+register int item;
+{
+    if (item >= 0 && item < 48)
+        ;
+    else
+        assert_failed("icons.cpp", 615L);
+    draw_icon_pixels(x, y, g_item_icons[item][0], g_item_icons[item][1],
+                     g_item_icons[item][2], g_item_icons[item] + 3, 169, 0);
+}
+
+/* erase_item_icon (2f71:01a3): paint it in the background colour. */
+void erase_item_icon(x, y, item)
+int x, y;
+register int item;
+{
+    if (item >= 0 && item < 48)
+        ;
+    else
+        assert_failed("icons.cpp", 620L);
+    draw_icon_pixels(x, y, g_item_icons[item][0], g_item_icons[item][1],
+                     g_item_icons[item][2], g_item_icons[item] + 3, -1, 0);
+}
+
+/* draw_small_icon (2f71:0210): from the table of small icons. */
+void draw_small_icon(x, y, item, color)
+int x, y;
+register int item;
+int color;
+{
+    if (item >= 0 && item < 12)
+        ;
+    else
+        assert_failed("icons.cpp", 625L);
+    draw_icon_pixels(x, y, g_small_icons[item][0], g_small_icons[item][1],
+                     g_small_icons[item][2], g_small_icons[item] + 3, color, 1);
+    return;
+}
+
+/* draw_small_icon_shaded (2f71:0280): shaded or erased; no caller found. */
+void draw_small_icon_shaded(x, y, item, shaded)
+register int x;
+int y;
+register int item;
+int shaded;
+{
+    if (item >= 0 && item < 12)
+        ;
+    else
+        assert_failed("icons.cpp", 631L);
+    if (shaded != 0)
+        draw_icon_pixels(x, y, g_small_icons[item][0], g_small_icons[item][1],
+                         g_small_icons[item][2], g_small_icons[item] + 3, 169, 0);
+    else
+        draw_icon_pixels(x, y, g_small_icons[item][0], g_small_icons[item][1],
+                         g_small_icons[item][2], g_small_icons[item] + 3, -1, 0);
+    return;
+}
