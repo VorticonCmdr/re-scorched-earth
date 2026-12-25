@@ -53,15 +53,15 @@ int i;
     int d;
 
     for (j = 0; j < g_living_players; j++) {
-        if (g_players[j].alive != 0 &&
-            g_projectiles[i].owner != &g_players[j]) {
-            d = (int)(g_projectiles[i].px - g_players[j].x);
-            if (d >= -15 && d <= 15) {
-                d = (int)(g_projectiles[i].py - g_players[j].y);
-                if (d >= -15 && d <= 15)
-                    return 1;
-            }
-        }
+        if (g_players[j].alive == 0 || g_projectiles[i].owner == &g_players[j])
+            continue;
+        d = (int)(g_projectiles[i].px - g_players[j].x);
+        if (d < -15 || d > 15)
+            continue;
+        d = (int)(g_projectiles[i].py - g_players[j].y);
+        if (d < -15 || d > 15)
+            continue;
+        return 1;
     }
     return 0;
 }
@@ -118,19 +118,13 @@ int b;
 
     if (g_walls_wrap != 0) {
         d = a - b;
-        if (d < 0) {
-            if ((g_field_right - b) + (a - g_field_left) >= -d)
-                return 1;
-            return -1;
-        } else {
-            if ((g_field_right - a) + (b - g_field_left) >= d)
-                return -1;
-            return 1;
-        }
+        if (d < 0)
+            d = ((g_field_right - b) + (a - g_field_left) < -d) ? -1 : 1;
+        else
+            d = ((g_field_right - a) + (b - g_field_left) < d) ? 1 : -1;
+        return d;
     }
-    if (a >= b)
-        return 1;
-    return -1;
+    return a < b ? -1 : 1;
 }
 
 /* horz_guidance_start (4bac:022c, last): decide which way a guided shot should
@@ -147,11 +141,12 @@ int b;
     if (g_projectiles[i].vy < 0.0) {
         dir = choose_horz_direction(a, g_projectiles[i].x);
         if (g_walls_wrap != 0) {
-            if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0) {
-                dir = (dir >= 0) ? -1 : 1;
-                if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0)
-                    dir = (dir >= 0) ? -1 : 1;
-            }
+            if (is_path_clear(a, g_projectiles[i].x, b, dir))
+                return dir;
+            dir = dir < 0 ? 1 : -1;
+            if (is_path_clear(a, g_projectiles[i].x, b, dir))
+                return dir;
+            dir = dir < 0 ? 1 : -1;
         }
         return dir;
     }
@@ -160,16 +155,15 @@ int b;
         return 1;
     if (g_walls_wrap != 0) {
         dir = choose_horz_direction(a, g_projectiles[i].x);
-        if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0) {
-            dir = (dir >= 0) ? -1 : 1;
-            if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0)
-                return 0;
-        }
-        return dir;
-    } else {
-        dir = (dir >= 0) ? 1 : -1;
-        if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0)
-            return 0;
-        return dir;
+        if (is_path_clear(a, g_projectiles[i].x, b, dir))
+            return dir;
+        dir = dir < 0 ? 1 : -1;
+        if (is_path_clear(a, g_projectiles[i].x, b, dir))
+            return dir;
+        return 0;
     }
+    dir = dir < 0 ? -1 : 1;
+    if (is_path_clear(a, g_projectiles[i].x, b, dir))
+        return dir;
+    return 0;
 }
