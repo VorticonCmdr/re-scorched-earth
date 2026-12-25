@@ -26,7 +26,8 @@ struct shield {
 struct player {
     char _a[0x28];
     int  f28;                 /* +0x28 */
-    char _b[0x96 - 0x2a];
+    int  f2a;                 /* +0x2a: contact-trigger armed flag */
+    char _b[0x96 - 0x2c];
     int  f96;                 /* +0x96 */
     char _c[0xb2 - 0x98];
     int far *inv;             /* +0xb2: per-item owned counts */
@@ -48,6 +49,12 @@ extern int g_item_no_guidance;     /* 0xd548 */
 
 extern int fuel_tank_present();    /* 2a16:06be */
 extern int fuel_remaining();       /* 2a16:06e9 */
+
+extern int  cfg_status_bar;        /* 0x5142: STATUS_BAR config flag */
+extern void play_tone();           /* 4571:0007: freq, duration */
+extern void status_bar_save();     /* 44e7:01c5 */
+extern void status_bar_restore();  /* 44e7:0147 */
+extern void status_draw_trigger(); /* 3713:0229: (player) */
 
 /* panel_guidance_enabled (27a8:000d): widget callback -- 1 if the player owns
  * any guidance item; always 0 in the Auto Defense panel. */
@@ -143,4 +150,23 @@ void panel_update_guidance_stops()
             g_guidance_stops[g_guidance_base + i] = 0;
     }
     return;
+}
+
+/* toggle_contact_trigger (27a8:0e45): flip the contact-trigger armed flag.  If
+ * the player owns no contact trigger, just beep low and return; otherwise beep
+ * high, toggle player->f2a, and (only in the normal panel with the status bar
+ * on) refresh the status-bar trigger indicator. */
+void toggle_contact_trigger()
+{
+    if (g_current_player->inv[g_item_contact_trigger] <= 0) {
+        play_tone(0xc8, 0x28);
+        return;
+    }
+    play_tone(0x14, 5);
+    g_current_player->f2a ^= 1;
+    if (g_panel_mode == 0 && cfg_status_bar != 0) {
+        status_bar_save();
+        status_draw_trigger(g_current_player);
+        status_bar_restore();
+    }
 }
