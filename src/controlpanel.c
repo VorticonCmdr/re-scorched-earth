@@ -17,10 +17,10 @@
  */
 
 struct shield {
-    char _a[2];
+    int  id;                  /* +0x00 */
     int  f2;                  /* +0x02 */
     char _b[0x0e - 0x04];
-    int  fe;                  /* +0x0e */
+    int  fe;                  /* +0x0e; sizeof == 0x10 */
 };
 
 struct player {
@@ -29,10 +29,22 @@ struct player {
     int  f2a;                 /* +0x2a: contact-trigger armed flag */
     char _b[0x96 - 0x2c];
     int  f96;                 /* +0x96 */
-    char _c[0xb2 - 0x98];
+    char _c1[0x9a - 0x98];
+    int  f9a;                 /* +0x9a: guidance-item group base */
+    char _c2[0xb2 - 0x9c];
     int far *inv;             /* +0xb2: per-item owned counts */
     char _d[0xc6 - 0xb6];
     struct shield far *fc6;   /* +0xc6 */
+};
+
+/* control-panel dialog records */
+struct cp_item {
+    char _a[0x0e];
+    int  value;               /* +0x0e */
+};
+struct cp_win {
+    char _a[0x20];
+    struct cp_item far *items[1];  /* +0x20 */
 };
 
 extern int g_panel_mode;      /* 0x5108: 1 in the Auto Defense panel       */
@@ -55,6 +67,15 @@ extern void play_tone();           /* 4571:0007: freq, duration */
 extern void status_bar_save();     /* 44e7:01c5 */
 extern void status_bar_restore();  /* 44e7:0147 */
 extern void status_draw_trigger(); /* 3713:0229: (player) */
+
+extern int  g_wid_trigger;         /* 0xce42: items[] index of the trigger widget   */
+extern int  g_wid_guidance;        /* 0xce3c: items[] index of the guidance widget  */
+extern int  g_wid_shield;          /* 0xce3e: items[] index of the shield widget    */
+extern struct shield g_shields[];  /* 0x616c: shield table, stride 0x10             */
+extern void set_guidance();        /* 2a16:14e9: (player, group) */
+extern void status_draw_shield();  /* 3713:0000: (player) */
+extern void tk_refresh();          /* 3f19:37bc: (dlg) */
+extern void toggle_contact_trigger();  /* 27a8:0e45 (same module) */
 
 /* panel_guidance_enabled (27a8:000d): widget callback -- 1 if the player owns
  * any guidance item; always 0 in the Auto Defense panel. */
@@ -150,6 +171,29 @@ void panel_update_guidance_stops()
             g_guidance_stops[g_guidance_base + i] = 0;
     }
     return;
+}
+
+/* control_panel_after_action (27a8:067f): after the panel closes, copy any
+ * widget whose value changed back onto the player -- the contact trigger (via
+ * toggle_contact_trigger), the guidance group, and the active shield -- then
+ * refresh.  Three independent change checks; the shield block also holds the
+ * final tk_refresh, so an unchanged shield skips it. */
+int control_panel_after_action(dlg)
+struct cp_win far *dlg;
+{
+    if (dlg->items[g_wid_trigger]->value != g_current_player->f2a)
+        toggle_contact_trigger(1);
+
+    if (dlg->items[g_wid_guidance]->value != g_current_player->f9a - g_item_no_guidance)
+        set_guidance(g_current_player, dlg->items[g_wid_guidance]->value + g_item_no_guidance);
+
+    if (dlg->items[g_wid_shield]->value != g_current_shield->id) {
+        g_current_shield = &g_shields[dlg->items[g_wid_shield]->value];
+        if (g_panel_mode == 0 && cfg_status_bar != 0)
+            status_draw_shield(g_current_player);
+        tk_refresh(dlg);
+    }
+    return 0;
 }
 
 /* toggle_contact_trigger (27a8:0e45): flip the contact-trigger armed flag.  If
