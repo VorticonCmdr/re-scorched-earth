@@ -3,11 +3,10 @@
  *     BCC -c -ml -N -v choosetarget.c       (-N on; DOS name CHOOSETA.C)
  *
  * Module functions (seg 1a69, in order): choose_target_dialog (0002),
- * target_nth_tank (02b1).  Reconstructed so far: target_nth_tank.
+ * target_nth_tank (02b1).  Both reconstructed.
  *
- * target_nth_tank is NOT the module's first function, so compiled alone it sits
- * at OBJ offset 0 and is compared against EXE 1a69:02b1 with objoff 0x0:
- *   python3 tools/cmpfn.py toolchain/dos/WORK/CHOOSETA.OBJ CHOOSETA_TEXT 1a69:02b1 0x148 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/CHOOSETA.OBJ CHOOSETA_TEXT 1a69:0002 0x2af 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/CHOOSETA.OBJ CHOOSETA_TEXT 1a69:02b1 0x148 0x2af
  */
 
 struct player {
@@ -32,6 +31,127 @@ extern int cfg_maxplayers;               /* 0x50d4 */
 extern int g_living_players;             /* 0xe340 */
 extern int g_field_right;                /* 0xef3c */
 extern int next_player();                /* 3a16:1606 (&pos, &out) */
+
+extern int g_field_left;                 /* 0xef42 */
+extern int g_field_top;                  /* 0xef40 */
+extern int g_field_bottom;               /* 0xef38 */
+extern int g_screen_right;               /* 0xef3e */
+extern int g_screen_bottom;              /* 0xef3a */
+extern int g_key_modifiers;              /* 0xd0b2 */
+extern int g_dlg_x;                      /* 0x22a0 */
+extern int g_dlg_y;                      /* 0x22a2 */
+extern int g_dirt_red;                   /* 0xdd4c (terrain-target sentinel address) */
+extern int (*g_get_pixel)(int x, int y); /* 0xeef8 */
+
+/* the dialog window handle the toolkit hands back (only +2/+6 are touched) */
+struct twin {
+    char _0[2];
+    int  f2;                /* +0x02 */
+    char _4[2];
+    int  f6;                /* +0x06 */
+};
+
+/* the 3f19 window toolkit, the 44e7 mouse/input layer, and friends.  Every one
+ * of these is an external segment, so its call is a masked relocation; only arg
+ * count/order and the literal args carry bytes. */
+extern struct twin far *tk_open(int a, int b, int c, int d);               /* 3f19:00e2 */
+extern int  tk_measure(struct twin far *w, int a, int b, int x, int y, void far *t); /* 3f19:2577 */
+extern void tk_setfont(struct twin far *w, int a);                         /* 3f19:36db */
+extern void tk_draw_frame(struct twin far *w, int h);                      /* 3f19:2c62 */
+extern void tk_fill(struct twin far *w, int a, int b, int r, int bot);     /* 3f19:019c */
+extern void tk_show(struct twin far *w);                                   /* 3f19:17da */
+extern void tk_hide(struct twin far *w);                                   /* 3f19:033b */
+extern void tk_close(struct twin far *w);                                  /* 3f19:024c */
+extern void far tk_title_17d0();         /* 3f19:17d0: title/callback far ptr */
+extern void mouse_cursor_on(void);       /* 44e7:0147 */
+extern void mouse_cursor_off(void);      /* 44e7:01c5 */
+extern void mouse_flush(void);           /* 44e7:0213 */
+extern int  mouse_poll(int far *px, int far *py); /* 44e7:0533 (buttons; fills x,y) */
+extern int  get_event(void);             /* 21e6:0220 */
+extern int  key_to_ascii(int key, int mods); /* 465a:0013 */
+extern struct player *find_nearest_tank(int x, int y, int r); /* 1fa0:0091 */
+extern void speaker_beep(int freq, int dur);  /* 4571:0007 */
+
+struct player *target_nth_tank();   /* defined below, called from the dialog */
+
+/* choose_target_dialog (1a69:0002): the "Choose Target" box.  Left click sets an
+ * exact aim point, right click locks onto the nearest tank, a digit key picks a
+ * tank by number.  Writes the current player's target / target_x / target_y. */
+void choose_target_dialog()
+{
+    struct twin far *win;       /* [bp-4]/[bp-2] */
+    int h;                      /* [bp-6]  */
+    int color;                  /* [bp-8]  */
+    int mx;                     /* [bp-0xa] */
+    int my;                     /* [bp-0xc] */
+    int buttons;                /* [bp-0xe] */
+    struct twin far *scr;       /* [bp-0x12]/[bp-0x10] */
+    register int flag;          /* di */
+    register int ev;            /* si */
+
+    g_current_player->target = 0;
+    win = tk_open(0, 0, 0, 0);
+    h = tk_measure(win, 0, 8, g_dlg_x, g_dlg_y, tk_title_17d0);
+    tk_setfont(win, 8);
+    tk_draw_frame(win, h);
+    scr = win;
+    tk_fill(scr, 0, 0, g_screen_right, g_screen_bottom);
+    win->f6 = win->f6 - win->f2 + g_field_top;
+    win->f2 = g_field_top;
+    tk_show(win);
+    mouse_cursor_on();
+
+    flag = 0;
+    while (get_event() != 0x80)
+        ;
+    while (mouse_poll((int far *) 0, (int far *) 0) != 0)
+        ;
+    while (flag == 0) {
+        mouse_flush();
+        ev = get_event();
+        if (ev != 0x80) {
+            ev = key_to_ascii(ev, g_key_modifiers);
+            if (ev >= 0x30 && ev <= 0x39) {
+                if (target_nth_tank(ev - 0x31) == 0)
+                    speaker_beep(0xc8, 0x28);
+                else
+                    flag = 1;
+            }
+            while (get_event() != 0x80)
+                ;
+        } else {
+            if ((buttons = mouse_poll(&mx, &my)) != 0
+                && g_field_left <= mx && mx <= g_field_right
+                && g_field_top <= my && my <= g_field_bottom) {
+                if (buttons & 1) {
+                    g_current_player->target_x = mx;
+                    g_current_player->target_y = my;
+                    g_current_player->target = 0;
+                    flag = 1;
+                } else {
+                    g_current_player->target = find_nearest_tank(mx, my, 0x64);
+                    if (g_current_player->target != 0) {
+                        g_current_player->target_x = g_current_player->target->x;
+                        g_current_player->target_y = g_current_player->target->y;
+                        flag = 1;
+                    } else {
+                        speaker_beep(0xc8, 0x28);
+                    }
+                }
+            }
+        }
+    }
+
+    mouse_cursor_off();
+    tk_hide(win);
+    tk_close(win);
+    if (g_current_player->target == 0) {
+        color = (*g_get_pixel)(g_current_player->target_x, g_current_player->target_y);
+        if (color < 0x50)
+            g_current_player->target = (struct player *) &g_dirt_red;
+    }
+    return;
+}
 
 /* target_nth_tank (1a69:02b1): the n-th living tank counting from the left of the
  * field becomes the current player's target.  Returns the tank, or null when that
