@@ -142,8 +142,9 @@ int far *py;
             continue;
         if (accx >= g_scat_ymax)
             continue;
-        *px = accy + g_scat_x0;
-        *py = accx + g_scat_y0;
-        return 0;
+        break;
     }
+    *px = accy + g_scat_x0;
+    *py = accx + g_scat_y0;
+    return 0;
 }
