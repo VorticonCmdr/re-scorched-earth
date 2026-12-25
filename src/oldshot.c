@@ -17,9 +17,105 @@ extern int  g_shot_drawn_y;        /* 0xe412 */
 extern int  g_old_shot_stopped;    /* 0xcaaa */
 extern int  g_old_shot_bounce;     /* 0xcaac */
 extern int  (*g_get_pixel)();      /* 0xeef8: (x, y) -> colour */
+extern int  g_wind;                /* 0x515a */
+extern double g_air_drag;          /* 0x5178: 1.0 - AIR_VISCOSITY/10000 */
+
+/* module-local FP constants (addresses masked; type sets dword/qword) */
+extern double k_deg2rad;           /* 0x00b6 */
+extern float  k_min_speed;         /* 0x00be */
+extern float  k_drag_div;          /* 0x00c2 */
+extern float  k_steps;             /* 0x00c6 */
+extern float  k_gravity;           /* 0x00ca */
+extern float  k_wind_div;          /* 0x00ce */
+extern double k_bounce_near;       /* 0x00d2 */
+extern double k_bounce_far;        /* 0x00da */
+
+extern double cos();               /* 0:13d1 */
+extern double sin();               /* 0:1204 */
+extern double sqrt();              /* 0:0fc8 */
+extern void   walk_line();         /* 171b:0733: (x1, y1, x2, y2, step) */
 
 struct player { char _a[0x1a]; int f1a; };
 extern struct player far *g_current_player;  /* 0x5182 */
+
+extern int old_shot_step();        /* 1d84:02a4 (defined below) */
+
+/* old_simulate_shot (1d84:0007): fly a test shot from (x,y) at the given power
+ * and angle, integrating drag, gravity and wind and walking each step with
+ * walk_line/old_shot_step, bouncing off walls up to a few times, until the shot
+ * stops.  Unused in the shipped game. */
+void old_simulate_shot(x, y, power, angle)
+register int x;
+register int y;
+int power;
+int angle;
+{
+    double t8;
+
+    t8 = angle * k_deg2rad;
+    {
+        double vx;
+        double vy;
+        double fx;
+        double fy;
+        int ix;
+        int iy;
+        int flag;
+        int count;
+        double speed;
+        double bounce;
+
+        count = 0;
+        g_old_shot_stopped = 0;
+        g_old_shot_bounce = 0;
+        vx = cos(t8) * power;
+        vy = sin(t8) * power;
+        ix = x;
+        iy = y;
+        fx = x;
+        fy = y;
+        flag = 1;
+        g_shot_drawn_x = x;
+        g_shot_drawn_y = y;
+        while (flag) {
+            speed = vx * vx + vy * vy;
+            if (speed > k_min_speed) {
+                speed = sqrt(speed) / k_drag_div;
+                vx = vx / speed;
+                vy = vy / speed;
+                speed = k_min_speed;
+            }
+            fx = fx + vx / k_steps;
+            fy = fy - vy / k_steps;
+            if (g_air_drag != 1.0) {
+                vx = g_air_drag * vx;
+                vy = g_air_drag * vy;
+            }
+            vy = vy - k_gravity;
+            vx = vx + g_wind / k_wind_div;
+            g_old_shot_bounce = 0;
+            walk_line(ix, iy, (int)fx, (int)fy, old_shot_step);
+            if (g_old_shot_stopped != 0)
+                break;
+            if (g_old_shot_bounce != 0) {
+                count++;
+                if (g_wall_type == 3 || count < 6)
+                    bounce = k_bounce_near;
+                else
+                    bounce = k_bounce_far;
+                fx = g_shot_drawn_x;
+                fy = g_shot_drawn_y;
+                if (g_old_shot_bounce == 1)
+                    vx = bounce * vx;
+                else
+                    vy = bounce * vy;
+                g_old_shot_bounce = 0;
+            }
+            ix = (int)fx;
+            iy = (int)fy;
+        }
+    }
+}
 
 /* old_shot_stop (1d84:0280): record the point the shot stopped at and raise the
  * stop flag. */
