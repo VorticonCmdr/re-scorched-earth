@@ -36,8 +36,8 @@ python3 tools/diag.py MODULE FUNCTION   # where a function differs, resynchronis
 
 `check` is the authority for the count. It finds each function in the EXE by its
 bytes, requires it to end where the next one starts, and verifies the target of
-every near call instead of excusing it. State on 2026-12-25: **465 functions,
-101,683 bytes, 0 differences**. `palette.asm` and `x360mode.asm` need TASM 3.1 in
+every near call instead of excusing it. State on 2026-12-25: **492 functions,
+108,889 bytes, 3 differences**. `palette.asm` and `x360mode.asm` need TASM 3.1 in
 `toolchain/dos/TASM` (from the BC++ 3.1 floppies).
 
 ### Compiler flags
@@ -179,7 +179,6 @@ running cmpfn. (Cost ~8 wrong conclusions on death_star_burst before caught.)
 | riotfire (`3f76`) | 4/4 COMPLETE | Riot weapons: `riot_arc` walks an arc in steps of 0.3 rad. |
 | clearpath (`2276`) | 6/6 COMPLETE | Line-of-fire tests. `barrel_clear_distance` looks down because it adds the sine (original bug). |
 | dbgprintf (`4e60`) | 4/4 COMPLETE | Developer output. No `-N`. |
-| invdraw (`4755`) | 1+ | `inventory_draw` (0001, leading) **byte-exact** (`-N`, 1 far-call-opt): grid of weapon counts+icons -- top rules, column/row separators, per-cell sprintf count + draw_icon; ends `return inventory_draw_cursor(...)` (exit-jump). 453 bytes. 0/453. *fork-drafted; exit-jump fix.* |
 | drawicon (`2f71`) | 6/6 COMPLETE | icons.cpp in the original. Icons are `char [125]`; a struct would be padded to 126 by `-a`. |
 | heattarget (`2e50`) | 1+ | `heat_find_target` (0001, leading) **byte-exact** (`-N`): scan players for first living non-owner within heat radius; records target on the current shot, returns 1 (0 if none). 0/206. Idioms: the three per-player tests are ONE `&&` block (not separate `if(..)continue;` -- binary shows direct `jcc inc` per operand); struct proj stride 0x6c (2-byte pad after far `target` +0x3e before x +0x44); i->si. *fork-drafted; &&-block + struct stride.* |
 | teams (`4a4c`) | 1+ | `teams_valid` (0008, leading) **byte-exact** (`-N`): three player loops (zero counts, tally per team + report bad index, count teams/find last), then `return (kind==3 || nteams>1)`. 0/207. Idioms: range check is `if(team>=0 && team<0xa) ; else report_error()` (empty-then if/else, out-of-lines the call) NOT `if(..||..) report()`; tail `if(nteams>1) return 1; return 0` (return 1 the fall-through arm); i->si, nteams->di; g_players stride 0xca team +0x30, g_teams stride 0x16. *fork-drafted; branch-placement.* |
@@ -189,7 +188,7 @@ running cmpfn. (Cost ~8 wrong conclusions on death_star_burst before caught.)
 | statshld (`4713`) | 6/6 COMPLETE | Status bar cells. |
 | exitquote (`269a`) | 1/1 **MODULE COMPLETE** | `print_exit_quote` (0001, only fn) **byte-exact** (`-N`): pick a random quotation, split into up to 3 lines at '\n' via far strchr, draw centred in a box with the author. 0/401. The fork draft was exact but for the tail: `return draw_text(d11a7)` (declared int) for the single eb00. *fork-drafted; exit-jump only.* |
 | mirvdmg (`35d5`) | 3/3 COMPLETE | MIRV and Death's Head. |
-| drawtank (`4912`) | 1+ | `draw_tank` (0007, leading) **byte-exact** (`-N`, 3 far-call-opt): draw body; if `with_barrel==1 && barrel_x` draw barrel; if `has_chute` draw parachute (erase swaps the two colour args, shared x/y tail) else if `shield>0` draw ring. `return;` INSIDE the else so the parachute arm jumps to the epilogue while the shield arm converges via eb00. 0/234. *fork-drafted; parachute arg-swap + else-return.* |
+| drawtank (`4912`) | 15/15 COMPLETE | tanks, barrel, shield rings, parachute; C++ (inline function) |
 | environment (`323a`) | 1+ | `draw_wind_pixel` (0004, leading) **byte-exact** (`-N`): wind-indicator pixel -- `c=get_pixel(x,y); if((c>=0x50&&c<=0x68)!=0) put_pixel(x,y,0x57); else put_pixel(x,y,0x9a);`. The if/else with two full put_pixel calls tail-merges to a per-branch colour push + shared x,y,call -- NOT a ternary arg (which materialises via ax). 0/78. *was mis-parked as "wall".* |
 | hangdirt (`2a1e`) | 3/3 **MODULE COMPLETE** | `find_hanging_dirt` (0007) + `find_dirt_gap` (0059) + `drop_dirt` (0107, 0/454: `g-=5` memory-op, `(c=gp(),c)>=K1&&c<=K2` scan loop, `(int)` cast for signed jg) **byte-exact** (find_hanging_dirt's 1 byte is the expected far-call-opt) |
 | leapfrog (`3382`) | 1/1 **MODULE COMPLETE** | `leapfrog_hit` (0006) **byte-exact** (`-N -v`). 0/494. Projectile field 0x2a is a far pointer; the speed divisor at 0x50d0 is a `float`. |
@@ -217,6 +216,7 @@ running cmpfn. (Cost ~8 wrong conclusions on death_star_burst before caught.)
 | updatewin (`4c2f`) | 4/4 COMPLETE | `src/updatewin.cpp`. BigInt temporary and a virtual call on `g_terrain`. |
 | gfxpos (`3667`) | 1/5 | One function without stack check between two C modules; assembler source is an assumption. |
 | font (`5571`) | 1/7 | built-in font table; no `-N` |
+| inventory (`4755`) | 6/6 COMPLETE | Inventory window; C++ (inline function) |
 
 Codegen rules learned: a trailing explicit `return;` emits a dead second
 epilogue (`leave; retf`); value-returning functions get it anyway. **Exit-jump

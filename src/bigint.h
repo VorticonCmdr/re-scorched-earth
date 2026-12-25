@@ -15,6 +15,7 @@ public:
     ~BigInt();                              /* 1af7:00e3 */
     BigInt &operator=(const BigInt &src);   /* 1af7:0153 */
     BigInt(long value);                     /* 1af7:01bc */
+    BigInt &operator=(long value);          /* 1af7:02c4 */
 };
 
 BigInt operator-(const BigInt &a, const BigInt &b);     /* 1af7:1008 */
