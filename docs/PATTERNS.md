@@ -663,6 +663,54 @@ expanded although `-v` is on), ANSI parameter lists, file name `.cpp`.
 - With `-a`, structs of odd size are padded. Records with an odd stride are
   `char` arrays (`draw_item_icon`, 125 bytes).
 
+### 20. Shapes found in the module rebuilds of December 2026
+
+- **`push ds` or `push ss` before the address is computed**: the parameter of the
+  callee has another pointer type than the argument, usually `const T *` or
+  `const char *`. Without `const` the segment is pushed after the computation.
+  A ternary of two literals then loads only the offsets. Examples:
+  `sort_players_by_rank` (`player_compare_rank(const Player *, const Player *)`),
+  `show_rankings` (`dialog_add_label(.., const char *text, ..)`).
+- **`jmp $+2` at each nesting level** after the innermost `if`: `else ;` arms, or
+  plain `if`s in an inline function. Examples: `napalm_hit`, `draw_parachute`.
+- **Two jumps to the same exit in a row** after `if (..) {.. return x;}`: two
+  `return` statements, not `else`. Examples: `lazy_boy_step`, `reassign_player_button`.
+- **`if (..) {..; return;}`** and then the code, instead of `if`/`else`, when both
+  parts jump to the exit separately. Examples: `LandGenerator::paint`, `player_damage`.
+- **Several tests that each jump to the end** with their own `jmp`: separate
+  `if (..) break;` statements; one shared `jmp`: `if (a || b || c)`.
+  Examples: `final_draw_background`, `teams_grid_click`.
+- **Loop test that loads a pointer first**: `while ((p = list[i], p->alive) == 0)`.
+  Only this form tests the field directly and goes back with one jump.
+  Example: `sequential_round_loop`.
+- **Repeated blocks** (`landed = 1; done++; continue;`) are written out each time;
+  BC4 merges them, and the extra uses decide which variable gets the register.
+  Example: `fall_step`.
+- **Declaration order decides between registers** when two variables have about the
+  same number of uses. Moving `int i, widest;` in front of the other locals puts
+  the second one into `di`. Examples: `player_setup_run`, `player_setup_after_action`,
+  `place_tanks`, `speaker_buzz`.
+- **One register, two uses with separate lifetimes**: one variable used twice.
+  Examples: `change_wind`, `show_rankings` (`n` is the winner, the rank and then the
+  number of a button).
+- **Condition with temporaries**: `return a() < b ? x : y;` selects before the
+  destructors run. If the 0/1 value is pushed over them, write
+  `if (a() < b) return x; return y;`. Example: `player_type_name`.
+- **Class compared with a number**: write `t->cash < 0`, not `t->cash < BigInt(0)`;
+  the conversion pushes other registers. Example: `team_compare_rank`.
+- **`fwait` between `fstp x` and `fld x`**: the statement before was an `if`/`else`
+  that assigns in both arms, not a ternary. Example: `solve_power`.
+- **FP branches that are not merged** in an `if`/`else`: a `goto` over the end of the
+  other arm (`pointer_track`); a plain `if`/`else` merges them (`pointer_update`).
+- **`x *= 2` and `x <<= 1`** differ: the first loads and multiplies (`imul`), the
+  second gives `shl` or `add reg,reg`. Examples: `setup_round_environment`,
+  `set_dirt_color_mask`.
+- **Array filled from global variables, or global class objects** in C++: a static
+  constructor (and destructor) at the end of the module. Examples:
+  `init_pointer_colors`, `init_setup_type_names`, `construct_globals`.
+- **A real far call (`9a`) to a function that lies in the same Ghidra segment**: the
+  segment holds two modules. Example: `popcorn_hit` behind player.cpp.
+
 ## Differences that are not source errors
 
 | What you see | Reason |

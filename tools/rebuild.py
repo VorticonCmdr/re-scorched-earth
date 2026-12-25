@@ -90,13 +90,18 @@ OPERATORS = {"rplu": "bigint_add_assign", "rmul": "bigint_mul_assign", "rdiv": "
 def plain(n):
     """C name of a public symbol: _name, or the C++ form @name$q..."""
     m = re.match(r"@(?:\w+@)?\$b(\w+)\$q", n)
+    if m and m.group(1) in ("ctr", "dtr"):
+        return n                    # a constructor or destructor: the class matters
+    if m and m.group(1) == "asg":       # the class and the argument type matter
+        cls = n[1:n.index("@", 1)]
+        return "bigint_set_long" if n.endswith("$ql") else "%s_assign" % cls.lower()
     if m:
         return OPERATORS.get(m.group(1), "operator_" + m.group(1))
     m = re.match(r"@(?:\w+@)?([^$@]+)\$", n)
     return m.group(1) if m else n.lstrip("_")
 
 
-def functions(o):
+def functions(o, full=False):
     """(name, start, end, segment index) of each public function."""
     res = []
     for si, s in enumerate(o.segs):
@@ -104,7 +109,7 @@ def functions(o):
             continue
         ps = sorted((off, n) for n, i, off in o.pubs if i == si)
         for k, (off, n) in enumerate(ps):
-            res.append((plain(n), off, ps[k + 1][0] if k + 1 < len(ps) else s["length"], si))
+            res.append((n if full else plain(n), off, ps[k + 1][0] if k + 1 < len(ps) else s["length"], si))
     return res
 
 
@@ -152,6 +157,16 @@ def owns_table(end, nxt):
     return any((nxt - k - t) % 16 == 0 for k in range(1, nxt - end + 1))
 
 
+def type_info(o, x):
+    """True if the type information of a class of this module lies at x."""
+    for si, s in enumerate(o.segs):
+        if s["name"].startswith("@$xt$") and s["length"]:
+            pat = b"".join(b"." if i in s["fixups"] else re.escape(bytes([c])) for i, c in enumerate(s["data"]))
+            if re.match(pat, IMG[x:x + s["length"]], re.S):
+                return True
+    return False
+
+
 def check(only, verbose):
     syms = symbols(); addrs = sorted(syms)
     good = {}; bad = []; missing = []; names = set()
@@ -164,6 +179,10 @@ def check(only, verbose):
             missing.append(name); continue
         o = omf.Obj(open(op, "rb").read())
         fs = functions(o); hits = []
+        # two classes of one module may have a method with the same name
+        short = [n for n, a, b, si in fs]
+        fs = [(f[0] if short.count(n) > 1 else n, a, b, si) for (n, a, b, si), f in zip(fs, functions(o, full=True))]
+        call_name = lambda t: t if short.count(plain(t)) > 1 else plain(t)
         for n, a, b, si in fs:
             pat, calls = pattern(o, si, a, b)
             hits.append(([h.start() for h in re.finditer(b"(?=" + pat + b")", IMG, re.S) if h.start() in syms], calls))
@@ -184,7 +203,7 @@ def check(only, verbose):
                 bad.append((name, n, "code differs")); continue
             x = where[n]; err = None; note = ""
             for site, kind, tgt in calls:
-                off = x + site - a; tgt = plain(tgt) if isinstance(tgt, str) else "?"
+                off = x + site - a; tgt = call_name(tgt) if isinstance(tgt, str) else "?"
                 if IMG[off] == 0x9A:
                     lo, sg = struct.unpack_from("<HH", IMG, off + 1); got = sg * 16 + lo
                 else:
@@ -197,16 +216,20 @@ def check(only, verbose):
             nx = next((q for q in addrs if q > x), None)
             if nx is not None and nx - x != b - a:
                 if b - a > nx - x and p.endswith(".cpp") and b == o.segs[si]["length"]:
-                    # the static constructor has no public name in the OBJ
-                    y = nx; nz = next((q for q in addrs if q > y), None)
-                    if x + b - a == nz:
-                        good[y] = (name, syms[y][1], nz - y); b -= nz - y
-                        if verbose:
-                            print("ok  %-13s %-32s %s %5d static constructor" % (name, syms[y][1], syms[y][0], nz - y))
+                    # static constructors and destructors have no public name in the OBJ
+                    end = x + b - a; inner = [q for q in addrs if x < q < end]
+                    if end in syms or type_info(o, end):
+                        b = a + nx - x
+                        for y, z in zip(inner, inner[1:] + [end]):
+                            good[y] = (name, syms[y][1], z - y)
+                            if verbose:
+                                print("ok  %-13s %-32s %s %5d static constructor or destructor" % (name, syms[y][1], syms[y][0], z - y))
                     else:
                         err = "static constructor or excess code: %d bytes" % (b - a - nx + x)
                 elif b - a > nx - x:
                     err = err or "%d bytes longer than original" % (b - a - nx + x)
+                elif type_info(o, x + b - a):
+                    note = "then type information"
                 elif owns_table(x + b - a, nx):
                     note = "then exception table of %s" % syms[nx][1]
                 elif p.endswith(".asm") and b == o.segs[si]["length"] and nx % 2 == 0 and IMG[x + b - a:nx] == b"\0":

@@ -52,7 +52,7 @@ void player_add_cash(player *p, long amount)
         team_add_cash(&g_teams[p->team], amount);
     else {
         p->cash += amount;
-        if (p->cash < BigInt(0))
+        if (p->cash < 0)
             p->cash = 0;
     }
 }
@@ -73,7 +73,7 @@ BigInt team_get_interest(team *t)
 void team_add_cash(team *t, long amount)
 {
     t->cash += amount;
-    if (t->cash < BigInt(0))
+    if (t->cash < 0)
         t->cash = 0;
 }
 
