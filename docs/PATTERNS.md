@@ -571,7 +571,6 @@ inferred and none has been compiled.**
 | Function | What the code shows | Try |
 |---|---|---|
 | `tosser_after_shot` (`4b6b:00fe`) | At `0189`: first test jumps to the `jmp`, second hops over it. This is pattern 3. At `024d`: a hop over `jmp`. | `if (p->unreachable[si] != 0 \|\| g_players[si].alive == 0) continue;` then `if (XSIDE(..) != XSIDE(..)) continue;`. The notes list `&&`, nested `if` and separate `continue` as tried, but not `\|\|`. |
-| `panel_shield_can_engage` (`27a8:004f`) | `return 1` sits before `return 0`. At `0073`: a hop to `return 1`. | `if (fe < 0) { if (f96 != 0) return 1; } else { p = ..; if (p != g_current_shield \|\| f96 != p->f2) return 1; } return 0;` |
 | `old_simulate_shot` (`1d84:0007`) | `fld speed; fdivr vx` is `/=`. `fld; jmp; fld;` with one `fstp` is a ternary. The constants are 1000000, 1000, 50, 10 and 40. | `vx /= speed;` and `+=`, `-=`, `*=` in the other lines. Plain literals (`speed > 1000000.0`) instead of `extern float`. `bounce = (..) ? -1.0 : -1.5;` |
 | `sell_item_dialog` (`40f5:0350`) | Each callback store first copies `win` to a new slot. This is pattern 15. | A separate pointer variable per store: `w1 = win; w1->on_f1c = win_cb_f1c;` and so on. Declare the fourth, for `tk_set_bounds`, in an inner block, because its slot is below a hidden temporary. |
 
