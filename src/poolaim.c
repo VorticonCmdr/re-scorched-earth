@@ -47,6 +47,8 @@
  *    final commit is 11b5:abc -- both masked, names are guesses.
  */
 
+#include <stdlib.h>
+
 struct player {
     char _pad00[0x0e];
     int  x;                         /* +0x0e */
@@ -75,6 +77,8 @@ extern int    g_living_players;     /* 0xe340 */
 extern int    g_field_top;          /* 0xef40 : ceiling row */
 extern double g_rad_to_deg;         /* 0x6164 */
 extern char   g_msg_poolshark[];    /* 0x615a : passed to report_error */
+extern int    g_impact_x;           /* 0xe346 : where the last shot ended */
+extern int    g_impact_y;           /* 0xe348 */
 
 extern void   shooter_aim();        /* 320d:7e  : generic fallback aim (masked) */
 extern int    iterate_tanks();      /* 2a16:1648: (int far*cursor, Player far* far*) */
@@ -137,4 +141,47 @@ struct player far *p;
         p->aim_mark_y = target->y;
     }
     ai_finish_aim(p);
+}
+
+
+/* poolshark_after_shot (415d:0241): with rubber/spring walls, nudge the aim angle
+ * toward the ceiling-bounce solution after watching where the shot landed, and
+ * give up (drop the target) after enough tries.  Only runs for wall type 3/4. */
+void poolshark_after_shot(p)
+struct player far *p;
+{
+    int dxabs;
+    int dximp;
+    int d1;
+    int d2;
+
+    if (g_wall_type == 0 || (g_wall_type != 4 && g_wall_type != 3))
+        return;
+    if (p->ai_target->alive == 0)
+        return;
+    d1 = p->x - p->x;
+    dxabs = abs(d1);
+    d2 = p->x - g_impact_x;
+    dximp = abs(d2);
+    p->field_38++;
+    if (p->field_38 > 4) {
+        p->field_38 = 0;
+        p->ai_target = 0;
+        return;
+    }
+    if (dximp > dxabs) {
+        p->angle++;
+        if (p->angle == 0x5a) {
+            p->ai_target = 0;
+            return;
+        }
+        return;
+    }
+    if (p->ai_target->y > g_impact_y)
+        return;
+    if (p->angle == 0) {
+        p->ai_target = 0;
+        return;
+    }
+    p->angle--;
 }
