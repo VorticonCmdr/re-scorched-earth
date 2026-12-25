@@ -87,7 +87,6 @@ void shooter_aim(struct player far *p)
     int enemies[10];
     int clear[10];
     register int i, n;
-    int d;
 
     n = 0;
     nclear = 0;
@@ -122,7 +121,7 @@ void shooter_aim(struct player far *p)
     target = &g_players[enemies[0]];
     for (i = 0; i < n; i++) {
         if (nclear == 0 || clear[i] != 0) {
-            d = abs(g_players[enemies[i]].x - p->x);
+            int d = abs(g_players[enemies[i]].x - p->x);
             if (d < best) {
                 best = d;
                 target = &g_players[enemies[i]];

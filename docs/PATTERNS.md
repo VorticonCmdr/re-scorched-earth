@@ -25,9 +25,9 @@ Snippets are the original's own bytes, disassembled. `word ptr` is left out.
    `mov ax,<seg>; mov bx,<off>; lcall 0, 0x2d25` (registering a cs:offset cleanup
    handler) and the body saves/restores `ss:[0x14]`, it is a **C++ function with
    local class objects** (BigInt/Player etc., freed via a destructor call with a
-   flags arg like `bigint_free(&o, 2)`). DEFER it to the C++ pass; do not draft it
-   in C. A sibling without the `0:0x2d25` call is plain C. See
-   [[cpp-constructor-wall]].
+   flags arg like `bigint_free(&o, 2)`). Write it as a `.cpp` file with the real
+   class ([19](#19-c-modules)). The bytes just before the function are its
+   exception table.
 1. **Get the true length** with `python3 tools/fnlen.py SEG:OFF`. For the last
    function in a segment, disassemble to the next prologue.
 2. **Disassemble the original** with `tools/exe.py disfp`. Work from this, not
@@ -621,6 +621,34 @@ address *below* the end of the else block.
 The macro has an empty true arm. Write `if (x) ; else assert_failed(file, 360L);`.
 `if (x == 0) assert_failed(..)` gives a single `jne` and is 2 bytes short.
 Confirmed in `control_panel_draw_shields` (`27a8:0eb7`), 473 -> 11 diffs.
+
+### 19. C++ modules
+
+Confirmed in `choose_target`, `moron_buy`, `update_window_draw`,
+`dirt_charge_hit`, `shooter_aim`. Build with `-vi` (inline functions are
+expanded although `-v` is on), ANSI parameter lists, file name `.cpp`.
+
+- **Class objects**: `src/bigint.h` declares `BigInt`. Temporaries, destructor
+  calls and the exception table then come out by themselves.
+  `player_get_cash(p) > g_weapons[i].price` converts the `long` implicitly;
+  writing `BigInt(price)` gives other code.
+- **Member or friend**: `push ss` for an argument *before* the argument is
+  computed means a function taking `const BigInt &`. A member call pushes
+  `this` afterwards.
+- **Inline functions leave a parameter slot.** `abs(x)` in C++ is an inline
+  function in stdlib.h: the value is stored in a slot and read back before
+  `cdq; xor; sub`. In C it is a macro without a slot. The 0/1 value of
+  [12](#12-a-condition-turned-into-0-or-1) is often an inline predicate:
+  `inline int is_dirt(int c) { return c >= 0x50 && c <= 0x68; }`.
+- **A variable declared inside the block** (`int d = abs(...);`) may get `cx` or
+  `si`, while the same variable at the top of the function gets a stack slot.
+  All slots of the function level, including hidden temporaries and inline
+  parameters, come before the slots of inner blocks.
+- **Consecutive floating-point statements** have no `fwait` between them, so
+  `fstp a; fld a; fstp b; fwait` is `a = x; b = a;`. The chained form
+  `b = a = x` gives `fst a; fstp b`.
+- With `-a`, structs of odd size are padded. Records with an odd stride are
+  `char` arrays (`draw_item_icon`, 125 bytes).
 
 ## Differences that are not source errors
 

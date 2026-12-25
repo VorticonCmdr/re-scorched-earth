@@ -1,6 +1,6 @@
 /* moronai.c -- the "Moron" computer-player AI (Ghidra segment 362c).
  *
- *     BCC -c -ml -N -v moronai.c       (-N on; DOS name MORONAI.C)
+ *     BCC -c -ml -N -v -vi moronai.cpp    (-N on; DOS name MORONAI.C)
  *
  * Module functions (seg 362c, in order): moron_buy (004e), moron_aim (0241),
  * moron_pick_weapon (02d1).  Reconstructed so far: moron_aim, moron_pick_weapon.
@@ -9,6 +9,8 @@
  *   python3 tools/cmpfn.py toolchain/dos/WORK/MORONAI.OBJ MORONAI_TEXT 362c:0241 0x90 0x0
  *   python3 tools/cmpfn.py toolchain/dos/WORK/MORONAI.OBJ MORONAI_TEXT 362c:02d1 0xe3 0x90
  */
+
+#include "bigint.h"
 
 struct player {
     char _a[0x32];
@@ -22,16 +24,57 @@ struct player {
 };
 
 extern int g_weapon_count;          /* 0xe4f0 */
-extern int random_below();          /* 2bf9:048b */
-extern void aim_clear_sides();      /* 1276:01e7 (p, *left_ok, *right_ok) */
-extern int weapon_pick_blocked();   /* 1276:0286 (p, 0, 0) -> nonzero forces default */
+extern int random_below(int n);          /* 2bf9:048b */
+extern void aim_clear_sides(struct player *p, int *left, int *right);      /* 1276:01e7 (p, *left_ok, *right_ok) */
+extern int barrel_is_clear(struct player *p, int *dist);   /* 1276:0286 0 forces the Baby Missile */
 
-void moron_pick_weapon();
+void moron_pick_weapon(struct player *p);
+
+struct weapon {                     /* stride 0x34 */
+    char _p[0x1a];
+    long price;                     /* +0x1a */
+    char _q[2];
+    int  available;                 /* +0x20 */
+    char _r[0x12];
+};
+extern struct weapon g_weapons[];           /* 0x11f6 */
+extern double g_moron_buy_weights[];        /* 0x52ae */
+extern BigInt player_get_cash(struct player *p);        /* 0x1089:0038 */
+extern void normalize_weights(int n, double *w);        /* 0x2bf9:01d5 */
+extern int  pick_weighted(int n, double *w);            /* 0x2bf9:0165 */
+extern void buy_item(struct player *p, int item);       /* 0x0dbc:0364 */
+
+/* moron_buy (362c:004e): up to 10 random purchases by g_moron_buy_weights. */
+void moron_buy(struct player *p)
+{
+    double sum;
+    double w[40];
+    register int i;
+
+    sum = 0.0;
+    for (i = 0; i < 30; i++) {
+        if (player_get_cash(p) > g_weapons[i].price && g_weapons[i].available != 0
+            && p->inventory[i] == 0) {
+            w[i] = g_moron_buy_weights[i];
+            sum += g_moron_buy_weights[i];
+        } else
+            w[i] = 0.0;
+    }
+    if (sum != 0.0) {
+        normalize_weights(30, w);
+        for (i = 10; i > 0; i--) {
+            int item = pick_weighted(30, w);
+            if (player_get_cash(p) > g_weapons[item].price
+                && g_weapons[item].available != 0)
+                buy_item(p, item);
+        }
+    }
+    return;
+}
 
 /* moron_aim (362c:0241): set a random power, then keep rolling a random angle until
  * it points at a side that is not walled off, and finally pick a weapon. */
-void moron_aim(p)
-struct player *p;
+void moron_aim(struct player *p)
 {
     int ok_a;               /* [bp-2] */
     int ok_b;               /* [bp-4] */
@@ -47,14 +90,14 @@ struct player *p;
         if (p->angle < 0x5a && ok_b == 0)
             bad = 1;
     } while (bad);
-    return moron_pick_weapon(p);
+    moron_pick_weapon(p);
+    return;
 }
 
 /* moron_pick_weapon (362c:02d1): choose a random owned weapon for the Moron, but
  * fall back to weapon 0 (Baby Missile) one time in five, or when the check vetoes
  * the pick. */
-void moron_pick_weapon(p)
-struct player *p;
+void moron_pick_weapon(struct player *p)
 {
     int result;             /* [bp-2] */
     int nowned;             /* [bp-4] */
@@ -81,7 +124,7 @@ struct player *p;
     }
     if (chosen < 0 || chosen >= g_weapon_count || p->inventory[chosen] == 0)
         chosen = 0;
-    result = weapon_pick_blocked(p, 0, 0);
+    result = barrel_is_clear(p, 0);
     if (result == 0 || random_below(5) == 1)
         p->weapon = 0;
     else

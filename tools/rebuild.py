@@ -48,6 +48,8 @@ def stage(only=()):
         shutil.rmtree(RB, ignore_errors=True)
         os.makedirs(RB)
     bat = ["@echo off", "set PATH=C:\\BC4\\BIN"]
+    for h in glob.glob(os.path.join(ROOT, "src", "*.h")):
+        shutil.copy(h, os.path.join(RB, os.path.basename(h).upper()))
     n = 0
     for m, p in modules():
         if only and os.path.splitext(os.path.basename(p))[0] not in only:

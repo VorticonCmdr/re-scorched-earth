@@ -93,6 +93,9 @@ class Obj:
                     off = struct.unpack_from("<H", body, p)[0]; p += 2
                 else:
                     off = struct.unpack_from("<I", body, p)[0]; p += 4
+                if segidx >= 0x4000:      # Borland virtual segment (C++ type info)
+                    cur = None
+                    continue
                 chunk = body[p:]
                 seg = self.segs[segidx - 1]
                 seg["data"][off:off + len(chunk)] = chunk
