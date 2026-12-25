@@ -71,6 +71,9 @@ def stage(only=()):
     print("staged", n, "modules")
 
 
+UNLISTED = ("4f19:17d0",)        # dialog_ok: found later, not in the list of 861
+
+
 def symbols():
     out = {}
     for ln in open(os.path.join(ROOT, "ghidra", "game_symbols.txt")):
@@ -276,6 +279,12 @@ def check(only, verbose):
             print("NAME %s is %s (in %s)" % t)
     print("%d functions byte-exact, %d bytes; %d not matching; %d modules without OBJ" %
           (len(good), sum(v[2] for v in good.values()), len(bad), len(missing)))
+    if not only:
+        # the game's functions: all below the Fastgraph segments, without the runtime (1000)
+        game = {x for x, (at, n) in syms.items() if "1000" < at[:4] < "565b" and at not in UNLISTED}
+        extra = [syms[x][1] for x in good if x not in game]
+        print("%d of %d game functions byte-exact, %d bytes; besides them: %s" %
+              (len(game & set(good)), len(game), sum(good[x][2] for x in game & set(good)), ", ".join(extra) or "none"))
 
 
 if __name__ == "__main__":
