@@ -35,7 +35,9 @@ struct player {
     char _pad38[0x9e - 0x38];
     int  want_power;                /* 0x9e */
     int  slot;                      /* 0xa0 */
-    char _padA2[0xae - 0xa2];
+    long health;                    /* 0xa2 */
+    long full_health;               /* 0xa6 */
+    char _padAA[0xae - 0xaa];
     struct player far *target;      /* 0xae / 0xb0 */
     int far *inventory;             /* 0xb2 / 0xb4 */
     char _padB6[0xca - 0xb6];
@@ -74,6 +76,15 @@ extern void fire_weapon();              /* 38b5:1102 */
 extern void cycle_weapon();             /* 38b5:13c0 (dir) */
 extern int  barrel_angle();             /* 3912:0ad4 */
 extern void select_weapon();            /* 38b5:145b (n) */
+extern int  shield_percent();           /* 3a16:121f (p) */
+
+extern void (far *g_fill_rect)();       /* 0xef14 (x1, y1, x2, y2, colour) */
+extern int  g_color_black;              /* 0xef2c */
+extern int  g_bar_y;                    /* 0x518e */
+extern int  g_bar_x_power;              /* 0xe9d6 */
+extern int  g_bar_x_shield;             /* 0xe9ee */
+extern int  g_bar_x_health;             /* 0xe9ea */
+extern int  g_status_bars;              /* 0x5142 */
 
 /* masked external/forward calls (names do not affect the bytes) */
 extern void fg_begin_frame();                   /* 21e6:0498 */
@@ -318,4 +329,64 @@ void simultaneous_computer_step()
     select_weapon(g_current_player->weapon_sel);
     flash_player_colour(g_current_player->slot, 2);
     return fire_weapon();
+}
+
+/* draw_small_bar (4249:05f2): a 6-wide bar 0..10 pixels tall; the empty part is
+ * filled with the background colour and the used part with `color`. */
+void draw_small_bar(x, y, value, color)
+int x;
+int y;
+int value;
+int color;
+{
+    if (value > 10)
+        value = 10;
+    else if (value < 0)
+        value = 0;
+    if (value != 10)
+        (*g_fill_rect)(x, y, x + 5, y + 9 - value, g_color_black);
+    if (value > 0)
+        (*g_fill_rect)(x, y + 10 - value, x + 5, y + 9, color);
+    return;
+}
+
+/* status_draw_power_bar (4249:0662): simultaneous mode -- power / 100 as a bar. */
+void status_draw_power_bar(p)
+struct player far *p;
+{
+    int v;
+
+    v = p->want_power;
+    if (v <= 0)
+        v = 0;
+    else
+        v /= 100;
+    return draw_small_bar(p->slot * 6 + g_bar_x_power, g_bar_y + 1, v, p->color_index);
+}
+
+/* status_draw_shield_bar (4249:06b4): shield percent / 10. */
+void status_draw_shield_bar(p)
+struct player far *p;
+{
+    int v;
+
+    if (g_status_bars == 0)
+        return;
+    v = shield_percent(p) / 10;
+    return draw_small_bar(p->slot * 6 + g_bar_x_shield, g_bar_y + 13, v, p->color_index);
+}
+
+/* status_draw_health_bar (4249:070f): health * 10 / full health. */
+void status_draw_health_bar(p)
+struct player far *p;
+{
+    int v;
+
+    if (g_status_bars == 0)
+        return;
+    if (p->health <= 0)
+        v = 0;
+    else
+        v = p->health * 10 / p->full_health;
+    return draw_small_bar(p->slot * 6 + g_bar_x_health, g_bar_y + 13, v, p->color_index);
 }
