@@ -92,33 +92,19 @@ int x, y;
             return 0;
         }
         return 1;
-    } else {
-        g_bolt_x = x;
-        g_bolt_y = y;
-        (*g_put_pixel)(x, y, random_below(5) + 0x51);
-        g_bolt_flag38 = 1;
-        g_bolt_flag3a = 1;
     }
+    g_bolt_x = x;
+    g_bolt_y = y;
+    (*g_put_pixel)(x, y, random_below(5) + 0x51);
+    g_bolt_flag38 = 1;
+    g_bolt_flag3a = 1;
     return 0;
 }
 
-/* NOTE: the counts and the "residual" verdict below predate -v, which fixed that
- * family elsewhere.  With -v this function still differs, so it is source shape:
- * re-derive it.
- *
- * WIP: 180/312 but it is ONE spurious jump, not 180 real diffs. The bounds
- * check, wrap check, the four bolt stores and the whole tail (xor ax,ax; eb00)
- * are byte-identical to the shipped code; the entire cascade is misalignment
- * from a single extra `jmp SHARED_RETURN` that BC4 emits right after the wrap==0
- * nested `return 0` (orig 0x4a has only the one jmp to 0x140, then the wrap
- * adjust at 0x4d; mine adds a dead jmp at 0x4d).
- *
- * RE-TESTED against the digger finding: digger's analogous spurious jump was a
- * `call(); return;` and the exit-jump idiom `return call()` removed it. This one
- * is a VALUE return `return 0` out of a 4-store block to a SHARED return-0
- * epilogue -- there is no call to exit-jump on, and the 4 stores cannot collapse
- * to a single statement, so the exit-jump idiom does not apply. `else if`,
- * explicit `else`, reordering all make it worse/no better. This is the genuine
- * [[return-convergence-dead-jump]] family (a value return that jumps to a shared
- * epilogue gets doubled). Everything else is correct -- defer to the compiler-
- * pinning pass. */
+/* lightning_step is BYTE-EXACT (0/312, -N -v).  The "wall" was a source-shape
+ * bug, NOT a compiler residual: the sky case (c in 0x50..0x68) must be written
+ * as FALL-THROUGH after the `if (c >= 0x69) { ...; return 1; }` block, not as an
+ * `else`.  Because the dirt if-block ends in returns, an explicit `else` makes
+ * BC4 emit a dead skip-jump before the else body; that extra 2-byte jump also
+ * pushed the shared return out of short-jump range, forcing a near jmp earlier
+ * and cascading into ~95 misaligned bytes.  Removing the `else` -> 0 diffs. */
