@@ -2,13 +2,26 @@
  *
  *     BCC -c -ml -N statshld.c      (-N ON: stack-check prologue present)
  *
- * status_draw_shield (4713:0000, len 0x164, myoff 0):
+ * status_draw_shield (4713:0000, len 0x164, myoff 0):   BYTE-EXACT 0/356 (-N)
  *   Draws the shield status cell for player p: clears the cell, then either a
  *   "no shield selected" small icon (icon 3 if the tank still has shield
  *   energy, else greyed icon 0xa), or the selected shield's count and item
  *   icon (highlighted in the tank colour when that shield is the active one,
- *   else black).  Always ends with the shield-energy percentage, black when
- *   the chosen shield is the live one, else grey.
+ *   else black).  Always ends with the shield-energy percentage.
+ *
+ * DECISIVE shapes (a draft that used ternaries/`!=0` was 97 diffs):
+ *  - the two "highlight?colour:plain" choices are NOT ternary function args
+ *    (a ternary arg materialises to ax then pushes once); they are if/else with
+ *    two FULL calls each, which BC4 tail-merges, pushing the colour per-arm.
+ *  - the icon-highlight test uses shield_energy `> 0` (jle); the percent-colour
+ *    test uses shield_energy `!= 0` (je) -- different operators, read off the jcc.
+ *  - the percent-colour if/else is INVERTED vs the natural form: written
+ *    `if (se==0 || active!=current) set_draw_color(disabled); else ...(text);`
+ *    so `text` is the jumped-to (else) arm, matching the build's `je` to the
+ *    second block.  See [[branch-placement-idiom]].
+ *  - the tail is `return draw_text(...);` (draw_text declared int), giving the
+ *    single trailing eb00; `draw_text(...); return;` adds a dead eb02. See
+ *    [[exit-jump-idiom]].
  *
  * Verify:
  *   python3 tools/cmpfn.py toolchain/dos/WORK/STATSHLD.OBJ STATSHLD_TEXT 4713:0000 0x164 0x0
@@ -44,7 +57,7 @@ extern char g_text_buffer[];    /* 0xe05e */
 extern void draw_small_icon();      /* 0x2f71:0210 */
 extern void draw_item_icon();       /* 0x2f71:00c7 */
 extern void set_draw_color();       /* 0x3ea1:028f */
-extern void draw_text();            /* 0x4589:0684 */
+extern int  draw_text();            /* 0x4589:0684 */
 extern int  player_shield_percent();/* 0x3a16:121f */
 extern int  sprintf();              /* 0:5754 */
 
@@ -63,14 +76,18 @@ struct player far *p;
         set_draw_color(g_color_text);
         draw_text(g_shield_x_num, g_status_y + 0xc, "%d",
                   p->shield_counts[g_current_shield->sel]);
-        draw_item_icon(g_shield_x_icon, g_status_y + 0xc, g_current_shield->sel,
-                       (p->shield_energy > 0 && p->active_shield == g_current_shield)
-                           ? p->color + 5 : g_color_text);
+        if (p->shield_energy > 0 && p->active_shield == g_current_shield)
+            draw_item_icon(g_shield_x_icon, g_status_y + 0xc,
+                           g_current_shield->sel, p->color + 5);
+        else
+            draw_item_icon(g_shield_x_icon, g_status_y + 0xc,
+                           g_current_shield->sel, g_color_text);
     }
 
-    set_draw_color((p->shield_energy != 0 && p->active_shield == g_current_shield)
-                       ? g_color_text : g_color_disabled);
+    if (p->shield_energy == 0 || p->active_shield != g_current_shield)
+        set_draw_color(g_color_disabled);
+    else
+        set_draw_color(g_color_text);
     sprintf(g_text_buffer, "%d%%", player_shield_percent(p));
-    draw_text(g_shield_x_pct, g_status_y + 0xc, g_text_buffer);
-    return;
+    return draw_text(g_shield_x_pct, g_status_y + 0xc, g_text_buffer);
 }
