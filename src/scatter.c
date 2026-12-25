@@ -88,17 +88,21 @@ long scatter_get_position()
  * the index has reached the end, else writes the cell into *px,*py (offset by
  * the origin) and returns 0.
  *
- * WIP: body byte-exact (deinterleave loop, index++, the xsmaller fold, the two
- * `>=` continue-guards with their jl-proceed/jmp-continue encoding). The two
- * separate `if (x>=max) continue;` guards (not `||`, not a positive `&&` break)
- * were needed to reproduce the non-inverted guard jumps -- see
- * [[jump-inversion-wall]]. SOLE residual: the 1995 build places the output
- * block OUT OF LINE (after the loop-back trampoline, reached by an extra `jmp`),
- * while BC4 4.0/4.5 inline it right after the last guard (one fewer jump). Same
- * "1995 build does less jump/block optimization" family as
- * [[return-convergence-dead-jump]]. 35 bytes differ, all the output-block offset
- * shift. -v does not change this function, so the "compiler" verdict is unproven;
- * treat it as source shape still to be found. */
+ * WIP (30/224 under -N -v, down from a stale 35): body byte-exact -- the
+ * deinterleave loop, index++, the xsmaller fold, and BOTH `if (x>=max) continue;`
+ * guards (jl-proceed / jmp-trampoline, non-inverted) match the shipped code.
+ * SOLE residual is BLOCK ORDERING at the loop tail:
+ *   ORIG:  guard2 jl 0x21c ; 0x21c jmp OUTPUT(0x221) ; 0x21e TRAMPOLINE(jmp top)
+ *          ; 0x221 OUTPUT ; return 0        -- output OUT OF LINE after trampoline
+ *   MINE:  guard2 jl 0x21c ; 0x21c OUTPUT inline ; return 0 ; TRAMPOLINE at END
+ * i.e. the 1995 build emits the shared continue-trampoline BEFORE the output and
+ * jumps the proceed-path over it to the output; BC4 4.0 lays the output inline
+ * and puts the trampoline last.  Length-neutral; the 30 diffs are all the shifted
+ * output-block offset.  No source lever found yet (positive `&&`/nested-if would
+ * invert the guards, which is wrong; `continue`/`for(;;)` already correct) -- a
+ * genuine BC4 basic-block-ordering detail.  NOT fixed by the lightning else->
+ * fall-through trick (that removed a dead jump; here both blocks exist, only the
+ * order differs). */
 scatter_next(px, py)
 int far *px;
 int far *py;
