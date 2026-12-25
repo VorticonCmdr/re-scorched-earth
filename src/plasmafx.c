@@ -5,13 +5,16 @@
  * NOTE: segment 3770 is a SEPARATE module from src/plasma.c (segment 3869,
  * make_plasma_disc). Module functions (seg 3770, in order): plasma_fire (0009),
  * plasma_draw_pixel (02fd), plasma_flat_pixel (0385), plasma_erase_pixel (03eb),
- * plasma_explode (041d). Reconstructed: all but plasma_fire (0009).
+ * plasma_explode (041d). ALL reconstructed (module complete).
  *
- * verify:
- *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:02fd 0x88 0x0
- *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:0385 0x66 0x88
- *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:03eb 0x32 0xee
- *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:041d 0x20e 0x120
+ * verify (obj_off = EXE offset - 0x009; plasma_fire's 0x2f4 span includes its
+ * trailing switch value+jump tables; its 2 diffs are the far-call-opt nops on the
+ * two forward calls to plasma_explode):
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:0009 0x2f4 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:02fd 0x88 0x2f4
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:0385 0x66 0x37c
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:03eb 0x32 0x3e2
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/PLASMAFX.OBJ PLASMAFX_TEXT 3770:041d 0x20e 0x414
  *
  * *** FP FUNCTION *** the damage loop uses doubles (distance_squared, sqrt,
  * __ftol) -- the int-3Dh emulator encoding; cmpfn masks the FP opcodes.
@@ -21,7 +24,9 @@ struct player {
     char _a[0x0e];
     int x;                  /* +0x0e */
     int y;                  /* +0x10 */
-    char _b[0xb8];          /* 0x12 .. 0xc9 : pad to the 0xca record size */
+    char _b[0xb2 - 0x12];   /* 0x12 .. 0xb1 */
+    int *inventory;         /* +0xb2 : far ptr to the owned-weapon count array */
+    char _c[0xca - 0xb6];   /* 0xb6 .. 0xc9 : pad to the 0xca record size */
 };
 
 extern struct player g_players[];   /* 0xd568, records of 0xca bytes */
@@ -59,6 +64,117 @@ extern double sqrt();               /* 0:0fc8 */
 extern void  plasma_draw_pixel();   /* 3770:02fd */
 extern void  plasma_flat_pixel();   /* 3770:0385 */
 extern void  plasma_erase_pixel();  /* 3770:03eb */
+
+void plasma_explode();              /* 3770:041d, defined below */
+
+/* the battery-count dialog's toolkit + globals (all external = masked calls) */
+extern void far *tk_open_win(int a, int b, int c, int d);   /* 3ed0:000d */
+extern void  tk_close_win(void far *w);                     /* 3ed0:01f4 */
+extern void  tk_box(int a, int b, int c, int d, int color); /* 3dab:000b */
+extern void  tk_text_color(int color);                      /* 3ea1:028f */
+extern void  tk_label(int x, int y, char far *s);           /* 4589:0684 */
+extern void  (*g_draw_vline)(int a, int b, int c, int color); /* 0xef0c */
+extern void  (*g_draw_hline)(int a, int b, int c, int color); /* 0xef10 */
+extern void  (*g_fill_rect)(int a, int b, int c, int d, int color); /* 0xef14 */
+extern int   get_event();            /* 21e6:0220 -> event code */
+extern int   mouse_poll(int far *a, int far *b); /* 44e7:0533 */
+extern void  mouse_flush();          /* 44e7:0213 */
+extern void  mouse_cursor_on();      /* 44e7:0147 */
+extern void  mouse_cursor_off();     /* 44e7:01c5 */
+
+extern int   g_item_battery;         /* 0xd556 : plasma weapon's inventory index */
+extern int   g_plasma_radius_min;    /* 0x1242 : base blast radius */
+extern int   g_draw_color;           /* 0x6e2a */
+extern int   g_color_panel;          /* 0xef28 : 0x97 */
+extern int   g_color_disabled;       /* 0xef24 : 0x99 */
+extern int   g_color_text;           /* 0xef22 : 0x98 */
+extern char far *g_str_236c;         /* 0x236c/0x236e : "Plasma" title */
+extern char far *g_str_2370;         /* 0x2370/0x2372 : "Fire" label */
+
+/* plasma_fire (3770:0009): ask how many batteries (0..10) to spend, then detonate.
+ * With no batteries it just fires a minimum-radius blast.  The dialog is a toolkit
+ * event loop; the selected count scales the radius from min to max. */
+void plasma_fire(x, y)
+int x, y;
+{
+    void far *win;          /* bp-2/bp-4 */
+    int v6;                 /* bp-6  */
+    int v8;                 /* bp-8  */
+    int ev;                 /* bp-0xa */
+    int count;              /* bp-0xc */
+    int y1;                 /* bp-0xe */
+    int y0;                 /* bp-0x10 */
+    register int nsel;      /* si : chosen battery count */
+    register int k;         /* di : loop counter */
+
+    if (g_current_player->inventory[g_item_battery] == 0) {
+        plasma_explode(x, y, g_plasma_radius_min);
+        return;
+    }
+    win = tk_open_win(0x64, 0x64, 0xf0, 0xa5);
+    tk_box(0x64, 0x64, 0x8c, 0x41, g_color_panel);
+    tk_text_color(g_color_text);
+    tk_label(0x6a, 0x69, g_str_236c);
+    count = g_current_player->inventory[g_item_battery];
+    if (count > 0xa)
+        count = 0xa;
+    for (nsel = 0; nsel < count; nsel++) {
+        y1 = nsel * 0xa + 0x73;
+        y0 = nsel * 0xa + 0x69;
+        (*g_draw_vline)(y0, y1, 0x76, g_draw_color);
+        (*g_draw_hline)(y0, 0x76, 0x80, g_draw_color);
+        (*g_draw_vline)(y0, y1, 0x80, g_draw_color);
+        (*g_draw_hline)(y1, 0x76, 0x80, g_draw_color);
+    }
+    tk_box(0x7d, 0x87, 0x32, 0x14, g_color_panel);
+    tk_text_color(g_color_text);
+    tk_label(0x83, 0x8c, g_str_2370);
+    while (get_event() != 0x80)
+        ;
+    while (mouse_poll((int far *) 0, (int far *) 0) != 0)
+        ;
+    mouse_cursor_on();
+    nsel = 0;
+    for (;;) {
+        mouse_flush();
+        ev = get_event();
+        if (ev == 0x80) {
+            if (mouse_poll(&v6, &v8) != 0) {
+                if (v6 > 0x69 && count * 0xa + 0x69 > v6 && v8 > 0x76 && v8 < 0x80)
+                    ev = (v6 - 0x69) / 0xa + 2;
+                if (v6 > 0x7d && v6 < 0xaf && v8 > 0x87 && v8 < 0x9b)
+                    ev = 0x1c;
+            }
+        }
+        switch (ev) {
+        case 0x1c:
+        case 0x39:
+            g_current_player->inventory[g_item_battery] -= nsel;
+            mouse_cursor_off();
+            tk_close_win(win);
+            plasma_explode(g_current_player->x, g_current_player->y,
+                (g_plasma_radius_max - g_plasma_radius_min) * nsel / 0xa
+                    + g_plasma_radius_min);
+            return;
+        case 2: case 3: case 4: case 5: case 6:
+        case 7: case 8: case 9: case 10: case 11:
+            k = ev - 1;
+            if (k > count)
+                k = count;
+            if (k != nsel) {
+                nsel = k;
+                mouse_cursor_off();
+                for (k = 0; k < count; k++) {
+                    int color;
+                    color = (k < nsel) ? g_color_disabled : g_color_panel;
+                    (*g_fill_rect)(k * 0xa + 0x6a, 0x77, k * 0xa + 0x72, 0x7f, color);
+                }
+                mouse_cursor_on();
+            }
+            break;
+        }
+    }
+}
 
 /* plasma_draw_pixel (3770:02fd): draw-disc callback -- a textured blast pixel
  * (texture byte + colour base 200), skipping the shooter's own tank and any
