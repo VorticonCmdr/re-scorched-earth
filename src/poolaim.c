@@ -2,11 +2,22 @@
  *
  *     BCC -c -ml -N -v poolaim.c       (-N on)
  *
- * poolshark_aim (415d:000c)  WIP 300/565 (-N) -- fork draft, needs interactive pass.
- *   Wall dispatch matches to 0x42; the FP aiming body has register-alloc
- *   (count/i -> di/si), local-slot order (aimx/ang/fild-scratch, block-scope),
- *   and FP-sequence divergences still open. Several forward calls are expected
- *   far-call-opt bytes. DEFERRED.
+ * poolshark_aim (415d:000c)  WIP 108/565 (-N -v) -- improved from 300.
+ *   Fixed per PATTERNS.md hypotheses + register order:
+ *     - `if (--r == -1)` (pre-dec in the condition, not `r--; if(r==-1)`)
+ *     - `aimx /= denom` (compound, emits fdivr)
+ *     - `ang` declared in the re-aim inner block (block-scope slot)
+ *     - DECLARE i BEFORE count so i->si, count->di (BC4 gives si to the
+ *       first-declared register candidate; the fork draft had them swapped)
+ *   The remaining 108 diffs are ONE residual that cascades: the ai_atan2
+ *   call evaluates its two args in the opposite order. The 1995 build
+ *   stores arg1 (aimx) to the first FP temp [bp-0x2a] then arg2
+ *   ((double)(p->y - g_field_top)) to [bp-0x32]; BC4 4.0/4.5 evaluate arg2
+ *   first. Not reachable by a prototype on ai_atan2, the (double) cast, or
+ *   statement order (all other statements verify to 0x1c4 and the tail
+ *   matches instruction-for-instruction once realigned). Same FP arg/operand
+ *   load-order residual class as [[fp-compare-divide-operand-load-order]].
+ *   DEFERRED on that one residual.
  * poolshark_aim (415d:000c, len 0x235, myoff 0):   void poolshark_aim(Player far *p)
  *   The Poolshark aims by bouncing a shot off the ceiling (field top).  Only
  *   runs for rubber/spring walls (g_wall_type 3 or 4); for any other wall it
@@ -95,9 +106,8 @@ struct player far *p;
     int cursor;                     /* [bp-0xa] */
     int r;                          /* [bp-0xc] */
     double aimx;                    /* [bp-0x14] */
-    double ang;                     /* [bp-0x1e] */
-    int count;                      /* di */
     int i;                          /* si */
+    int count;                      /* di */
 
     cursor = 0;
 
@@ -121,8 +131,7 @@ struct player far *p;
         target = p;
         while (iterate_tanks(&cursor, &t) != 0) {
             if (p->grudge[t->index] == 0) {
-                r--;
-                if (r == -1) {
+                if (--r == -1) {
                     target = t;
                     break;
                 }
@@ -131,8 +140,10 @@ struct player far *p;
     }
 
     if (p->aim_mark_x != p->x || p->aim_mark_y != p->y) {
+        double ang;
+
         aimx = (double)(target->x - p->x) * (p->y - g_field_top) + p->x;
-        aimx = aimx / ((target->y - g_field_top) + (p->y - g_field_top));
+        aimx /= ((target->y - g_field_top) + (p->y - g_field_top));
         p->ai_target = target;
         p->field_34 = 10L * p->worth;
         ang = ai_atan2(aimx, (double)(p->y - g_field_top));
