@@ -39,6 +39,12 @@ extern struct player g_players[];       /* 0xd568, stride 0xca */
 extern struct player far *g_current_player;  /* 0x5182 */
 extern struct player far *g_hit_player;      /* 0xe1e4 */
 
+extern unsigned char far *g_plasma_tex;  /* 0x5104 */
+extern int g_plasma_tex_w;          /* 0xe51e */
+extern int g_plasma_tex_h;          /* 0xe520 */
+extern int g_plasma_anim;           /* 0x50ac */
+extern void (*g_palette_rotate)();  /* 0xef04 */
+
 extern int tank_reflects_laser();   /* 2a16:121f */
 extern void laser_reflect();        /* 3191:0262 */
 extern void laser_sound();          /* 456b:0005 */
@@ -162,5 +168,55 @@ int y;
     g_laser_energy -= 0x28;
     if (g_laser_energy <= 0)
         return 0;
+    return 1;
+}
+
+/* plasma_laser_step (3319:041e): advance the plasma laser -- a short vertical
+ * column of texture-mapped pixels around (x, y).  Cycles the plasma palette
+ * every few steps and spends beam energy. */
+int plasma_laser_step(x, y)
+int x;
+int y;
+{
+    int tx;
+    int ty;
+    int k;
+    int hit;
+
+    if (x < g_field_left || x > g_field_right) {
+        if (g_wrap_mode == 0)
+            return 0;
+        if (g_wrap_mode == 1) {
+            if (x < g_field_left)
+                x += g_field_right - g_field_left + 1;
+            else
+                x -= g_field_right - g_field_left + 1;
+        } else
+            return 0;
+    }
+    tx = x % g_plasma_tex_w;
+    hit = 0;
+    y--;
+    for (k = -1; k <= 1; k++) {
+        if (y >= g_field_top && y <= g_field_bottom) {
+            hit = 1;
+            ty = y % g_plasma_tex_h;
+            (*g_put_pixel)(x, y,
+                (unsigned char)*(g_plasma_tex + tx + ty * g_plasma_tex_w) + 0xc8);
+        }
+        y++;
+    }
+    if (++g_plasma_anim > 3) {
+        g_plasma_anim = 0;
+        (*g_palette_rotate)(0xc8, 0x28);
+    }
+    g_laser_energy -= 0x19;
+    if (g_laser_energy <= 0)
+        return 0;
+    if (hit == 0) {
+        if (y > g_field_top)    /* no-op in the shipped build (empty body) */
+            ;
+        return 0;
+    }
     return 1;
 }
