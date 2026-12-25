@@ -2,7 +2,10 @@
  *
  *     BCC -c -ml -N -v tankpanel.c      (-N on; DOS name TANKPANL.C)
  *
- * tank_move_panel (3667:0004, len 0x2d8, myoff 0):   WIP 112/728 (-N)
+ * tank_move_panel (3667:0004, len 0x2d8, myoff 0):   SOURCE-EXACT (-N -v);
+ *   14 link-layout bytes only: 5 forward far-call-opt (9a->90) + a 1-byte
+ *   TLINK word-align pad before the tail key-scancode array {1,0x20,0x4b,
+ *   0x4d,0x216,0x216} (shifts the 8 table bytes). 0 genuine diffs.
  *   STATUS: fork-drafted, structurally plausible but needs an interactive
  *   section-by-section pass.  Known divergences: (1) the `||` guard passes
  *   both Player far-pointers uniformly, but the build caches g_current_player's
