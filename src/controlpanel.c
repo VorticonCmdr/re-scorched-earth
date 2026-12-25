@@ -43,9 +43,18 @@ struct player {
 struct cp_item {
     char _a[0x0e];
     int  value;               /* +0x0e */
+    char _b[0x48 - 0x10];
+    int  f48;                 /* +0x48 */
+    int  f4a;                 /* +0x4a */
+    char _c[0x4e - 0x4c];
+    int  f4e;                 /* +0x4e */
+    int  f50;                 /* +0x50 */
 };
 struct cp_win {
-    char _a[0x20];
+    int  x;                   /* +0x00 */
+    int  y;                   /* +0x02 */
+    int  x2;                  /* +0x04 */
+    char _a[0x20 - 6];
     struct cp_item far *items[1];  /* +0x20 */
 };
 
@@ -79,10 +88,23 @@ extern void status_draw_shield();  /* 3713:0000: (player) */
 extern void tk_refresh();          /* 3f19:37bc: (dlg) */
 extern void toggle_contact_trigger();  /* 27a8:0e45 (same module) */
 
-struct cp_geom { int f0; int f2; int f4; };     /* panel box geometry */
-extern struct cp_geom far *g_panel_geom;  /* 0xce4c */
+extern struct cp_win far *g_panel_win;  /* 0xce4c: the open control-panel window */
 extern int  g_shield_anim;         /* 0x1c18: non-zero while the bar animates   */
 extern int  g_color_panel;         /* 0xef28 */
+extern int  g_color_text;          /* 0xef22 */
+extern int  g_color_dim;           /* 0xef24 */
+extern int  g_wid_parachute;       /* 0xce46: items[] index of the parachute widget */
+extern int  g_wid_pchute_icon;     /* 0xce44: items[] index of the parachute icon   */
+extern void set_text_color();      /* 3ea1:028f */
+extern void draw_text();           /* 4589:0684: (x, y, far string) */
+extern void draw_item_icon();      /* 1f71:0210: (x, y, size, bitmap) */
+extern void status_draw_parachute(); /* 3713:032e: (player) */
+extern char      g_pchute_fmt[];   /* 0x1c56: near format string (passed as ds:off) */
+extern int  sprintf();
+extern char      g_text_buf[];     /* 0xe05e: formatted-text buffer */
+extern char far *g_pchute_on_a;    /* 0x221c */
+extern char far *g_pchute_off_a;   /* 0x2220 */
+extern int       g_pchute_icon;    /* 0x6e2a: parachute glyph */
 extern void (*g_fill_rect)();      /* 0xef14: (x1,y1,x2,y2,colour) far-ptr */
 
 /* panel_guidance_enabled (27a8:000d): widget callback -- 1 if the player owns
@@ -234,15 +256,61 @@ register int h;
 
     if (g_shield_anim != 0) {
         if (h == 0) {
-            (*g_fill_rect)(g_panel_geom->f4 - 0x69, g_panel_geom->f2 + 0x31,
-                           g_panel_geom->f4 - 5, g_panel_geom->f2 + 0x3a, g_color_panel);
+            (*g_fill_rect)(g_panel_win->x2 - 0x69, g_panel_win->y + 0x31,
+                           g_panel_win->x2 - 5, g_panel_win->y + 0x3a, g_color_panel);
         } else {
-            top = g_panel_geom->f4 + h - 0x6a;
-            if (g_panel_geom->f4 - 0x6a == top)
-                top = g_panel_geom->f4 - 0x69;
-            (*g_fill_rect)(g_panel_geom->f4 - 0x69, g_panel_geom->f2 + 0x31,
-                           top, g_panel_geom->f2 + 0x3a, g_current_player->f1a);
+            top = g_panel_win->x2 + h - 0x6a;
+            if (g_panel_win->x2 - 0x6a == top)
+                top = g_panel_win->x2 - 0x69;
+            (*g_fill_rect)(g_panel_win->x2 - 0x69, g_panel_win->y + 0x31,
+                           top, g_panel_win->y + 0x3a, g_current_player->f1a);
         }
     }
+    return;
+}
+
+/* toggle_parachute (27a8:11d5): arm/disarm the parachute.  With toggle set, flip
+ * player->f28 (only if a parachute is owned); normalise f28 to 0 when none is
+ * owned.  While the panel is open redraw the parachute widget -- its box (only
+ * when toggling), its "deployed/passive" label in the owned/not colour, and its
+ * icon -- then refresh.  Always update the status bar in the normal panel. */
+void toggle_parachute(toggle)
+register int toggle;
+{
+    if (toggle != 0) {
+        if (g_current_player->inv[g_item_parachute] == 0)
+            return;
+        g_current_player->f28 ^= 1;
+    }
+    if (g_current_player->inv[g_item_parachute] == 0)
+        g_current_player->f28 = 0;
+
+    if (g_shield_anim != 0) {
+        if (toggle != 0)
+            (*g_fill_rect)(g_panel_win->items[g_wid_parachute]->f50 + g_panel_win->x,
+                           g_panel_win->y + g_panel_win->items[g_wid_parachute]->f4a,
+                           g_panel_win->x2 - 0x2d,
+                           g_panel_win->y + g_panel_win->items[g_wid_parachute]->f4e,
+                           g_color_panel);
+
+        if (g_current_player->inv[g_item_parachute] == 0)
+            set_text_color(g_color_dim);
+        else
+            set_text_color(g_color_text);
+        sprintf(g_text_buf, g_pchute_fmt,
+                g_current_player->f28 != 0 ? g_pchute_on_a : g_pchute_off_a);
+        draw_text(g_panel_win->items[g_wid_parachute]->f50 + g_panel_win->x,
+                  g_panel_win->y + g_panel_win->items[g_wid_parachute]->f4a, g_text_buf);
+        if (g_current_player->f28 != 0)
+            set_text_color(g_color_text);
+        else
+            set_text_color(g_color_dim);
+        draw_item_icon(g_panel_win->items[g_wid_pchute_icon]->f48 + g_panel_win->x - 0xd,
+                       g_panel_win->y + g_panel_win->items[g_wid_pchute_icon]->f4a + 1,
+                       8, g_pchute_icon);
+        tk_refresh(g_panel_win);
+    }
+    if (g_panel_mode == 0 && cfg_status_bar != 0)
+        status_draw_parachute(g_current_player);
     return;
 }
