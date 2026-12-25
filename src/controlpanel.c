@@ -24,7 +24,9 @@ struct shield {
 };
 
 struct player {
-    char _a[0x28];
+    char _a0[0x1a];
+    int  f1a;                 /* +0x1a: active-shield bar colour */
+    char _a1[0x28 - 0x1c];
     int  f28;                 /* +0x28 */
     int  f2a;                 /* +0x2a: contact-trigger armed flag */
     char _b[0x96 - 0x2c];
@@ -76,6 +78,12 @@ extern void set_guidance();        /* 2a16:14e9: (player, group) */
 extern void status_draw_shield();  /* 3713:0000: (player) */
 extern void tk_refresh();          /* 3f19:37bc: (dlg) */
 extern void toggle_contact_trigger();  /* 27a8:0e45 (same module) */
+
+struct cp_geom { int f0; int f2; int f4; };     /* panel box geometry */
+extern struct cp_geom far *g_panel_geom;  /* 0xce4c */
+extern int  g_shield_anim;         /* 0x1c18: non-zero while the bar animates   */
+extern int  g_color_panel;         /* 0xef28 */
+extern void (*g_fill_rect)();      /* 0xef14: (x1,y1,x2,y2,colour) far-ptr */
 
 /* panel_guidance_enabled (27a8:000d): widget callback -- 1 if the player owns
  * any guidance item; always 0 in the Auto Defense panel. */
@@ -213,4 +221,28 @@ void toggle_contact_trigger()
         status_draw_trigger(g_current_player);
         status_bar_restore();
     }
+}
+
+/* control_panel_draw_shield_bar (27a8:1131): draw (or clear) the shield-strength
+ * bar during the charging animation.  h==0 clears it (panel colour, full box);
+ * otherwise draws it h tall from the bottom (clamped off the very-bottom row).
+ * Does nothing while the panel is closed (g_shield_anim == 0). */
+void control_panel_draw_shield_bar(h)
+register int h;
+{
+    register int top;
+
+    if (g_shield_anim != 0) {
+        if (h == 0) {
+            (*g_fill_rect)(g_panel_geom->f4 - 0x69, g_panel_geom->f2 + 0x31,
+                           g_panel_geom->f4 - 5, g_panel_geom->f2 + 0x3a, g_color_panel);
+        } else {
+            top = g_panel_geom->f4 + h - 0x6a;
+            if (g_panel_geom->f4 - 0x6a == top)
+                top = g_panel_geom->f4 - 0x69;
+            (*g_fill_rect)(g_panel_geom->f4 - 0x69, g_panel_geom->f2 + 0x31,
+                           top, g_panel_geom->f2 + 0x3a, g_current_player->f1a);
+        }
+    }
+    return;
 }
