@@ -65,14 +65,13 @@ register int y;
     if (y >= g_field_bottom) {
         old_shot_stop(x, y);
         return 0;
-    } else {
-        if (y >= g_field_top && g_field_left <= x && x <= g_field_right &&
-            (c = (*g_get_pixel)(x, y)) < 0x69 && g_current_player->f1a + 5 != c) {
-            old_shot_stop(x, y);
-            return 0;
-        }
-        g_shot_drawn_x = x;
-        g_shot_drawn_y = y;
-        return 1;
     }
+    if (y >= g_field_top && g_field_left <= x && x <= g_field_right &&
+        (c = (*g_get_pixel)(x, y), c) < 0x69 && g_current_player->f1a + 5 != c) {
+        old_shot_stop(x, y);
+        return 0;
+    }
+    g_shot_drawn_x = x;
+    g_shot_drawn_y = y;
+    return 1;
 }
