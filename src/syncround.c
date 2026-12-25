@@ -211,4 +211,5 @@ int mode;
     } else {
         walk_tank_outline(tank, tank_outline_erase_pixel);
     }
+    return;
 }
