@@ -5,6 +5,18 @@
  *
  *     BCC -c -ml -N droptanks.c      (module HAS the stack-check prologue -> -N)
  *
+ * drop_tanks: BYTE-EXACT 2/414 (-N) -- the 2 diffs are the expected TLINK
+ * far-call-opt bytes for the forward intra-module calls to
+ * find_unsupported_tanks (0x318) and fall_step (0x48c).  Decisive shape:
+ * the two paired zero-inits are CHAINED assignments, so BC4 shares one
+ * `xor ax,ax`: `g_fall_flags[i] = g_fall_dist[i] = 0;` (fall_dist stored
+ * first) in the setup loop, and `t->field_12 = t->field_14 = 0;` (field_14
+ * first) in the redraw loop.  But the counts/field_28 pair is two SEPARATE
+ * immediate stores (`counts[r]=0; field_28=0;`), matching the build -- so the
+ * chaining is a real per-statement source distinction, not a blanket rule.
+ * See [[global-compound-assign]].  (drop_tanks tail-recurses on itself; that
+ * self-call is a backward near call, no far-call-opt.)
+ *
  * Verify (leading function):
  *   python3 tools/cmpfn.py toolchain/dos/WORK/DROPTANK.OBJ DROPTANK_TEXT 2975:0008 0x19e 0x0
  *
@@ -66,8 +78,7 @@ drop_tanks()
     g_tanks_settling = 1;
     for (i = 0; i < g_num_players; i++) {
         saved_x[i] = g_players[i].x;
-        g_fall_dist[i] = 0;
-        g_fall_flags[i] = 0;
+        g_fall_flags[i] = g_fall_dist[i] = 0;
         g_players[i].flag_c = 0;
     }
     while (find_unsupported_tanks() > 0) {
@@ -89,8 +100,7 @@ drop_tanks()
                 draw_tank_state(t, 0, 1);
                 t->flag_c = 0;
             }
-            t->field_14 = 0;
-            t->field_12 = 0;
+            t->field_12 = t->field_14 = 0;
             tank_reset_trail(t);
             t2 = t;
             draw_tank_state(t2, 1, 0);
