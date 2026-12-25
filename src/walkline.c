@@ -2,12 +2,73 @@
  *
  *     BCC -c -ml -N -v walkline.c      (-N on; DOS name WALKLINE.C)
  *
- * walk_line (271b:0733) is one function inside segment 271b (the tank-death
- * effects module); reconstructed standalone and compared at its own address.
+ * Segment 271b is the tank-death effects module.  Reconstructed here, in
+ * segment order: static_ball_pixel (0427), static_ball_mirror (04a3),
+ * static_ball_erase_pixel (050e), walk_line (0733).  (death_static_ball at 0543
+ * sits between erase and walk_line in the EXE but is not yet done, so walk_line's
+ * OBJ offset carries the gap -- compare it at EXE 0733 with objoff 0x11c.)
  *
  * verify:
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0427 0x7c 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:04a3 0x6b 0x7c
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:050e 0x35 0xe7
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x11c
  */
+
+extern int   g_field_left;          /* 0xef42 */
+extern int   g_field_right;         /* 0xef3c */
+extern int   g_field_top;           /* 0xef40 */
+extern int   g_field_bottom;        /* 0xef38 */
+extern int   g_walls_wrap;          /* 0x510e : 1 for Wrap-around walls */
+extern int   g_ball_cx;             /* 0xce34 : static-ball centre x */
+extern int   g_ball_cy;             /* 0xce36 : static-ball centre y */
+extern int   g_ball_color;          /* 0xce38 : the ball's pixel colour */
+extern int   random_below();        /* 2bf9:048b */
+extern int   (*g_get_pixel)();      /* 0xeef8 */
+extern void  (*g_put_pixel)();      /* 0xeef4 */
+extern void  restore_sky_pixel();   /* 32c2:1519 */
+
+/* static_ball_pixel (271b:0427): plot one crackle pixel (1 time in 4), following
+ * wrap-around walls, clipped to the playing field. */
+void static_ball_pixel(x, y)
+int x, y;
+{
+    if (y < g_field_top || y > g_field_bottom)
+        return;
+    if (x < g_field_left || x > g_field_right) {
+        if (g_walls_wrap == 0)
+            return;
+        if (x < g_field_left)
+            x = g_field_right - (g_field_left - x - 1);
+        else
+            x = x - g_field_right + g_field_left - 1;
+    }
+    if (random_below(4) == 2)
+        (*g_put_pixel)(x, y, g_ball_color);
+    return;
+}
+
+/* static_ball_mirror (271b:04a3): walk_line callback -- plot the point in all four
+ * quadrants around the ball centre. */
+int static_ball_mirror(x, y)
+int x, y;
+{
+    static_ball_pixel(g_ball_cx + x, g_ball_cy + y);
+    static_ball_pixel(g_ball_cx + x, g_ball_cy - y);
+    static_ball_pixel(g_ball_cx - x, g_ball_cy + y);
+    static_ball_pixel(g_ball_cx - x, g_ball_cy - y);
+    return 1;
+}
+
+/* static_ball_erase_pixel (271b:050e): walk-disc callback -- turn the ball's
+ * colour back into sky. */
+void static_ball_erase_pixel(x, y)
+int x, y;
+{
+    if ((*g_get_pixel)(x, y) == g_ball_color)
+        restore_sky_pixel(x, y);
+    return;
+}
 
 /* walk_line(x0, y0, x1, y1, fn): step a Bresenham line from (x0,y0) to (x1,y1),
  * calling fn(x, y) at each point; stop early as soon as fn returns 0. */
