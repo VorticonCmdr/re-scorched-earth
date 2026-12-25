@@ -43,10 +43,12 @@ struct player {
 struct cp_item {
     char _a[0x0e];
     int  value;               /* +0x0e */
-    char _b[0x48 - 0x10];
+    char _b[0x1e - 0x10];
+    int far *f1e;             /* +0x1e: far ptr to the widget's x-offset table */
+    char _c[0x48 - 0x22];
     int  f48;                 /* +0x48 */
     int  f4a;                 /* +0x4a */
-    char _c[0x4e - 0x4c];
+    char _d[0x4e - 0x4c];
     int  f4e;                 /* +0x4e */
     int  f50;                 /* +0x50 */
 };
@@ -87,6 +89,16 @@ extern void set_guidance();        /* 2a16:14e9: (player, group) */
 extern void status_draw_shield();  /* 3713:0000: (player) */
 extern void tk_refresh();          /* 3f19:37bc: (dlg) */
 extern void toggle_contact_trigger();  /* 27a8:0e45 (same module) */
+extern void toggle_parachute();    /* 27a8:11d5 (same module, defined below) */
+extern int  use_battery();         /* 27a8:13dd (same module) */
+extern void control_panel_draw_shields();  /* 27a8:0eb7 (same module) */
+extern void shield_activate();     /* 3191:0455: (player, shield, dlg) */
+extern void tk_close();            /* 3f19:033b: (dlg) */
+extern void draw_shield_line();    /* 3f19:3fb1: (x2, x1, y) */
+extern void redraw_main();         /* 3912:0465 */
+extern void panel_close_cleanup(); /* 2667:0004 */
+extern int  g_control_panel_active;/* 0x1c16 */
+extern struct shield far *g_shield_ptrs[];  /* 0x61cc */
 
 extern struct cp_win far *g_panel_win;  /* 0xce4c: the open control-panel window */
 extern int  g_shield_anim;         /* 0x1c18: non-zero while the bar animates   */
@@ -222,6 +234,50 @@ struct cp_win far *dlg;
         if (g_panel_mode == 0 && cfg_status_bar != 0)
             status_draw_shield(g_current_player);
         tk_refresh(dlg);
+    }
+    return 0;
+}
+
+/* control_panel_action (27a8:076e): a widget's action callback.  Dispatch on the
+ * triggering widget's value: 1 = use a battery, 2 = toggle the parachute, 3 = move
+ * the tank (closes the panel, returns 2), 4 = engage the selected shield. */
+int control_panel_action(dlg, which)
+struct cp_win far *dlg;
+int which;
+{
+    switch (dlg->items[which]->value) {
+    case 1:
+        use_battery(1);
+        break;
+    case 2:
+        play_tone(0x64, 0x14);
+        toggle_parachute(1);
+        break;
+    case 4:
+        if (panel_shield_can_engage() != 0) {
+            shield_activate(g_current_player, g_current_shield, dlg);
+            (*g_fill_rect)(g_panel_win->x + 5, g_panel_win->y + 0x3e,
+                           g_panel_win->x2 - 5, g_panel_win->y + 0x48, g_color_panel);
+            control_panel_draw_shields();
+            if (g_current_shield->fe >= 0 &&
+                g_current_player->inv[g_current_shield->fe] <= 0) {
+                draw_shield_line(
+                    dlg->items[g_wid_shield]->f1e[g_current_shield->id + 1] + dlg->x,
+                    dlg->items[g_wid_shield]->f1e[0] + dlg->x,
+                    dlg->y + dlg->items[g_wid_shield]->f4e - 7);
+                dlg->items[g_wid_shield]->value = 0;
+                g_current_shield = g_shield_ptrs[0];
+            }
+            tk_refresh(dlg);
+        }
+        break;
+    case 3:
+        tk_close(dlg);
+        redraw_main();
+        g_control_panel_active = 0;
+        g_shield_anim = 0;
+        panel_close_cleanup();
+        return 2;
     }
     return 0;
 }
