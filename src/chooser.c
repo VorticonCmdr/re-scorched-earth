@@ -20,6 +20,7 @@
 struct aitype {
     char _pad[8];
     void (far *aim)();          /* +8 : aim function, called with (Player far*) */
+    void (far *after_shot)();   /* +0xc : post-shot hook, called with (Player far*) */
 };
 
 struct player {
@@ -54,5 +55,15 @@ struct player far *p;
         p->ai_method = g_ai_type_ptrs[5];
     }
     (*p->ai_method->aim)(p);
+    return;
+}
+
+/* chooser_after_shot (2132:00f0): run the current method's post-shot hook, if it
+ * has one. */
+chooser_after_shot(p)
+struct player far *p;
+{
+    if (p->ai_method->after_shot != 0)
+        (*p->ai_method->after_shot)(p);
     return;
 }
