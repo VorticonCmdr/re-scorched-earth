@@ -193,10 +193,10 @@ roller_hit(int x, int y)   /* K&R implicit int */
 
 int roller_step()
 {
-    int radius;   /* bp-8 */
+    int dir;      /* bp-2 */
     int x;        /* bp-4 (also si) */
     int y;        /* bp-6 (also di) */
-    int dir;      /* bp-2 */
+    int radius;   /* bp-8 */
 
     radius = g_weapon_table[g_current_weapon].radius;
     y = (int)g_projectiles[g_projectile_index].y;
