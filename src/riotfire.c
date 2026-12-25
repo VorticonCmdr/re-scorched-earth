@@ -71,3 +71,105 @@ int x, y;
     mark_dirt_radius(g_current_player->x, 0x10);
     mark_dirt_columns(g_riot_min_col, g_riot_max_col);
 }
+
+extern int  g_field_left;           /* 0xef42 */
+extern int  g_field_right;          /* 0xef3c */
+extern int  g_field_top;            /* 0xef40 */
+extern int  g_field_bottom;         /* 0xef38 */
+extern int  g_walls_wrap;           /* 0x510e */
+extern int  g_riot_match;           /* 0xec4c: only pixels of this colour, -1 all */
+extern int  g_riot_color;           /* 0xec4e: 0x78 restores the sky */
+extern int  (*g_get_pixel)();       /* 0xeef8 */
+extern int  (*g_put_pixel)();       /* 0xeef4 */
+extern void draw_sky_pixel();       /* 0x32c2:1519 */
+extern void offset_to_screen();     /* 0x3dcc:00a1 */
+extern void walk_line();            /* 0x171b:0733 */
+extern double cos();                /* 0:13d1 */
+extern double sin();                /* 0:1204 */
+
+/* riot_arc_pixel (3f76:0111): walk_line callback; draws or clears one pixel of
+ * an arc and notes the range of changed columns. */
+riot_arc_pixel(x, y)
+register int x, y;
+{
+    if (y < g_field_top || y > g_field_bottom)
+        return 1;
+    if (x < g_field_left || x > g_field_right) {
+        if (g_walls_wrap == 0)
+            return 1;
+        if (x < g_field_left)
+            x = g_field_right - (g_field_left - x - 1);
+        else
+            x = x - g_field_right + g_field_left - 1;
+    }
+    if (g_riot_match == -1 || (*g_get_pixel)(x, y) == g_riot_match) {
+        if (g_riot_color == 0x78)
+            draw_sky_pixel(x, y);
+        else
+            (*g_put_pixel)(x, y, g_riot_color);
+        if (x < g_riot_min_col)
+            g_riot_min_col = x;
+        if (x > g_riot_max_col)
+            g_riot_max_col = x;
+    }
+    return 1;
+}
+
+/* riot_arc (3f76:01c1): one arc, as straight pieces. */
+void riot_arc(x, y, angle1, angle2, radius, draw)
+register int x;
+int y, angle1, angle2;
+register int radius;
+int draw;
+{
+    double a, end;
+    int px, py, qx, qy;
+
+    a = angle1 * 0.017453293;
+    end = angle2 * 0.017453293;
+    offset_to_screen(x, y, (int)(cos(a) * radius), (int)(sin(a) * -radius),
+                     (int far *)&px, (int far *)&py);
+    if (draw != 0) {
+        g_riot_match = -1;
+        g_riot_color = 0xfe;
+    } else {
+        g_riot_match = 0xfe;
+        g_riot_color = 0x78;
+    }
+    while (a < end) {
+        offset_to_screen(x, y, (int)(cos(a) * radius), (int)(sin(a) * -radius),
+                         (int far *)&qx, (int far *)&qy);
+        walk_line(px, py, qx, qy, riot_arc_pixel);
+        px = qx;
+        py = qy;
+        a += 0.3;
+    }
+    offset_to_screen(x, y, (int)(cos(end) * radius), (int)(sin(end) * -radius),
+                     (int far *)&qx, (int far *)&qy);
+    walk_line(px, py, qx, qy, riot_arc_pixel);
+    return;
+}
+
+/* riot_bomb_hit (3f76:03bd): clears a disc of dirt, no damage. */
+void riot_bomb_hit(x, y)
+register int x;
+int y;
+{
+    int radius;
+    register int i;
+
+    radius = g_weapons[g_current_weapon].blast_kind;
+    g_riot_min_col = 1000;
+    g_riot_max_col = 0;
+    set_vga_color(0xfe, 0x28, 0xf, 0xf);
+    for (i = 1; i < radius; i++) {
+        riot_arc(x, y, 0, 360, i, 1);
+        beep(i * 1000, 10);
+    }
+    for (i = 1; i < radius; i++) {
+        riot_arc(x, y, 0, 360, i, 0);
+        beep((10 - i) * 1000, 10);
+    }
+    mark_dirt_columns(g_riot_min_col, g_riot_max_col);
+    return;
+}

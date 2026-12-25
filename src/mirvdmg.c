@@ -179,3 +179,118 @@ void mirv_apply_damage()
     g_mirv_hits = 0;
     return restore_after_flash();
 }
+
+struct projectile {                 /* stride 0x6c */
+    char   _p0[4];
+    double x;                       /* +0x04 */
+    double y;                       /* +0x0c */
+    char   _p1[0x10];
+    int    f24;
+    int    f26;
+    int    _p2;
+    long   f2a;
+    int    f2e;
+    char   _p3[0x0a];
+    int    flags;                   /* +0x3a */
+    char   _p4[0x14];
+    void (far *step_fn)();          /* +0x50: mirv_split until it has split */
+    char   _p5[0x18];
+};
+struct hit_target { char _p0[0xa2]; int health; /* +0xa2 */ };
+
+extern struct projectile far *g_projectiles;    /* 0xceb8 */
+extern int  g_projectile_index;     /* 0xe4da */
+extern int  g_mirv_count[2];        /* 0x52a2: 5, 9 */
+extern int  g_mirv_spacing[2];      /* 0x52a6 */
+extern int  g_mirv_warheads_left;   /* 0xcebc */
+extern struct hit_target far *g_hit_player;     /* 0xe1e4 */
+extern int  g_hit_was_shield;       /* 0xe1e8 */
+extern int  g_shot_e34a[];          /* 0xe34a */
+extern int  g_shot_e412[];          /* 0xe412 */
+extern void beep();                 /* 0x4571:0007 */
+extern void player_damage();        /* 0x2a16:0fe8 */
+extern void draw_disc_ring();       /* 0x3c70:0590 */
+extern void mark_dirt_radius();     /* 0x162c:0078 */
+extern void spawn_projectile();     /* 0x1a4a:0763 */
+
+/* mirv_hit (35d5:0239): blast of one warhead; nothing before the split. */
+void mirv_hit(int x, int y)
+{
+    int color;
+    register int i, radius;
+
+    if (g_projectiles[g_projectile_index].step_fn != 0) {
+        beep(200, 40);
+        return;
+    }
+    if (g_weapons[g_current_weapon].hit_fn == mirv_hit)
+        radius = (int)(g_mirv_radius[g_weapons[g_current_weapon].p18]
+                       * g_explosion_scale);
+    else
+        radius = g_weapons[g_current_weapon].p18;
+    if (g_hit_player != 0) {
+        if (g_hit_was_shield != 0) {
+            struct hit_target far *t;
+
+            beep(1000, 10);
+            t = g_hit_player;
+            apply_shield_hit(t, 10, 0);
+            return;
+        }
+        player_damage(g_hit_player, g_hit_player->health, 1);
+    }
+    g_mirv_landed[g_mirv_hits].x = x;
+    g_mirv_landed[g_mirv_hits].y = y;
+    g_mirv_hits++;
+    if (g_mirv_hits == 1) {
+        for (i = 0; i < 20; i++)
+            (*g_palette_set_entry)(i, i * 63 / 19, 0, 0);
+        for (i = 0; i < 20; i++)
+            (*g_palette_set_entry)(i + 20, (19 - i) * 63 / 19, 0, 0);
+        (*g_palette_rotate)(200, 40);
+    }
+    if (cfg_sound != 0)
+        snd_raw(100);
+    for (i = 1; i <= radius; i++) {
+        if (cfg_sound != 0) {
+            if (i % 2 != 0)
+                snd_raw(100);
+            else
+                snd_raw(200);
+        }
+        color = 220 - i * 20 / radius;
+        draw_disc_ring(x, y, i, color + 1, 240, color);
+    }
+    if (cfg_sound != 0)
+        sound_silence();
+    mark_dirt_radius(x, radius);
+    if (cfg_play_mode != 0)
+        mirv_apply_damage();
+    return;
+}
+
+/* mirv_split (35d5:041b): at the top of the flight, spawn 5 or 9 warheads. */
+void mirv_split(register int shot)
+{
+    int flags, n, off;
+    int i;
+
+    n = g_mirv_count[g_weapons[g_current_weapon].p18];
+    g_projectiles[shot].step_fn = 0;
+    if (cfg_play_mode == 0) {
+        g_mirv_warheads_left = n;
+        g_projectiles[shot].flags |= 1;
+        flags = g_projectiles[shot].flags;
+    } else
+        flags = 0;
+    beep(100, 15);
+    for (i = 0; i < n; i++) {
+        off = g_mirv_spacing[g_weapons[g_current_weapon].p18] * (i - (n + 1) / 2);
+        if (off != 0)
+            spawn_projectile(g_projectiles[shot].f2a, g_projectiles[shot].f26,
+                             g_projectiles[shot].f2e, g_projectiles[shot].f24, flags,
+                             g_shot_e34a[shot], g_shot_e412[shot],
+                             g_projectiles[shot].x + off, g_projectiles[shot].y);
+    }
+    return;
+}

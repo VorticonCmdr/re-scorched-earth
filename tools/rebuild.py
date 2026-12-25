@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import omf, exe
 RB = os.path.join(ROOT, "toolchain", "dos", "RB")
 SRC = sorted(glob.glob(os.path.join(ROOT, "src", "*.c")) +
+             glob.glob(os.path.join(ROOT, "src", "*.cpp")) +
              glob.glob(os.path.join(ROOT, "src", "*.asm")))
 IMG = open(exe.EXE, "rb").read()[exe.HDR:]
 
@@ -58,8 +59,9 @@ def stage(only=()):
             shutil.copy(p, os.path.join(RB, m + ".ASM"))
             bat.append("C:\\TASM\\TASM /mx %s.ASM >> ALL.TXT" % m)
             continue
-        shutil.copy(p, os.path.join(RB, m + ".C"))
-        bat.append("BCC %s -IC:\\BC4\\INCLUDE %s.C >> ALL.TXT" % (" ".join(flags(p)), m))
+        ext = ".CPP" if p.endswith(".cpp") else ".C"
+        shutil.copy(p, os.path.join(RB, m + ext))
+        bat.append("BCC %s -IC:\\BC4\\INCLUDE %s%s >> ALL.TXT" % (" ".join(flags(p)), m, ext))
     bat.append("echo RBDONE > DONE.TXT")
     open(os.path.join(RB, "ALL.BAT"), "wb").write(("\r\n".join(bat) + "\r\n").encode())
     print("staged", n, "modules")
@@ -77,6 +79,12 @@ def symbols():
     return out
 
 
+def plain(n):
+    """C name of a public symbol: _name, or the C++ form @name$q..."""
+    m = re.match(r"@(?:\w+@)?([^$@]+)\$", n)
+    return m.group(1) if m else n.lstrip("_")
+
+
 def functions(o):
     """(name, start, end, segment index) of each public function."""
     res = []
@@ -85,7 +93,7 @@ def functions(o):
             continue
         ps = sorted((off, n) for n, i, off in o.pubs if i == si)
         for k, (off, n) in enumerate(ps):
-            res.append((n.lstrip("_"), off, ps[k + 1][0] if k + 1 < len(ps) else s["length"], si))
+            res.append((plain(n), off, ps[k + 1][0] if k + 1 < len(ps) else s["length"], si))
     return res
 
 
