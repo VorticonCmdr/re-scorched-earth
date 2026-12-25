@@ -20,7 +20,10 @@
 struct player {
     char _pad0[0x18];
     int  alive;                     /* 0x18 */
-    char _pad1a[0x22 - 0x1a];
+    int  color_index;               /* 0x1a */
+    int  r;                         /* 0x1c */
+    int  g;                         /* 0x1e */
+    int  b;                         /* 0x20 */
     int  control;                   /* 0x22: 0 = human, >0 = computer type */
     char _pad24[0xca - 0x24];
 };
@@ -47,6 +50,9 @@ extern int cfg_fast_computers;          /* 0x50ee */
 extern int g_fast_mode;                 /* 0x50f0 */
 extern int g_projectiles_active;        /* 0x1c78 */
 extern int g_computer_step_flag;        /* 0x50ec */
+extern int cfg_sky;                     /* 0x5110 */
+
+extern void set_palette();              /* 456b:0005 (index, r, g, b) */
 
 /* masked external/forward calls (names do not affect the bytes) */
 extern void fg_begin_frame();                   /* 21e6:0498 */
@@ -62,6 +68,7 @@ extern int  any_human_alive();                  /* 23a1:06aa */
 extern int  round_over();                  /* 23a1:0ff5 */
 extern void run_system_menu();                  /* 3891:01e8 */
 extern void simultaneous_poll_players();        /* 01ee (forward) */
+extern void simultaneous_player_action();       /* 02fe (forward) */
 extern void simultaneous_computer_step();       /* 03d6 (forward) */
 
 void play_round_simultaneous()
@@ -133,4 +140,48 @@ void play_round_simultaneous()
         anim_step();
     fg_set_keybuf((char far *)0);
     return fg_active_page(saved);
+}
+
+/* simultaneous_poll_players (4249:01ee): run the action bound to the key each
+ * living human currently holds down. */
+void simultaneous_poll_players()
+{
+    register int i, j;
+
+    for (i = 0; i < cfg_maxplayers; i++) {
+        if (g_held_keys[i] != 0 && g_players[i].alive != 0) {
+            for (j = 0; j < 6; j++) {
+                if (g_player_keys[i][j] == g_held_keys[i]) {
+                    g_computer_step_flag = 0;
+                    simultaneous_player_action(i, j);
+                }
+            }
+        }
+    }
+    return;
+}
+
+/* flash_player_colour (4249:0255): briefly flash a player's palette colour
+ * (0 black, 1 white, else the inverted colour) then restore it. */
+void flash_player_colour(i, mode)
+int i;
+int mode;
+{
+    if (cfg_sky == 6)
+        return;
+    switch (mode) {
+    case 0:
+        set_palette(g_players[i].color_index, 0, 0, 0);
+        break;
+    case 1:
+        set_palette(g_players[i].color_index, 0x3f, 0x3f, 0x3f);
+        break;
+    default:
+        set_palette(g_players[i].color_index,
+                    0x3f - g_players[i].r,
+                    0x3f - g_players[i].g,
+                    0x3f - g_players[i].b);
+    }
+    set_palette(g_players[i].color_index,
+                g_players[i].r, g_players[i].g, g_players[i].b);
 }
