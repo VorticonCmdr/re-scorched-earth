@@ -22,11 +22,11 @@
  * < 0x69 is land (dirt/tank/concrete).  g_get_pixel returns unsigned so all the
  * 0x69 comparisons use unsigned jae/jbe (as the shipped code does).
  *
- * Status: roller_hit BYTE-EXACT 0/632; roller_step WIP.
+ * Status: MODULE COMPLETE 2/2 -- roller_hit 0/632, roller_step 0/628.
  *
  * verify:
  *   python3 tools/cmpfn.py toolchain/dos/WORK/ROLLER.OBJ ROLLER_TEXT 3fbd:0003 0x278 0x0
- *   python3 tools/cmpfn.py toolchain/dos/WORK/ROLLER.OBJ ROLLER_TEXT 3fbd:027b 0x27a 0x278
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/ROLLER.OBJ ROLLER_TEXT 3fbd:027b 0x274 0x278
  */
 
 /* ---- shared field / shot state (DGROUP) ---------------------------------- */
@@ -193,80 +193,83 @@ roller_hit(int x, int y)   /* K&R implicit int */
 
 int roller_step()
 {
-    int dir;      /* bp-2 */
-    int x;        /* bp-4 (also si) */
-    int y;        /* bp-6 (also di) */
-    int radius;   /* bp-8 */
+    int dir;          /* bp-2 */
+    int ox;           /* bp-4: last confirmed x (-> g_impact_x) */
+    int oy;           /* bp-6: last confirmed y */
+    int radius;       /* bp-8 */
+    register int x;   /* si: working column */
+    register int y;   /* di: working row */
 
     radius = g_weapon_table[g_current_weapon].radius;
-    y = (int)g_projectiles[g_projectile_index].y;
-    x = (int)g_projectiles[g_projectile_index].x;
+    oy = y = (int)g_projectiles[g_projectile_index].y;
+    ox = x = (int)g_projectiles[g_projectile_index].x;
     dir = g_projectiles[g_projectile_index].dir;
 
     g_step_accum += g_step_time * 50.0;
 
-    while (g_step_accum >= 1.0) {
-        int nx = x;
-        int ny = y;
-
+    while (g_step_accum > 1.0) {
         /* fall if there is air directly below. */
-        if (ny < g_field_bottom && (*g_get_pixel)(nx, ny + 1) >= 0x69) {
-            ny++;
+        if (y < g_field_bottom && (*g_get_pixel)(x, y + 1) >= 0x69) {
+            y++;
         } else {
-            nx += dir;
-            if (nx < g_field_left || nx > g_field_right) {
+            x += dir;
+            if (x < g_field_left || x > g_field_right) {
                 /* ran off the side of the field: behaviour depends on walls. */
                 if (g_wall_type == 0) {
-                    g_impact_x = x;
-                    g_impact_y = y;
+                    g_impact_x = ox;
+                    g_impact_y = oy;
                     draw_sky_pixel(g_impact_x, g_impact_y);
                     free_projectile(g_projectile_index);
                     return 0;
                 }
                 if (g_wall_type == 5) {
-                    g_impact_x = x;
-                    g_impact_y = y;
+                    g_impact_x = ox;
+                    g_impact_y = oy;
                     draw_sky_pixel(g_impact_x, g_impact_y);
-                    explode(nx, ny, radius, 1);
+                    explode(x, y, radius, 1);
                     free_projectile(g_projectile_index);
                     settle_after_shot();
                     return 0;
-                }
-                if (g_wall_type == 1) {
-                    /* wrap to the opposite edge. */
-                    nx = (nx >= g_field_left) ? g_field_left : g_field_right;
-                    if ((*g_get_pixel)(nx, ny) < 0x69) {
-                        g_impact_x = x;
-                        g_impact_y = y;
-                        draw_sky_pixel(g_impact_x, g_impact_y);
-                        explode(nx, ny, radius, 1);
-                        free_projectile(g_projectile_index);
-                        settle_after_shot();
-                        return 0;
-                    }
                 } else {
-                    /* bounce off the wall. */
-                    dir = -dir;
-                    nx = x;
-                    g_projectiles[g_projectile_index].dir = dir;
-                    beep(0x3e8, 0x14);
+                    if (g_wall_type == 1) {
+                        /* wrap to the opposite edge. */
+                        if (x < g_field_left)
+                            x = g_field_right;
+                        else
+                            x = g_field_left;
+                        if ((*g_get_pixel)(x, y) < 0x69) {
+                            g_impact_x = ox;
+                            g_impact_y = oy;
+                            draw_sky_pixel(g_impact_x, g_impact_y);
+                            explode(x, y, radius, 1);
+                            free_projectile(g_projectile_index);
+                            settle_after_shot();
+                            return 0;
+                        }
+                    } else {
+                        /* bounce off the wall. */
+                        dir = -dir;
+                        x = ox;
+                        g_projectiles[g_projectile_index].dir = dir;
+                        beep(0x3e8, 0x14);
+                    }
                 }
             }
             /* hit something solid in the new cell: explode. */
-            if ((*g_get_pixel)(nx, ny) < 0x69) {
-                g_impact_x = x;
-                g_impact_y = y;
-                explode(nx, ny, radius, 1);
+            if ((*g_get_pixel)(x, y) < 0x69) {
+                g_impact_x = ox;
+                g_impact_y = oy;
+                explode(x, y, radius, 1);
                 free_projectile(g_projectile_index);
                 settle_after_shot();
                 return 0;
             }
         }
 
-        (*g_put_pixel)(nx, ny, 0xff);
-        draw_sky_pixel(x, y);
-        x = nx;
-        y = ny;
+        (*g_put_pixel)(x, y, 0xff);
+        draw_sky_pixel(ox, oy);
+        ox = x;
+        oy = y;
         g_step_accum -= 1.0;
     }
 
