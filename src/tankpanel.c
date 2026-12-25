@@ -68,9 +68,15 @@
  */
 
 struct player {
-    char _pad00[0x0e];
+    char _pad00[8];
+    int  half_width;                /* +0x08 */
+    char _pad0a[4];
     int  x;                         /* +0x0e */
-    char _pad10[0xca - 0x10];
+    int  y;                         /* +0x10 */
+    int  f12, f14;                  /* +0x12 */
+    char _pad16[0x7c];
+    int  power;                     /* +0x92 */
+    char _pad94[0xca - 0x94];
 };
 
 extern struct player far *g_current_player; /* 0x5182 (off) / 0x5184 (seg)    */
@@ -182,5 +188,167 @@ void tank_move_panel()
                 return;
             break;
         }
+    }
+}
+
+extern int  cfg_sound;              /* 0xef46 */
+extern int  cfg_status_bar;         /* 0x5142 */
+extern int  g_field_bottom;         /* 0xef38 */
+extern unsigned (*g_get_pixel)();   /* 0xeef8 */
+extern void (*g_put_pixel)();       /* 0xeef4 */
+extern void (*g_fill_rect)();       /* 0xef14 */
+extern void player_use_fuel();      /* 2a16:0718 */
+extern void player_set_angle();     /* 2a16:135d */
+extern void erase_tank();           /* 3912:015d */
+extern void update_barrel();        /* 3912:021f */
+extern void draw_tank();            /* 3912:0007 */
+extern void sound();                /* 0:a281 */
+extern void speaker_off();          /* 4571:0168 */
+extern void status_draw_fuel();     /* 3713:0265 */
+extern void drop_tanks();           /* 1975:0008 */
+extern void settle_after_shot();    /* 1a4a:23f8 */
+
+/* draw_move_arrow (3667:02dc): from the tip (x,y) backwards; dir 1 = right */
+void draw_move_arrow(x, y, dir)
+register int x, y;
+int dir;
+{
+    (*g_put_pixel)(x, y, g_color_text);
+    x -= dir;
+    (*g_put_pixel)(x, y - 1, g_color_text);
+    (*g_put_pixel)(x, y, g_color_text);
+    (*g_put_pixel)(x, y + 1, g_color_text);
+    x -= dir;
+    (*g_put_pixel)(x, y - 2, g_color_text);
+    (*g_put_pixel)(x, y + 2, g_color_text);
+    (*g_put_pixel)(x, y - 1, g_color_text);
+    (*g_put_pixel)(x, y, g_color_text);
+    (*g_put_pixel)(x, y + 1, g_color_text);
+    x -= dir;
+    (*g_put_pixel)(x, y - 1, g_color_text);
+    (*g_put_pixel)(x, y, g_color_text);
+    (*g_put_pixel)(x, y + 1, g_color_text);
+    x -= dir;
+    (*g_put_pixel)(x, y - 1, g_color_text);
+    (*g_put_pixel)(x, y, g_color_text);
+    (*g_put_pixel)(x, y + 1, g_color_text);
+    x -= dir;
+    (*g_put_pixel)(x, y - 1, g_color_text);
+    (*g_put_pixel)(x, y, g_color_text);
+    (*g_put_pixel)(x, y + 1, g_color_text);
+    x -= dir;
+    (*g_put_pixel)(x, y - 1, g_color_text);
+    (*g_put_pixel)(x, y, g_color_text);
+    (*g_put_pixel)(x, y + 1, g_color_text);
+}
+
+/* tank_move_step (3667:0443): one pixel left or right, up to 3 up or down;
+ * returns 1 if the tank fell off a ledge. */
+int tank_move_step(dir)
+int dir;
+{
+    int edge, nx, n, fell;
+    struct player far *p;
+    int c, done, tries;
+    register int ny, i;
+
+    fell = 0;
+    nx = g_current_player->x + dir;
+    ny = g_current_player->y;
+    edge = g_current_player->x + g_current_player->half_width * dir;
+    if ((i = (*g_get_pixel)(edge, ny)) < 0x69) {
+        n = 1;
+        ny--;
+        while ((*g_get_pixel)(edge, ny) < 0x69) {
+            n++;
+            ny--;
+            if (n == 4)
+                return 0;
+        }
+        player_use_fuel(g_current_player, n);
+    } else {
+        done = 0;
+        tries = 0;
+        do {
+            for (i = -g_current_player->half_width; g_current_player->half_width >= i; i++) {
+                if ((c = (*g_get_pixel)(nx + i, ny + 1)) < 0x69)
+                    done = 1;
+                if (c >= 0x96 && c <= 0xa9)
+                    done = 1;
+            }
+            if (done == 0) {
+                tries++;
+                if (tries == 4) {
+                    done = 1;
+                    fell = 1;
+                    ny = g_current_player->y;
+                } else
+                    ny++;
+            }
+        } while (done == 0);
+    }
+    player_use_fuel(g_current_player, 1);
+    g_move_dirty = 1;
+    erase_tank(g_current_player);
+    g_current_player->f12 = 0;
+    g_current_player->f14 = 0;
+    g_current_player->x = nx;
+    g_current_player->y = ny;
+    player_set_angle(g_current_player, dir, g_current_player->power);
+    update_barrel(g_current_player);
+    p = g_current_player;
+    draw_tank(p, 1, 0);
+    if (cfg_sound != 0)
+        sound(20);
+    set_draw_color(g_color_panel);
+    (*g_fill_rect)(g_panel_x + 0x18, g_field_top + 5, g_panel_x + 0x59, g_field_top + 0x10,
+                   g_color_panel);
+    set_draw_color(g_color_text);
+    sprintf(g_text_buffer, "%s: %d", g_move_label, player_fuel(g_current_player));
+    draw_text(g_panel_x + 0x18, g_field_top + 5, g_text_buffer);
+    if (cfg_status_bar != 0)
+        status_draw_fuel(g_current_player, 1);
+    if (cfg_sound != 0)
+        speaker_off();
+    if (fell != 0) {
+        mouse_end();
+        restore_screen_area(g_saved_area);
+        drop_tanks();
+        settle_after_shot();
+        return 1;
+    }
+    return 0;
+}
+
+/* tank_settle_after_move (3667:06d1): lower the tank until it rests on at
+ * least 4 pixels, with a click for each step. */
+void tank_settle_after_move()
+{
+    int moved;
+    struct player far *p;
+    register int i, n;
+
+    moved = 0;
+    for (;;) {
+        if (g_current_player->y == g_field_bottom)
+            return;
+        n = 0;
+        for (i = -g_current_player->half_width; g_current_player->half_width >= i; i++)
+            if ((*g_get_pixel)(g_current_player->x + i, g_current_player->y + 1) < 0x69)
+                n++;
+        if (n >= 4) {
+            if (moved != 0)
+                play_tone(20, 5);
+            return;
+        }
+        moved = 1;
+        play_tone(30, 0);
+        erase_tank(g_current_player);
+        g_current_player->f12 = 0;
+        g_current_player->f14 = 0;
+        g_current_player->y++;
+        update_barrel(g_current_player);
+        p = g_current_player;
+        draw_tank(p, 1, 0);
     }
 }

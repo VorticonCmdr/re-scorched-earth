@@ -78,6 +78,7 @@ def symbols():
             out[(seg - 0x1000) * 16 + off] = ("%04x:%04x" % (seg, off), m.group(3))
     # code without an entry in the symbol file (reached only through a vector)
     out[(0x4b59 - 0x1000) * 16] = ("4b59:0000", "timer_isr")
+    out[(0x31e6 - 0x1000) * 16 + 0x12e] = ("31e6:012e", "kb_isr")
     return out
 
 
