@@ -28,7 +28,17 @@ struct player {
     int  control;                   /* 0x22: 0 = human, >0 = computer type */
     char _pad24[0x2e - 0x24];
     int  shot_in_air;               /* 0x2e */
-    char _pad30[0xca - 0x30];
+    char _pad30[0x32 - 0x30];
+    int  aim_angle;                 /* 0x32 (clamped 0..0xb4) */
+    int  aim_power;                 /* 0x34 */
+    int  weapon_sel;                /* 0x36 */
+    char _pad38[0x9e - 0x38];
+    int  want_power;                /* 0x9e */
+    int  slot;                      /* 0xa0 */
+    char _padA2[0xae - 0xa2];
+    struct player far *target;      /* 0xae / 0xb0 */
+    int far *inventory;             /* 0xb2 / 0xb4 */
+    char _padB6[0xca - 0xb6];
 };
 extern struct player g_players[];   /* 0xd568 */
 
@@ -55,12 +65,15 @@ extern int g_projectiles_active;        /* 0x1c78 */
 extern int g_computer_step_flag;        /* 0x50ec */
 extern int cfg_sky;                     /* 0x5110 */
 extern int g_current_weapon;            /* 0xe344 */
+extern int g_simul_index;               /* 0x6218 */
 
 extern void set_palette();              /* 456b:0005 (index, r, g, b) */
 extern void turn_barrel();              /* 3a16:12e0 (cp, dir) */
 extern void adjust_power();             /* 3a16:0abe (cp, delta) */
 extern void fire_weapon();              /* 38b5:1102 */
 extern void cycle_weapon();             /* 38b5:13c0 (dir) */
+extern int  barrel_angle();             /* 3912:0ad4 */
+extern void select_weapon();            /* 38b5:145b (n) */
 
 /* masked external/forward calls (names do not affect the bytes) */
 extern void fg_begin_frame();                   /* 21e6:0498 */
@@ -235,4 +248,74 @@ int key;
         break;
     }
     return;
+}
+
+/* simultaneous_computer_step (4249:03d6): advance one living computer player's
+ * aim/power toward its chosen target, then fire when lined up.
+ * (The power-adjust step has a historical bug: it moves by a fixed +/-15 in a
+ * direction keyed off a -15 threshold, so power can step away from the goal.) */
+void simultaneous_computer_step()
+{
+    if (g_simul_computer_count == 0)
+        return;
+
+    do {
+        g_simul_index++;
+        if (g_simul_index >= g_simul_computer_count)
+            g_simul_index = 0;
+        if (g_players[g_simul_computers[g_simul_index]].alive == 0) {
+            g_simul_computer_count--;
+            g_simul_computers[g_simul_index] =
+                g_simul_computers[g_simul_computer_count];
+        }
+    } while (g_players[g_simul_computers[g_simul_index]].alive == 0);
+
+    g_current_player = &g_players[g_simul_computers[g_simul_index]];
+    g_current_weapon = g_current_player->weapon;
+    if (g_current_player->shot_in_air != 0)
+        return;
+
+    if (g_current_player->target == 0 ||
+        g_current_player->target->alive == 0) {
+        (*g_control_handlers[g_current_player->control].step)(g_current_player);
+        if (g_current_player->aim_angle < 0)
+            g_current_player->aim_angle = 0;
+        if (g_current_player->aim_power < 0)
+            g_current_player->aim_power = 0;
+        if (g_current_player->aim_angle > 0xb4)
+            g_current_player->aim_angle = 0xb4;
+        if (g_current_player->inventory[g_current_player->weapon_sel] == 0)
+            g_current_player->weapon_sel = 0;
+    }
+
+    if (g_current_player->want_power != g_current_player->aim_power) {
+        register int want, diff;
+
+        want = g_current_player->want_power;
+        diff = want - g_current_player->aim_power;
+        if (diff < -15)
+            diff = -15;
+        else
+            diff = 15;
+        adjust_power(g_current_player, diff);
+        if (diff > 0)
+            flash_player_colour(g_current_player->slot, 1);
+        else
+            flash_player_colour(g_current_player->slot, 0);
+        if (g_current_player->want_power == want)
+            g_current_player->aim_power = want;
+        return;
+    }
+
+    while (barrel_angle() != g_current_player->aim_angle) {
+        if (barrel_angle() > g_current_player->aim_angle)
+            turn_barrel(g_current_player, -1);
+        else
+            turn_barrel(g_current_player, 1);
+        return;
+    }
+
+    select_weapon(g_current_player->weapon_sel);
+    flash_player_colour(g_current_player->slot, 2);
+    return fire_weapon();
 }
