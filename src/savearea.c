@@ -1,6 +1,6 @@
 /* savearea.c -- save a screen rectangle to RAM or a temp file (segment 4ed0).
  *
- *     BCC -c -ml -N -v savearea.c      (-N ON: stack-check prologue present)
+ *     BCC -c -ml -v savearea.c         (-N off: no stack check)
  *
  * save_screen_area (4ed0:000d, len 0x1e7, myoff 0):
  *   Allocate a 14-byte record describing the rect (x1,y1,w,h); if w*h+4 fits in
@@ -24,7 +24,8 @@ struct savearea {
 
 extern void far *mem_alloc();           /* 0:0x1c5a (the 14-byte record) */
 extern void far *buf_alloc();           /* 0:0x1e97 (image / row / name) */
-extern void      heap_track();          /* 0:0x1c2c */
+extern void      set_new_handler();     /* 0:0x1c2c */
+extern void      out_of_memory();       /* 4ed0:0454 (same module) */
 extern void far *build_temp_name();     /* 0:0x5b2f (fills the name buffer) */
 extern void far *file_open();           /* 0:0x45a2 (name, mode) */
 extern void      file_write();          /* 0:0x49f1 (buf,1,n,fp) */
@@ -36,7 +37,6 @@ extern void      exit();                /* 0:0x175b */
 extern int (far *g_read_rect)();        /* 0xef18 driver: read rect into buffer */
 extern int   g_gfx_active;              /* 0x6ee0 */
 extern char  g_file_mode[];             /* 0x6ee2 ("wb") */
-extern char  g_save_tag[];              /* 0x3f15 (heap_track info) */
 
 struct savearea far *
 save_screen_area(x1, y1, x2, y2)
@@ -60,9 +60,9 @@ int y1, x2, y2;
     size = total;
     if (size == total) {
         rec->kind = 2;
-        heap_track(0, 0);
+        set_new_handler(0L);
         rec->ptr = buf_alloc(size);
-        heap_track(4, g_save_tag);
+        set_new_handler(out_of_memory);
     } else {
         rec->ptr = 0;
     }

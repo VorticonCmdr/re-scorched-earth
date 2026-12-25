@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Fresh rebuild check of every module in src/.
+
+    rebuild.py stage          copy src/* to toolchain/dos/RB, delete old OBJs,
+                              write RB\\ALL.BAT (run it in DOSBox: cd \\RB, ALL.BAT)
+    rebuild.py check [-v] [module...]
+
+`check` takes function starts from the OBJ's public symbols, finds each function
+in SCORCH.EXE by its bytes, and requires the match to start at a known function
+and to end where the next one starts. Differences that TLINK makes are checked,
+not ignored:
+  * a far call to the same segment must be `90 0e e8 rel16` or `9a`->near form
+    with the right target
+  * `9b <ESC>` must be the matching `cd 34..3d`
+Relocated words are masked. Every module is built with -a (word
+alignment), which pads jump tables.
+"""
+import sys, os, re, struct, glob, shutil
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import omf, exe
+RB = os.path.join(ROOT, "toolchain", "dos", "RB")
+SRC = sorted(glob.glob(os.path.join(ROOT, "src", "*.c")) +
+             glob.glob(os.path.join(ROOT, "src", "*.asm")))
+IMG = open(exe.EXE, "rb").read()[exe.HDR:]
+
+
+def modules():
+    return [("M%03d" % i, p) for i, p in enumerate(SRC)]
+
+
+def flags(path):
+    m = re.search(r"BCC((?: -\S+)+)", open(path, encoding="latin1").read())
+    f = m.group(1).split() if m else ["-c", "-ml", "-N", "-v"]
+    f = [x.rstrip(".") for x in f if x != "-a"] + ["-a"]
+    return [x for x in f if not x.startswith(("-I", "-w"))] + ["-w-"]
+
+
+def stage():
+    shutil.rmtree(RB, ignore_errors=True)
+    os.makedirs(RB)
+    bat = ["@echo off", "set PATH=C:\\BC4\\BIN"]
+    for m, p in modules():
+        if p.endswith(".asm"):
+            shutil.copy(p, os.path.join(RB, m + ".ASM"))
+            bat.append("C:\\TASM\\TASM /mx %s.ASM >> ALL.TXT" % m)
+            continue
+        shutil.copy(p, os.path.join(RB, m + ".C"))
+        bat.append("BCC %s -IC:\\BC4\\INCLUDE %s.C >> ALL.TXT" % (" ".join(flags(p)), m))
+    bat.append("echo RBDONE > DONE.TXT")
+    open(os.path.join(RB, "ALL.BAT"), "wb").write(("\r\n".join(bat) + "\r\n").encode())
+    print("staged", len(SRC), "modules")
+
+
+def symbols():
+    out = {}
+    for ln in open(os.path.join(ROOT, "ghidra", "game_symbols.txt")):
+        m = re.match(r"F\|([0-9a-f]+):([0-9a-f]+)\|([^|\n]*)", ln)
+        if m and "not a function" not in ln:
+            seg, off = int(m.group(1), 16), int(m.group(2), 16)
+            out[(seg - 0x1000) * 16 + off] = ("%04x:%04x" % (seg, off), m.group(3))
+    # code without an entry in the symbol file (reached only through a vector)
+    out[(0x4b59 - 0x1000) * 16] = ("4b59:0000", "timer_isr")
+    return out
+
+
+def functions(o):
+    """(name, start, end, segment index) of each public function."""
+    res = []
+    for si, s in enumerate(o.segs):
+        if not s["name"].endswith("_TEXT"):
+            continue
+        ps = sorted((off, n) for n, i, off in o.pubs if i == si)
+        for k, (off, n) in enumerate(ps):
+            res.append((n.lstrip("_"), off, ps[k + 1][0] if k + 1 < len(ps) else s["length"], si))
+    return res
+
+
+def pattern(o, si, a, b):
+    """Regex for bytes a..b, and the calls whose target must be checked:
+    [(offset in segment, 'far-near' | 'far-ext' | 'near', public name)]."""
+    s = o.segs[si]; d = s["data"]
+    pub = {n: off for n, i, off in o.pubs if i == si}; at = {v: k for k, v in pub.items()}
+    out = []; calls = []; i = a
+    while i < b:
+        if d[i] == 0x9A and (si, i + 1) in o.farptrs:
+            kind, tgt, disp = o.farptrs[(si, i + 1)]
+            if kind == 0 and tgt == si:
+                tgt = at.get(disp + struct.unpack_from("<H", d, i + 1)[0], "?")
+            if tgt in pub:
+                out.append(b"\x90\x0e\xe8.."); calls.append((i, "far-near", tgt))
+            else:       # the callee may be a function of this module that is not written yet
+                out.append(b"(?:\x9a....|\x90\x0e\xe8..)"); calls.append((i, "far-ext", tgt))
+            i += 5; continue
+        if d[i:i + 2] == b"\x0e\xe8" and i + 4 <= b:
+            t = (i + 4 + struct.unpack_from("<h", d, i + 2)[0]) & 0xFFFF
+            if t in at:
+                out.append(b"\x0e\xe8.."); calls.append((i, "near", at[t])); i += 4; continue
+        if i in s["fpfix"]:
+            k = s["fpfix"][i]
+            if k == "FIWRQQ":
+                out.append(b"\xcd\x3d"); i += 2
+            elif k == "FIDRQQ":
+                out.append(b"\xcd" + re.escape(bytes([0x34 + d[i + 1] - 0xD8]))); i += 2
+            else:
+                lo = d[i + 2] & 0x3F
+                out.append(b"\xcd\x3c[" + b"".join(b"\\x%02x" % (lo | h) for h in (0, 0x40, 0x80, 0xC0)) + b"]"); i += 3
+            continue
+        out.append(b"." if i in s["fixups"] else re.escape(bytes([d[i]])))
+        i += 1
+    return b"".join(out), calls
+
+
+def owns_table(end, nxt):
+    """True if the bytes end..nxt are the exception table of the function at nxt."""
+    m = re.search(rb"\xb8..\xbb(..)\x9a\x25\x2d", IMG[nxt:nxt + 48], re.S)
+    if not m:
+        return False
+    t = struct.unpack("<H", m.group(1))[0]
+    return any((nxt - k - t) % 16 == 0 for k in range(1, nxt - end + 1))
+
+
+def check(only, verbose):
+    syms = symbols(); addrs = sorted(syms)
+    good = {}; bad = []; missing = []; names = set()
+    for m, p in modules():
+        name = os.path.splitext(os.path.basename(p))[0]
+        if only and name not in only:
+            continue
+        op = os.path.join(RB, m + ".OBJ")
+        if not os.path.exists(op):
+            missing.append(name); continue
+        o = omf.Obj(open(op, "rb").read())
+        fs = functions(o); hits = []
+        for n, a, b, si in fs:
+            pat, calls = pattern(o, si, a, b)
+            hits.append(([h.start() for h in re.finditer(b"(?=" + pat + b")", IMG, re.S) if h.start() in syms], calls))
+        # one module lies in one place: prefer the matches nearest the biggest unique one
+        uniq = [(b - a, h[0]) for (n, a, b, si), (h, c) in zip(fs, hits) if len(h) == 1]
+        ref = max(uniq)[1] if uniq else None
+        where = {}
+        for (n, a, b, si), (h, c) in zip(fs, hits):
+            named = [x for x in h if syms[x][1] == n]
+            if named:
+                where[n] = named[0]
+            elif len(h) == 1:
+                where[n] = h[0]
+            elif h and ref is not None:
+                where[n] = min(h, key=lambda x: abs(x - ref))
+        for (n, a, b, si), (h, calls) in zip(fs, hits):
+            if n not in where:
+                bad.append((name, n, "code differs")); continue
+            x = where[n]; err = None; note = ""
+            for site, kind, tgt in calls:
+                off = x + site - a; tgt = tgt.lstrip("_") if tgt else "?"
+                if IMG[off] == 0x9A:
+                    lo, sg = struct.unpack_from("<HH", IMG, off + 1); got = sg * 16 + lo
+                else:
+                    e = 5 if IMG[off] == 0x90 else 4
+                    got = off + e + struct.unpack_from("<h", IMG, off + e - 2)[0]
+                if got in syms and syms[got][1] != tgt and where.get(tgt) != got:
+                    names.add((tgt, syms[got][1], name))
+                if tgt in where and where[tgt] != got:
+                    err = "call at +%x goes to %s, not %s" % (site - a, syms.get(got, ("?", hex(got)))[1], tgt)
+            nx = next((q for q in addrs if q > x), None)
+            if nx is not None and nx - x != b - a:
+                if b - a > nx - x:
+                    err = err or "%d bytes longer than original" % (b - a - nx + x)
+                elif owns_table(x + b - a, nx):
+                    note = "then exception table of %s" % syms[nx][1]
+                elif p.endswith(".asm") and b == o.segs[si]["length"] and nx % 2 == 0 and IMG[x + b - a:nx] == b"\0":
+                    note = "then word alignment of the next assembler segment"
+                else:
+                    gap = IMG[x + b - a:nx]
+                    err = err or "original goes on for %d bytes: %s" % (len(gap), gap[:12].hex())
+            if err:
+                bad.append((name, n, err)); continue
+            good[x] = (name, n, b - a)
+            if verbose:
+                print("ok  %-13s %-32s %s %5d %s" % (name, n, syms[x][0], b - a, note))
+    for t in bad:
+        print("BAD %-13s %-32s %s" % t)
+    for n in missing:
+        print("NO OBJ", n)
+    if verbose:
+        for t in sorted(names):
+            print("NAME %s is %s (in %s)" % t)
+    print("%d functions byte-exact, %d bytes; %d not matching; %d modules without OBJ" %
+          (len(good), sum(v[2] for v in good.values()), len(bad), len(missing)))
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["stage"]:
+        stage()
+    else:
+        a = sys.argv[2:]
+        check([x for x in a if x != "-v"], "-v" in a)

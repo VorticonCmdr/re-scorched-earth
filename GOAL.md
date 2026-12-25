@@ -15,7 +15,7 @@ the progress tracker. Key points that are easy to get wrong:
 - Compile via the DOSBox MCP bridge, NOT emu2 (BC4's tools are DPMI; emu2 can't
   run them). Start the bridge if needed, mount C: -> toolchain/dos, and remount
   to refresh after editing host files (remount resets cwd to C:\).
-- Baseline flags: BCC -c -ml -N. Verify per whole translation unit (not isolated
+- Baseline flags: BCC -c -ml -a -N -v. Verify per whole translation unit (not isolated
   functions) — BC4 register allocation depends on TU context. Keep functions in
   original segment order.
 - Harness in tools/: exe.py (original bytes/disasm), omf.py (.OBJ bytes+relocs),

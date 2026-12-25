@@ -1,7 +1,7 @@
 # Assembly to C patterns
 
 Read this before drafting a function. It says which C shape Borland C++ 4.0
-(`BCC -c -ml [-N] -v`) turns into which code, so that a first draft can match.
+(`BCC -c -ml -a [-N] -v`) turns into which code, so that a first draft can match.
 
 **Where this comes from.** The `.OBJ` files built with `-v` hold line numbers.
 Pairing those with the original's bytes gave source-to-code listings for 118
@@ -628,7 +628,8 @@ Confirmed in `control_panel_draw_shields` (`27a8:0eb7`), 473 -> 11 diffs.
 |---|---|
 | `9a` in the OBJ, `90` in the EXE | Call to a function later in the same module. The linker rewrites it. One byte per call. |
 | Two bytes after `0e e8` | Call to an **earlier** function in the module, when the functions between them are missing. Correct once the module is complete. |
-| One extra `00` before a jump table | Alignment by the linker. Later functions sit one byte earlier in the OBJ. |
+| One extra `00` before a jump table | The module was compiled without `-a` (word alignment). The original used it; it is not a linker effect. |
+| Data between two functions, starting `b6 04 a8 0a` | The C++ exception table of the **following** function, which loads its address (`mov bx, table; call 1000:2d25`). |
 | Everything after some point differs | One earlier instruction has another length. Fix only that. |
 
 `cmpfn.py` ignores addresses. A match therefore does not prove that a global's name

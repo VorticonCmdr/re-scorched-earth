@@ -1,6 +1,6 @@
 /* initgfx.c -- install the active graphics-mode driver (Ghidra segment 4ea1).
  *
- *     BCC -c -ml -N -v initgfx.c       (-N ON: stack-check prologue present)
+ *     BCC -c -ml -v initgfx.c          (-N off: no stack check)
  *
  * init_graphics (4ea1:0003, len 0x195, myoff 0):
  *   Clamp the selected mode index, point at g_graphics_modes[index] (stride
@@ -73,7 +73,7 @@ init_graphics()
     fg_set_aspect(m->aspect);
     g_screen_xmax = m->width - 1;
     g_screen_ymax = m->height - 1;
-    g_aspect_class = (m->aspect >= g_aspect_threshold) ? 2 : 3;
+    g_aspect_class = (m->aspect < g_aspect_threshold) ? 3 : 2;
     g_mode_field8 = m->field8;
     g_field_xmin = 0;
     g_field_ymin = 0;
@@ -82,4 +82,5 @@ init_graphics()
     g_gfx_ready = 1;
     g_scaled_a = g_base_a * g_pixel_scale;
     g_scaled_c = g_base_c * g_pixel_scale;
+    return;
 }
