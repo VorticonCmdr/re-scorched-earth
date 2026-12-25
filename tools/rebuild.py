@@ -81,8 +81,16 @@ def symbols():
     return out
 
 
+OPERATORS = {"rplu": "bigint_add_assign", "rmul": "bigint_mul_assign", "rdiv": "bigint_div_assign",
+             "add": "bigint_add", "sub": "bigint_sub", "mul": "bigint_mul", "div": "bigint_div",
+             "lss": "bigint_less", "gtr": "bigint_greater", "asg": "bigint_assign"}
+
+
 def plain(n):
     """C name of a public symbol: _name, or the C++ form @name$q..."""
+    m = re.match(r"@(?:\w+@)?\$b(\w+)\$q", n)
+    if m:
+        return OPERATORS.get(m.group(1), "operator_" + m.group(1))
     m = re.match(r"@(?:\w+@)?([^$@]+)\$", n)
     return m.group(1) if m else n.lstrip("_")
 
@@ -175,7 +183,7 @@ def check(only, verbose):
                 bad.append((name, n, "code differs")); continue
             x = where[n]; err = None; note = ""
             for site, kind, tgt in calls:
-                off = x + site - a; tgt = tgt.lstrip("_") if tgt else "?"
+                off = x + site - a; tgt = plain(tgt) if isinstance(tgt, str) else "?"
                 if IMG[off] == 0x9A:
                     lo, sg = struct.unpack_from("<HH", IMG, off + 1); got = sg * 16 + lo
                 else:

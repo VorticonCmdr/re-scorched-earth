@@ -39,6 +39,7 @@ class Obj:
         self.exts = [""]            # 1-based external names
         self.pubs = []              # (name, segment index from 0, offset)
         self.farptrs = {}           # (segment index, offset) -> (kind, target, displacement)
+        self.virt = []              # indexes in segs of the virtual segments
         self._parse(data)
 
     def _parse(self, data):
@@ -64,7 +65,17 @@ class Obj:
                     dt = body[p]; p += 1
                     for _ in range(2 if dt == 0x61 else 1):
                         lead = body[p]
-                        p += {0x81: 3, 0x84: 4, 0x88: 5}.get(lead, 1)
+                        size = {0x81: 3, 0x84: 4, 0x88: 5}.get(lead, 1)
+                        val = int.from_bytes(body[p + 1:p + size], "little") if size > 1 else lead
+                        p += size
+                    if dt < 0x60:         # Borland virtual segment dt-1, `val` bytes long
+                        name = self.exts[-1]
+                        code = "$q" in name and not name.startswith("@$x")
+                        self.virt.append(len(self.segs))
+                        if code:
+                            self.pubs.append((name, len(self.segs), 0))
+                        self.segs.append(dict(name=name + ("_TEXT" if code else ""), length=val,
+                                              data=bytearray(val), fixups=set(), fpfix={}))
             elif rt == 0x90:            # PUBDEF
                 _, p = read_index(body, 0)
                 segidx, p = read_index(body, p)
@@ -93,9 +104,8 @@ class Obj:
                     off = struct.unpack_from("<H", body, p)[0]; p += 2
                 else:
                     off = struct.unpack_from("<I", body, p)[0]; p += 4
-                if segidx >= 0x4000:      # Borland virtual segment (C++ type info)
-                    cur = None
-                    continue
+                if segidx >= 0x4000:      # Borland virtual segment (C++ inline code, type info)
+                    segidx = self.virt[segidx - 0x4001] + 1
                 chunk = body[p:]
                 seg = self.segs[segidx - 1]
                 seg["data"][off:off + len(chunk)] = chunk
@@ -131,7 +141,10 @@ class Obj:
             ext = None
             if T == 0:
                 datum, p = read_index(body, p)   # target datum (T0/T1/T2)
-                if targt == 2 and datum < len(self.exts):
+                if targt == 0 and datum >= 0x4000:
+                    datum = self.virt[datum - 0x4001] + 1
+                    targt, ext = 2, self.segs[datum - 1]["name"].replace("_TEXT", "")
+                elif targt == 2 and datum < len(self.exts):
                     ext = self.exts[datum]
             disp = 0
             if P == 0:

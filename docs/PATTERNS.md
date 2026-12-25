@@ -647,6 +647,10 @@ expanded although `-v` is on), ANSI parameter lists, file name `.cpp`.
 - **Consecutive floating-point statements** have no `fwait` between them, so
   `fstp a; fld a; fstp b; fwait` is `a = x; b = a;`. The chained form
   `b = a = x` gives `fst a; fstp b`.
+- **Inline functions that need a temporary object** are compiled out of line.
+  Each module that uses one gets the exception table at the end of its own code,
+  while the linker keeps one copy of the body elsewhere. Example: the table after
+  `team_add_score` belongs to `operator+=` at 2089:090a (`src/bigint.h`).
 - With `-a`, structs of odd size are padded. Records with an odd stride are
   `char` arrays (`draw_item_icon`, 125 bytes).
 
