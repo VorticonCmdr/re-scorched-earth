@@ -12,7 +12,17 @@
  *
  * Verify:
  *   python3 tools/cmpfn.py toolchain/dos/WORK/CHOOSER.OBJ CHOOSER_TEXT 2132:000f 0xe1 0x0
- */
+ *
+ * WIP: body byte-exact EXCEPT one cross-jump. The first ~60 bytes match; the
+ * Poolshark (wall 3/4), Spoiler and shared-tail blocks are instruction-exact.
+ * SOLE residual: BC4 4.0 tail-MERGES the Poolshark branch's own aim call with
+ * the final tail call -- both end `lcall es:[bx+8]; add sp,4; pop bp; retf`, so
+ * BC4 makes Poolshark `les bx,g_poolshark; jmp <shared lcall>` instead of the
+ * build's inline `lcall; add sp,4; pop bp; retf`. That one merge relocates the
+ * tail and cascades to ~115 byte positions. Not -O-reachable (`-O-` identical),
+ * not defeatable from source (the two suffixes are genuinely identical). A
+ * CROSS-JUMP variant of the "1995 build optimizes less than BC4 4.0/4.5" family
+ * -- see [[return-convergence-dead-jump]]. Defer to the compiler-pinning pass. */
 
 struct aitype {
     char _pad[8];
