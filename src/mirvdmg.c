@@ -3,18 +3,22 @@
  *
  *     BCC -c -ml -N mirvdmg.c       (-N on)
  *
- * mirv_apply_damage (35d5:0009, len 0x230, myoff 0):   WIP 36/560 (-N)
- *   STATUS: structurally complete -- frame size now matches (enter 0x18 after
- *   dropping the separate `dist` double so it reuses dx's slot), and every FP
- *   op, loop and call matches.  The 36 remaining diffs are ALL one class: a
- *   2-byte FP int-conversion scratch (the fild source for the int*double in the
- *   radius calc and the dx/dy subtractions) that the 1995 build places at
- *   [bp-6] (ABOVE the doubles: dx[-0xe], dy[-0x16], dmg[-0x18]), while BC4 here
- *   places it at [bp-0x18] (below), shifting dx->[-0xc]/dy->[-0x14].  Same frame
- *   size, pure slot remapping -- not yet found source-reachable; needs a focused
- *   BC4 temp-allocation experiment (candidate for the debugger).  All other
- *   bytes match.
+ * mirv_apply_damage (35d5:0009, len 0x230, myoff 0):   BYTE-EXACT 0/560 (-N)
  *   void mirv_apply_damage(void)
+ *
+ * DECISIVE shapes (a draft with function-top doubles + fall-off was 38 diffs):
+ *  - dx/dy/dmg are declared in a NESTED BLOCK (top of the outer `for (si...)`
+ *    loop), NOT at function top.  That makes BC4 allocate the function-level
+ *    fild-conversion scratch FIRST (at [bp-6], above the doubles) and the block
+ *    locals below it (dx[-0xe], dy[-0x16], dmg[-0x18]) -- matching the build.
+ *    With them at function top the scratch lands at the bottom ([bp-0x18]) and
+ *    every FP slot shifts (was 36 displacement-only diffs).  See
+ *    [[block-scope-local-allocation]].
+ *  - `dist` is not a separate double: `dx = sqrt(dx*dx+dy*dy);` reuses dx's slot
+ *    (keeps enter at 0x18).
+ *  - tail is `return restore_after_flash();` (declared int) for the single
+ *    trailing eb00 that converges with the early `if (g_mirv_hits==0) return;`;
+ *    a bare `restore_after_flash(); return;` adds a dead eb02.  [[exit-jump-idiom]]
  * Called once all warheads of a MIRV volley have landed (g_mirv_hits of them,
  * their x/y recorded in g_mirv_landed[]).  It:
  *   1. picks the blast radius: for a MIRV-type weapon (its hit_fn == mirv_hit)
@@ -112,14 +116,12 @@ extern int  plot_cluster();                 /* 3c70:09ca (x,y,r,cb)          */
 extern void snd_raw();                      /* 0:a281   (Borland sound?)     */
 extern void frame_delay();                  /* 0:9af6   (Borland delay?)     */
 extern void sound_silence();                /* 4571:0168                     */
-extern void restore_after_flash();          /* 1a4a:23f8                     */
+extern int  restore_after_flash();          /* 1a4a:23f8                     */
 
 void mirv_apply_damage()
 {
     int nflash;                 /* [bp-2]  */
     int radius;                 /* [bp-4]  */
-    double dx, dy;              /* [bp-0xe], [bp-0x16]; dist reuses dx's slot */
-    int dmg;                    /* [bp-0x18] */
     int si;
     int di;
 
@@ -154,6 +156,9 @@ void mirv_apply_damage()
     (*g_palette_upload)(200, 40);
 
     for (si = 0; si < g_mirv_hits; si++) {
+        double dx, dy;          /* [bp-0xe], [bp-0x16]; dist reuses dx's slot */
+        int dmg;                /* [bp-0x18] */
+
         for (di = 0; di < cfg_maxplayers; di++) {
             if (g_players[di].alive == 0)
                 continue;
@@ -172,5 +177,5 @@ void mirv_apply_damage()
                      draw_sky_pixel);
     }
     g_mirv_hits = 0;
-    restore_after_flash();
+    return restore_after_flash();
 }
