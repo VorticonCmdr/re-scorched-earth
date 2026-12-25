@@ -2,20 +2,27 @@
  *
  *     BCC -c -ml -N tanksbtw.c     (-N on)
  *
- * tanks_between (24c8:000a, len 0x180, myoff 0):
+ * tanks_between (24c8:000a, len 0x150, myoff 0):   BYTE-EXACT 0/336 (-N)
  *   int tanks_between(struct player *a, struct player *b, struct player **nearest)
  * Counts the living tanks whose x lies strictly between a->x and b->x, skipping
  * a and b themselves and any tank the predicate rejects.  Also records, through
  * *nearest (when non-null), the tank closest to a on that side.
  *
- * `dir` is +1 when a is left of b, -1 otherwise; the loop body is written as
- * `if (dir != 0) {...} else {...}` -- the else arm is the right-to-left mirror
- * and is unreachable (dir is never 0), but BC4 (-N, no -O) emits it, matching
- * the binary.  edge->di, i->si (register, declared in that order).  Locals are
- * declared near_idx,dir,count so they land at [bp-2],[bp-4],[bp-6].
+ * `dir` is +1 when a is left of b, -1 otherwise; the loop body really is
+ * `if (dir != 0) {...} else {...}` (the else is the right-to-left mirror; the
+ * binary emits it under -N/no-O).  edge->di, i->si (register, declared in that
+ * order); near_idx,dir,count -> [bp-2],[bp-4],[bp-6].
+ *
+ * DECISIVE: the dir test is `if (a->x < edge)`, NOT `if (a->x < b->x)`.  edge
+ * was just set to b->x and lives in di, so the build reuses it (`cmp a->x,di`);
+ * naming b->x instead reloads it (les [bp+0xa]) and shifts the whole function
+ * (that one change was 319 -> 48[trailing-data] -> 0).  Reference the variable
+ * that already holds the value, don't re-derive it.
+ * (len is 0x150; the 0x30 bytes after the retf at 0x159 are trailing data, not
+ * part of this function.)
  *
  * verify:
- *   python3 tools/cmpfn.py toolchain/dos/WORK/TANKSBTW.OBJ TANKSBTW_TEXT 24c8:000a 0x180 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/TANKSBTW.OBJ TANKSBTW_TEXT 24c8:000a 0x150 0x0
  */
 
 struct player {
@@ -44,7 +51,7 @@ struct player **nearest;
 
     count = 0;
     edge = b->x;
-    if (a->x < b->x)
+    if (a->x < edge)
         dir = 1;
     else
         dir = -1;
