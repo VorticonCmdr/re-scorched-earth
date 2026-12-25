@@ -132,3 +132,44 @@ int b;
         return 1;
     return -1;
 }
+
+/* horz_guidance_start (4bac:022c, last): decide which way a guided shot should
+ * steer.  A descending shot aims toward its target column (reversing around
+ * wrap walls when the direct path is blocked); otherwise it uses the sign of
+ * its offset, giving up (0) when the path stays blocked. */
+int horz_guidance_start(i, a, b)
+int i;
+int a;
+int b;
+{
+    int dir;
+
+    if (g_projectiles[i].vy < 0.0) {
+        dir = choose_horz_direction(a, g_projectiles[i].x);
+        if (g_walls_wrap != 0) {
+            if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0) {
+                dir = (dir >= 0) ? -1 : 1;
+                if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0)
+                    dir = (dir >= 0) ? -1 : 1;
+            }
+        }
+        return dir;
+    }
+    dir = a - g_projectiles[i].x;
+    if (dir == 0)
+        return 1;
+    if (g_walls_wrap != 0) {
+        dir = choose_horz_direction(a, g_projectiles[i].x);
+        if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0) {
+            dir = (dir >= 0) ? -1 : 1;
+            if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0)
+                return 0;
+        }
+        return dir;
+    } else {
+        dir = (dir >= 0) ? 1 : -1;
+        if (is_path_clear(a, g_projectiles[i].x, b, dir) == 0)
+            return 0;
+        return dir;
+    }
+}
