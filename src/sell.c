@@ -7,7 +7,8 @@
  */
 
 typedef struct {
-    char    _a[6];          /* +0x00 */
+    char far *name;         /* +0x00 */
+    char    _a[6 - 4];      /* +0x04 */
     int     bundle_size;    /* +0x06 */
     char    _b[0x1a - 0x08];/* +0x08 */
     long    price;          /* +0x1a */
@@ -34,7 +35,9 @@ struct item {
 };
 
 struct splayer {
-    char     _a[0xb2];
+    char     _a[0x28];
+    int      f28;       /* +0x28 */
+    char     _b[0xb2 - 0x2a];
     int far *inv;       /* +0xb2 */
 };
 
@@ -42,7 +45,10 @@ struct win {
     int x;              /* +0x00 */
     int y;              /* +0x02 */
     int x2;             /* +0x04 */
-    char _pad[0x20 - 6];
+    char _pad[0x14 - 6];
+    void (*on_draw)();  /* +0x14 far fn ptr */
+    void (*on_change)();/* +0x18 */
+    void (*on_f1c)();   /* +0x1c */
     struct item far *items[1];  /* +0x20 */
 };
 
@@ -72,6 +78,35 @@ extern char far *g_sell_fmt_line;    /* 0x2348: far-ptr format variable */
 extern char      g_sell_label[];     /* 0x614c: near "For sale" style string */
 extern char      g_sell_buf_num[];   /* 0xe15e: formatted amount */
 extern char      g_sell_buf_line[];  /* 0xe05e: full offer line */
+
+/* --- sell_item_dialog (40f5:0350) support --------------------------------- */
+extern int  g_item_parachute;        /* 0xd554 */
+extern int  g_screen_right;          /* 0xef3e */
+extern int  g_screen_bottom;         /* 0xef3a */
+extern char far *g_sell_title;       /* 0x234c: far-ptr string variable */
+extern char far *g_sell_fmt2;        /* 0x2340: far-ptr format variable */
+extern char far *g_sell_spin_label;  /* 0x2344: far-ptr string variable */
+extern char far *g_sell_btn1;        /* 0x2350: far-ptr string variable */
+extern char far *g_sell_btn2;        /* 0x2354: far-ptr string variable */
+extern char      g_sell_fmt3[];      /* 0x6153: near format string */
+
+extern void tk_default();            /* 3f19:17d0: default handler far-ptr */
+extern void tk_handler_5c8d();       /* 3f19:5c8d */
+extern void win_cb_f1c();            /* 0dbc:0874 */
+extern void win_begin();             /* 0dbc:05f0 */
+extern void win_commit();            /* 0dbc:2aee: (player) */
+
+extern struct win far *tk_open();    /* 3f19:00e2 */
+extern int  tk_add_label();          /* 3f19:2577 */
+extern int  tk_add_spinner();        /* 3f19:2cd1 */
+extern int  tk_add_edit();           /* 3f19:2a9b */
+extern void tk_add_key();            /* 3f19:2862 */
+extern void tk_set_font();           /* 3f19:36db */
+extern void tk_set_bounds();         /* 3f19:019c */
+extern void tk_show();               /* 3f19:2c62 */
+extern void tk_set_focus();          /* 3f19:4808 */
+extern void tk_run();                /* 3f19:045d */
+extern void tk_free();               /* 3f19:024c */
 
 /* sell_offer (40f5:0005): cash the player is offered for the sell panel's lot. */
 long sell_offer()
@@ -159,4 +194,92 @@ int key;
         break;
     }
     return 0;
+}
+
+/* sell_item_dialog (40f5:0350): build and run the modal Sell panel for one
+ * inventory item -- name label, current-amount line, a quantity spinner, an
+ * Accept button and left/right step keys -- then, if confirmed, commit the
+ * sale.  A large dialog builder; the 3f19:* toolkit calls are masked far
+ * relocations, so only argument shapes, field offsets, literals and the FP
+ * spinner sequence must match.
+ *
+ * WIP -- NOT yet byte-exact (552/828 diffs).  The logic/structure is fully
+ * reconstructed from the disassembly and compiles cleanly, but one codegen
+ * shape cascades through the whole body:
+ *
+ *   The original stores each far-POINTER field (win->on_f1c/on_change/on_draw)
+ *   with a RELOAD-SPILL-les sequence:
+ *       mov dx,[bp-2]; mov ax,[bp-4]      ; reload win into dx:ax
+ *       mov [bp-0xc],dx; mov [bp-0xe],ax  ; spill win to a fresh temp
+ *       les bx,[bp-0xe]                   ; les the temp
+ *       mov es:[bx+0x1e],seg; es:[bx+0x1c],off
+ *   i.e. win is materialised into dx:ax and spilled to a NEW 4-byte temp for
+ *   EACH of the three stores (temps at bp-0xc, bp-0x10, bp-0x14), plus a
+ *   (double) temp at bp-0x18 and a tk_set_bounds win-copy at bp-0x1a.  That is
+ *   why the original frame is `enter 0x1c` (28 bytes).
+ *
+ *   My `win->on_f1c = fn;` compiles to a DIRECT `les bx,[bp-4]` (no temp), so
+ *   the frame is only `enter 0x0c` and every later offset shifts.  Note the
+ *   asymmetry: the later field READ `win->items[ctrl_accept]` DOES use a direct
+ *   les in the original -- so it is specific to far-pointer field STORES, not a
+ *   uniform cast on win.  A no-op `(void far *)`/`(struct win far *)` cast is
+ *   elided by BC4 (tested: still direct les), so the forcing construct is not a
+ *   cast.  Deferred: needs the exact source idiom (or a debugger trace of the
+ *   1995 object) that makes BC4 spill the base pointer before a far-ptr-field
+ *   store.  Everything below the three stores (spinner FP block, the
+ *   win->items[]->f48 edit x, the key binds, show/focus/run, and the parachute
+ *   tail) is believed correct and will re-verify once the stores match. */
+void sell_item_dialog(player, item)
+struct splayer far *player;
+int item;
+{
+    struct win far *win;
+    int ctrl_dec;       /* bp-6 */
+    int ctrl_accept;    /* bp-8 */
+    int ctrl_offer;     /* bp-0xa */
+
+    g_sell_item = item;
+    g_sell_player = player;
+    g_sell_done = 0;
+    g_sell_quantity = 1;
+
+    win = tk_open(0, 0, 0, 0);
+    win->on_f1c = win_cb_f1c;
+    win->on_change = sell_quantity_changed;
+    win->on_draw = sell_dialog_draw;
+
+    g_sell_qty_ctrl = tk_add_label(win, 0x14, 5, g_sell_title, tk_default);
+    g_sell_price_ctrl = tk_add_label(win, 0xa, 0x17, g_weapons[item].name, tk_default);
+
+    sprintf(g_sell_buf_line, g_sell_fmt3, g_sell_fmt2, player->inv[item]);
+    ctrl_offer = tk_add_label(win, 0xa, 0x26, g_sell_buf_line, tk_default);
+
+    g_sell_qty_index = tk_add_spinner(win, 0xa, 0x35, g_sell_spin_label, tk_default,
+                                      1.0, 1.0, (double)player->inv[item], 1.0, 0);
+
+    ctrl_accept = tk_add_edit(win, 0xa, 0x55, -1, -1, g_sell_btn1, tk_default, 0, sell_accept);
+    ctrl_dec = tk_add_edit(win, win->items[ctrl_accept]->f48 + 0xa, 0x55, -1, -1,
+                           g_sell_btn2, tk_default, 0, tk_handler_5c8d);
+
+    tk_add_key(win, 0x48, tk_default, 0xffb8, sell_dialog_key);
+    tk_add_key(win, 0x50, tk_default, 0xffb0, sell_dialog_key);
+
+    tk_set_font(win, 0xa);
+    tk_set_bounds(win, 0, 0, g_screen_right, g_screen_bottom);
+
+    tk_show(win, g_sell_qty_ctrl);
+    tk_show(win, ctrl_offer);
+    tk_show(win, g_sell_price_ctrl);
+    tk_show(win, g_sell_qty_index);
+
+    tk_set_focus(win, &ctrl_accept, 2);
+    tk_run(win, 1);
+    tk_free(win);
+
+    if (g_sell_done) {
+        win_begin();
+        win_commit(g_sell_player);
+    }
+    if (player->inv[g_item_parachute] <= 0 && player->f28 != 0)
+        player->f28 = 0;
 }
