@@ -54,5 +54,5 @@ int x, y;
         }
         apply_tank_hit(g_hit_player, g_hit_player->field_a2, 1);
     }
-    funky_explode(x, y, spread);
+    return funky_explode(x, y, spread);
 }
