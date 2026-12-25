@@ -73,7 +73,7 @@ def symbols():
     out = {}
     for ln in open(os.path.join(ROOT, "ghidra", "game_symbols.txt")):
         m = re.match(r"F\|([0-9a-f]+):([0-9a-f]+)\|([^|\n]*)", ln)
-        if m and "not a function" not in ln:
+        if m and not re.search(r"not a (real )?function", ln):
             seg, off = int(m.group(1), 16), int(m.group(2), 16)
             out[(seg - 0x1000) * 16 + off] = ("%04x:%04x" % (seg, off), m.group(3))
     # code without an entry in the symbol file (reached only through a vector)
@@ -196,7 +196,16 @@ def check(only, verbose):
                     err = "call at +%x goes to %s, not %s" % (site - a, syms.get(got, ("?", hex(got)))[1], tgt)
             nx = next((q for q in addrs if q > x), None)
             if nx is not None and nx - x != b - a:
-                if b - a > nx - x:
+                if b - a > nx - x and p.endswith(".cpp") and b == o.segs[si]["length"]:
+                    # the static constructor has no public name in the OBJ
+                    y = nx; nz = next((q for q in addrs if q > y), None)
+                    if x + b - a == nz:
+                        good[y] = (name, syms[y][1], nz - y); b -= nz - y
+                        if verbose:
+                            print("ok  %-13s %-32s %s %5d static constructor" % (name, syms[y][1], syms[y][0], nz - y))
+                    else:
+                        err = "static constructor or excess code: %d bytes" % (b - a - nx + x)
+                elif b - a > nx - x:
                     err = err or "%d bytes longer than original" % (b - a - nx + x)
                 elif owns_table(x + b - a, nx):
                     note = "then exception table of %s" % syms[nx][1]
