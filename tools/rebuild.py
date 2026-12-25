@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fresh rebuild check of every module in src/.
 
-    rebuild.py stage          copy src/* to toolchain/dos/RB, delete old OBJs,
+    rebuild.py stage [module...]
+                              copy src/* to toolchain/dos/RB, delete old OBJs,
                               write RB\\ALL.BAT (run it in DOSBox: cd \\RB, ALL.BAT)
     rebuild.py check [-v] [module...]
 
@@ -36,11 +37,23 @@ def flags(path):
     return [x for x in f if not x.startswith(("-I", "-w"))] + ["-w-"]
 
 
-def stage():
-    shutil.rmtree(RB, ignore_errors=True)
-    os.makedirs(RB)
+def stage(only=()):
+    """All modules into a fresh directory, or only the named ones again."""
+    if only:
+        for f in ("DONE.TXT", "ALL.TXT"):
+            if os.path.exists(os.path.join(RB, f)):
+                os.remove(os.path.join(RB, f))
+    else:
+        shutil.rmtree(RB, ignore_errors=True)
+        os.makedirs(RB)
     bat = ["@echo off", "set PATH=C:\\BC4\\BIN"]
+    n = 0
     for m, p in modules():
+        if only and os.path.splitext(os.path.basename(p))[0] not in only:
+            continue
+        n += 1
+        if os.path.exists(os.path.join(RB, m + ".OBJ")):
+            os.remove(os.path.join(RB, m + ".OBJ"))
         if p.endswith(".asm"):
             shutil.copy(p, os.path.join(RB, m + ".ASM"))
             bat.append("C:\\TASM\\TASM /mx %s.ASM >> ALL.TXT" % m)
@@ -49,7 +62,7 @@ def stage():
         bat.append("BCC %s -IC:\\BC4\\INCLUDE %s.C >> ALL.TXT" % (" ".join(flags(p)), m))
     bat.append("echo RBDONE > DONE.TXT")
     open(os.path.join(RB, "ALL.BAT"), "wb").write(("\r\n".join(bat) + "\r\n").encode())
-    print("staged", len(SRC), "modules")
+    print("staged", n, "modules")
 
 
 def symbols():
@@ -191,7 +204,7 @@ def check(only, verbose):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["stage"]:
-        stage()
+        stage(sys.argv[2:])
     else:
         a = sys.argv[2:]
         check([x for x in a if x != "-v"], "-v" in a)

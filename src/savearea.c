@@ -92,3 +92,111 @@ int y1, x2, y2;
     }
     return rec;
 }
+
+extern void      file_read();           /* 0:0x476b fread (buf,size,n,fp) */
+extern void      unlink();              /* 0:0x2212 */
+extern void      mem_free();            /* 0:0x1639 (the record) */
+extern void      abort();               /* 0:0x1563 */
+extern int (far *g_restore_rect)();     /* 0xef1c driver: draw a saved rect */
+extern int (far *g_get_pixel)();        /* 0xeef8 */
+extern int (far *g_put_pixel)();        /* 0xeef4 */
+extern char  g_file_mode_read[];        /* 0x6ee5 ("rb") */
+
+/* restore_screen_area (4ed0:01f4): draw the saved rectangle and free it. */
+void restore_screen_area(area)
+struct savearea far *area;
+{
+    struct savearea far *rec;
+    int last;
+    char far *row;
+    char far *fp;
+    register int y;
+
+    if (area == 0)
+        return;
+    rec = area;
+    if (rec->kind == 2) {
+        (*g_restore_rect)(rec->x1, rec->y1, rec->ptr);
+    } else {
+        last = rec->y1 + rec->h - 1;
+        fp = file_open(rec->ptr, g_file_mode_read);
+        if (fp == 0) {
+            leave_graphics();
+            exit(1);
+        }
+        row = buf_alloc(rec->w + 4);
+        for (y = rec->y1; y <= last; y++) {
+            file_read(row, rec->w + 4, 1, fp);
+            (*g_restore_rect)(rec->x1, y, row);
+        }
+        file_close(fp);
+        unlink(rec->ptr);
+        file_free(row);
+    }
+    file_free(rec->ptr);
+    mem_free(rec);
+    return;
+}
+
+/* slow_save_rect (4ed0:0330): driver fallback, one g_get_pixel per pixel. */
+void slow_save_rect(x1, y1, x2, y2, buf)
+int x1, y1, x2, y2;
+int far *buf;
+{
+    char far *p;
+    register int x, y;
+
+    *buf = x2 - x1;
+    buf++;
+    *buf = y2 - y1;
+    buf++;
+    p = (char far *)buf;
+    for (x = x1; x <= x2; x++) {
+        for (y = y1; y <= y2; y++) {
+            *p = (*g_get_pixel)(x, y);
+            p++;
+        }
+    }
+}
+
+/* slow_restore_rect (4ed0:038e): driver fallback for g_restore_rect. */
+void slow_restore_rect(x1, y1, buf)
+int x1, y1;
+int far *buf;
+{
+    unsigned char far *p;
+    int x2, y2;
+    register int x, y;
+
+    x2 = *buf + x1;
+    buf++;
+    y2 = *buf + y1;
+    buf++;
+    p = (unsigned char far *)buf;
+    for (x = x1; x <= x2; x++)
+        for (y = y1; y <= y2; y++)
+            (*g_put_pixel)(x, y, *p++);
+}
+
+/* discard_screen_area (4ed0:03ef): free a saved rectangle without drawing. */
+void discard_screen_area(area)
+struct savearea far *area;
+{
+    struct savearea far *rec;
+
+    rec = area;
+    if (rec != 0) {
+        if (rec->ptr != 0) {
+            if (rec->kind == 1)
+                unlink(rec->ptr);
+            file_free(rec->ptr);
+        }
+        file_free(rec);
+    }
+}
+
+/* out_of_memory (4ed0:0454): the new handler. */
+void out_of_memory()
+{
+    abort();
+}

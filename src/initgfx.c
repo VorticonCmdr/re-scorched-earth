@@ -14,6 +14,8 @@
  *   python3 tools/cmpfn.py toolchain/dos/WORK/INITGFX.OBJ INITGFX_TEXT 4ea1:0003 0x195 0x0
  */
 
+#include <dos.h>
+
 typedef void (far *farfn)();
 
 struct gmode {
@@ -83,4 +85,103 @@ init_graphics()
     g_scaled_a = g_base_a * g_pixel_scale;
     g_scaled_c = g_base_c * g_pixel_scale;
     return;
+}
+
+extern int    g_draw_color;                 /* 0x6e2a */
+
+/* exit_graphics (4ea1:0198): back to text mode, once. */
+void exit_graphics()
+{
+    if (g_gfx_ready == 0)
+        return;
+    g_gfx_ready = 0;
+    _AX = 3;
+    geninterrupt(0x10);
+    return;
+}
+
+/* draw_line (4ea1:01b3): Bresenham line in the current draw colour. */
+void draw_line(x1, y1, x2, y2)
+int x1, y1, x2, y2;
+{
+    int x, y, sx, sy, mx, my, inc2, inc1, err, i, t;
+    register int dx, dy;
+
+    x = x1;
+    y = y1;
+    dx = x2 - x1;
+    dy = y2 - y1;
+    if (dx < 0) {
+        dx = -dx;
+        sx = -1;
+    } else
+        sx = 1;
+    if (dy < 0) {
+        dy = -dy;
+        sy = -1;
+    } else
+        sy = 1;
+    if (dx < dy) {
+        t = dx;
+        dx = dy;
+        dy = t;
+        mx = 0;
+        my = sy;
+    } else {
+        mx = sx;
+        my = 0;
+    }
+    err = dy + dy - dx;
+    inc1 = dy + dy;
+    inc2 = dy + dy - dx - dx;
+    for (i = 0; i <= dx; i++) {
+        (*g_driver[0])(x, y, g_draw_color);
+        if (err < 0) {
+            x += mx;
+            y += my;
+            err += inc1;
+        } else {
+            x += sx;
+            y += sy;
+            err += inc2;
+        }
+    }
+    return;
+}
+
+/* set_draw_color (4ea1:028f) */
+void set_draw_color(color)
+int color;
+{
+    g_draw_color = color;
+}
+
+/* slow_hline (4ea1:029a): driver fallback, pixel by pixel. */
+void slow_hline(x1, x2, y, color)
+int x1, x2, y, color;
+{
+    register int x;
+
+    for (x = x1; x <= x2; x++)
+        (*g_driver[0])(x, y, color);
+}
+
+/* slow_vline (4ea1:02ba) */
+void slow_vline(x, y1, y2, color)
+int x, y1, y2, color;
+{
+    register int y;
+
+    for (y = y1; y <= y2; y++)
+        (*g_driver[0])(x, y, color);
+}
+
+/* slow_fill_rect (4ea1:02da): driver fallback, one g_hline per row. */
+void slow_fill_rect(x1, y1, x2, y2, color)
+int x1, y1, x2, y2, color;
+{
+    register int y;
+
+    for (y = y1; y <= y2; y++)
+        (*g_driver[6])(x1, x2, y, color);
 }
