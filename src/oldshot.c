@@ -43,7 +43,24 @@ extern int old_shot_step();        /* 1d84:02a4 (defined below) */
 /* old_simulate_shot (1d84:0007): fly a test shot from (x,y) at the given power
  * and angle, integrating drag, gravity and wind and walking each step with
  * walk_line/old_shot_step, bouncing off walls up to a few times, until the shot
- * stops.  Unused in the shipped game. */
+ * stops.  Unused in the shipped game.
+ *
+ * WIP 154/633.  Blocked by the FP compare/divide OPERAND LOAD ORDER residual
+ * (see [[fp-compare-divide-operand-load-order]]).  At the `speed > k_min_speed`
+ * test (offset 0xda) the 1995 build reloads speed to st0 then compares the float
+ * constant IN PLACE:  `fld qword[speed]; fcomp dword[k_min_speed]`.  BC4 4.0/-v
+ * instead loads the constant to st0 first:  `fld dword[k_min_speed]; fcomp
+ * qword[speed]` (same logic, opposite operand order, flipped jbe/jae sense).
+ * This 1-instruction shape difference misaligns everything after it, so the 154
+ * is mostly cascade.  The `vx/=speed`, `vy/=speed`, `fx+=`, `fy-=`, `vy-=`,
+ * `vx+=`, `*=bounce` compound forms and the `bounce = cond ? near : far` ternary
+ * (applied here, the untested retry hints) are idiomatic and net-improved the
+ * count 160->154, but can't be individually verified behind the compare cascade.
+ * NOTE: the retry hint "use a plain double literal instead of extern float" is
+ * DISPROVEN -- the shipped `fcomp dword` proves the constant is a float loaded
+ * FROM MEMORY (a double literal would be a qword compare); `extern float` at the
+ * masked address is correct.  The operand-order residual is the real blocker and
+ * is not source-reachable with the shapes tried. */
 void old_simulate_shot(x, y, power, angle)
 register int x;
 register int y;
@@ -81,34 +98,31 @@ int angle;
             speed = vx * vx + vy * vy;
             if (speed > k_min_speed) {
                 speed = sqrt(speed) / k_drag_div;
-                vx = vx / speed;
-                vy = vy / speed;
+                vx /= speed;
+                vy /= speed;
                 speed = k_min_speed;
             }
-            fx = fx + vx / k_steps;
-            fy = fy - vy / k_steps;
+            fx += vx / k_steps;
+            fy -= vy / k_steps;
             if (g_air_drag != 1.0) {
-                vx = g_air_drag * vx;
-                vy = g_air_drag * vy;
+                vx *= g_air_drag;
+                vy *= g_air_drag;
             }
-            vy = vy - k_gravity;
-            vx = vx + g_wind / k_wind_div;
+            vy -= k_gravity;
+            vx += g_wind / k_wind_div;
             g_old_shot_bounce = 0;
             walk_line(ix, iy, (int)fx, (int)fy, old_shot_step);
             if (g_old_shot_stopped != 0)
                 break;
             if (g_old_shot_bounce != 0) {
                 count++;
-                if (g_wall_type == 3 || count < 6)
-                    bounce = k_bounce_near;
-                else
-                    bounce = k_bounce_far;
+                bounce = (g_wall_type == 3 || count < 6) ? k_bounce_near : k_bounce_far;
                 fx = g_shot_drawn_x;
                 fy = g_shot_drawn_y;
                 if (g_old_shot_bounce == 1)
-                    vx = bounce * vx;
+                    vx *= bounce;
                 else
-                    vy = bounce * vy;
+                    vy *= bounce;
                 g_old_shot_bounce = 0;
             }
             ix = (int)fx;
