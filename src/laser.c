@@ -23,6 +23,28 @@ extern int g_field_bottom;          /* 0xef38 */
 extern int g_field_left;            /* 0xef42 */
 extern int g_field_right;           /* 0xef3c */
 extern int g_wrap_mode;             /* 0x5154 */
+extern void (*g_put_pixel)();       /* 0xeef4 */
+extern int g_laser_energy;          /* 0xd506 */
+extern long g_aim;                  /* 0x61e0 (f_target of the tank being aimed at) */
+
+struct player {
+    char _pad0[0x1c];
+    int f_1c;                       /* 0x1c */
+    int f_1e;                       /* 0x1e */
+    int f_20;                       /* 0x20 */
+    char _pad22[0xc6 - 0x22];
+    long f_target;                  /* 0xc6..0xc9 */
+};
+extern struct player g_players[];       /* 0xd568, stride 0xca */
+extern struct player far *g_current_player;  /* 0x5182 */
+extern struct player far *g_hit_player;      /* 0xe1e4 */
+
+extern int tank_reflects_laser();   /* 2a16:121f */
+extern void laser_reflect();        /* 3191:0262 */
+extern void laser_sound();          /* 456b:0005 */
+extern void laser_spark();          /* 151b:02a7 */
+extern int apply_shield_hit();      /* 3912:04b2 */
+extern void draw_laser_pixel();     /* 39d4:037b */
 
 /* laser_stub (3319:0004): an empty fire routine -- fire_shot recognises the
  * laser by this function's address rather than by launching a projectile. */
@@ -81,5 +103,64 @@ int y;
         draw_sky_pixel(x - g_laser_wave_a[g_wave_idx], y - g_laser_wave_b[g_wave_idx]);
     if (++g_wave_idx >= 0xf)
         g_wave_idx = 0;
+    return 1;
+}
+
+/* laser_step (3319:01fe): advance the laser beam by one pixel column -- test
+ * what it hits (tank body, a tank's reflector, dirt), apply the effect, draw
+ * the three beam strands, and spend beam energy.  Returns 0 once spent. */
+int laser_step(x, y)
+int x;
+int y;
+{
+    int c;
+    int t;
+
+    if (y < g_field_top || y > g_field_bottom)
+        return 0;
+    if (x < g_field_left || x > g_field_right) {
+        if (g_wrap_mode == 0)
+            return 0;
+        if (g_wrap_mode == 1) {
+            if (x < g_field_left)
+                x += g_field_right - g_field_left + 1;
+            else
+                x -= g_field_right - g_field_left + 1;
+        } else
+            return 0;
+    }
+    c = (*g_get_pixel)(x, y);
+    if (c < 0x69) {
+        if (c < 0x50) {
+            g_hit_player = &g_players[c / 8];
+            t = g_laser_energy / 5;
+            if (c % 8 == 5 && tank_reflects_laser(g_hit_player) &&
+                g_hit_player->f_target == g_aim) {
+                t /= 0x14;
+                laser_reflect(g_hit_player, t);
+            } else {
+                laser_sound(0xc8, g_current_player->f_1c, g_current_player->f_1e,
+                            g_current_player->f_20);
+                while (t > 0) {
+                    laser_spark(x, y, 4);
+                    apply_shield_hit(g_hit_player, (t > 0xa) ? 0xa : t, 1);
+                    t -= 0x32;
+                }
+            }
+            g_laser_energy = 0;
+        } else if ((c >= 0x50 && c <= 0x68) != 0) {
+            laser_sound(0xc8, 0x3c, 0xa, 0xa);
+            laser_spark(x, y, 3);
+            g_laser_energy -= 0x28;
+        }
+    }
+    (*g_put_pixel)(x, y, 0xe6);
+    draw_laser_pixel(g_laser_wave_a[g_wave_idx] + x, g_laser_wave_b[g_wave_idx] + y, 0xe7);
+    draw_laser_pixel(x - g_laser_wave_a[g_wave_idx], y - g_laser_wave_b[g_wave_idx], 0xe8);
+    if (++g_wave_idx >= 0xf)
+        g_wave_idx = 0;
+    g_laser_energy -= 0x28;
+    if (g_laser_energy <= 0)
+        return 0;
     return 1;
 }
