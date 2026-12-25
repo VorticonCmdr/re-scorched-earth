@@ -4,12 +4,50 @@
  *
  *     BCC -c -ml -N -v controlpanel.c  (this module HAS the stack check -> -N on)
  *
- * Functions reconstructed so far: panel_guidance_enabled.
+ * Functions reconstructed so far (byte-exact): panel_guidance_enabled,
+ * panel_battery_enabled, panel_fuel_enabled, panel_parachute_enabled,
+ * panel_trigger_enabled, key_is_digit, panel_threshold_enabled,
+ * panel_update_guidance_stops.
+ *
+ * WIP: panel_shield_can_engage -- correct length (0x6d) and logic, but BC4
+ * places its two converged return blocks (return 1 / return 0) in the opposite
+ * order from the 1995 binary (13 content diffs).  Every source shape tried
+ * (&&, separate statements, inverted senses, if/else) gives the same swap; it
+ * is a genuine block-order residual, not reachable from the source.
  */
+
+struct shield {
+    char _a[2];
+    int  f2;                  /* +0x02 */
+    char _b[0x0e - 0x04];
+    int  fe;                  /* +0x0e */
+};
+
+struct player {
+    char _a[0x28];
+    int  f28;                 /* +0x28 */
+    char _b[0x96 - 0x2a];
+    int  f96;                 /* +0x96 */
+    char _c[0xb2 - 0x98];
+    int far *inv;             /* +0xb2: per-item owned counts */
+    char _d[0xc6 - 0xb6];
+    struct shield far *fc6;   /* +0xc6 */
+};
 
 extern int g_panel_mode;      /* 0x5108: 1 in the Auto Defense panel       */
 extern int g_guidance_base;   /* 0x1be4: first guidance item group index   */
 extern int g_inventory[];     /* 0x1be6: per-item owned counts             */
+extern int g_guidance_stops[];/* 0x1be8: per-slider-stop enable flags      */
+
+extern struct player far *g_current_player;  /* 0x5182 */
+extern struct shield far *g_current_shield;  /* 0xe1de */
+extern int g_item_parachute;       /* 0xd554 */
+extern int g_item_battery;         /* 0xd556 */
+extern int g_item_contact_trigger; /* 0xd566 */
+extern int g_item_no_guidance;     /* 0xd548 */
+
+extern int fuel_tank_present();    /* 2a16:06be */
+extern int fuel_remaining();       /* 2a16:06e9 */
 
 /* panel_guidance_enabled (27a8:000d): widget callback -- 1 if the player owns
  * any guidance item; always 0 in the Auto Defense panel. */
@@ -24,4 +62,85 @@ int panel_guidance_enabled()
             return 1;
     }
     return 0;
+}
+
+/* panel_shield_can_engage (27a8:004f): 1 when the shield widget should be
+ * active for the current player. */
+int panel_shield_can_engage()
+{
+    struct shield far *p;
+
+    if (g_current_shield->fe < 0) {
+        if (g_current_player->f96 == 0)
+            return 0;
+    } else {
+        p = g_current_player->fc6;
+        if (p == g_current_shield && g_current_player->f96 == p->f2)
+            return 0;
+    }
+    return 1;
+}
+
+/* panel_battery_enabled (27a8:00bc): owns a battery, outside Auto Defense. */
+int panel_battery_enabled()
+{
+    if (g_panel_mode == 0 && g_current_player->inv[g_item_battery] > 0)
+        return 1;
+    return 0;
+}
+
+/* panel_fuel_enabled (27a8:00f2): has a fuel tank with fuel left. */
+int panel_fuel_enabled()
+{
+    if (g_panel_mode == 0 && fuel_tank_present(g_current_player) &&
+        fuel_remaining(g_current_player) > 0)
+        return 1;
+    return 0;
+}
+
+/* panel_parachute_enabled (27a8:013a): owns a parachute. */
+int panel_parachute_enabled()
+{
+    if (g_current_player->inv[g_item_parachute] > 0)
+        return 1;
+    return 0;
+}
+
+/* panel_trigger_enabled (27a8:0169): owns a contact trigger, outside Auto
+ * Defense. */
+int panel_trigger_enabled()
+{
+    if (g_panel_mode == 0 && g_current_player->inv[g_item_contact_trigger] > 0)
+        return 1;
+    return 0;
+}
+
+/* key_is_digit (27a8:019f): 1 for '0'..'9'. */
+int key_is_digit(c)
+int c;
+{
+    return (c >= '0' && c <= '9');
+}
+
+/* panel_threshold_enabled (27a8:01c5): the threshold widget is active. */
+int panel_threshold_enabled()
+{
+    if (g_current_player->f28 != 0)
+        return 1;
+    return 0;
+}
+
+/* panel_update_guidance_stops (27a8:01e9): set each slider-stop flag from
+ * whether the player owns the matching guidance item. */
+void panel_update_guidance_stops()
+{
+    int i;
+
+    for (i = 1; i <= g_guidance_base; i++) {
+        if (g_current_player->inv[i + g_item_no_guidance] != 0)
+            g_guidance_stops[g_guidance_base + i] = 1;
+        else
+            g_guidance_stops[g_guidance_base + i] = 0;
+    }
+    return;
 }
