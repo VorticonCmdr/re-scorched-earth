@@ -19,7 +19,14 @@
  *                                   solid cell.
  *
  * Pixel convention used throughout: a screen pixel value >= 0x69 is sky/air,
- * < 0x69 is land (dirt/tank/concrete).
+ * < 0x69 is land (dirt/tank/concrete).  g_get_pixel returns unsigned so all the
+ * 0x69 comparisons use unsigned jae/jbe (as the shipped code does).
+ *
+ * Status: roller_hit BYTE-EXACT 0/632; roller_step WIP.
+ *
+ * verify:
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/ROLLER.OBJ ROLLER_TEXT 3fbd:0003 0x278 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/ROLLER.OBJ ROLLER_TEXT 3fbd:027b 0x27a 0x278
  */
 
 /* ---- shared field / shot state (DGROUP) ---------------------------------- */
@@ -38,7 +45,7 @@ extern double g_step_accum;     /* 6110: sub-step accumulator (UNCERTAIN name) *
 
 /* ---- the graphics driver function pointers (far) ------------------------- */
 extern int (*g_put_pixel)(int x, int y, int color);  /* eef4 */
-extern int (*g_get_pixel)(int x, int y);             /* eef8 */
+extern unsigned (*g_get_pixel)(int x, int y);        /* eef8 */
 
 /* ---- the weapon table: stride 0x34, first word is the blast radius ------- */
 struct weapon { int radius; char _rest[0x34 - 2]; };
@@ -95,19 +102,25 @@ roller_hit(int x, int y)   /* K&R implicit int */
     /* a direct, non-shield hit on a tank: blow up and damage it, done. */
     if (g_hit_player != 0 && g_hit_was_shield == 0) {
         explode(x, y, radius, 1);
-        return player_damage(g_hit_player, g_hit_player->roller_damage, 1);
+        player_damage(g_hit_player, g_hit_player->roller_damage, 1);
+        return;
     }
 
     /* otherwise start rolling from the shot's impact point. */
     x = g_impact_x;
     y = g_impact_y;
-    if (x == 0 && y == 0)
-        return explode(x, y, radius, 1);
+    if (x == 0 && y == 0) {
+        explode(x, y, radius, 1);
+        return;
+    }
 
     (*g_put_pixel)(x, y, 0xff);
 
     /* initial lean comes from the shot's horizontal direction. */
-    dir = (g_shot_vx > 0.0) ? 1 : -1;
+    if (g_shot_vx > 0.0)
+        dir = 1;
+    else
+        dir = -1;
     start_dir = dir;
 
     {
@@ -123,32 +136,36 @@ roller_hit(int x, int y)   /* K&R implicit int */
         right_steps = 0;
 
         /* drop to the ground directly under the impact point. */
-        for (yy = y; yy < g_field_bottom; yy++)
-            if ((*g_get_pixel)(x, yy + 1) < 0x69)
-                break;
+        yy = y;
+        while (yy < g_field_bottom && (*g_get_pixel)(x, yy + 1) >= 0x69)
+            yy++;
 
         if (yy < g_field_bottom) {
             int d;
 
             /* probe right: how far can it roll before a wall, step down? */
-            for (d = 1; x + d <= g_field_right; d++) {
+            d = 1;
+            while (x + d <= g_field_right) {
                 if ((*g_get_pixel)(x + d, yy) < 0x69)
                     break;
                 if ((*g_get_pixel)(x + d, yy + 1) > 0x69) {
                     right_wall = 1;
                     break;
                 }
+                d++;
                 right_steps++;
             }
 
             /* probe left. */
-            for (d = -1; x + d >= g_field_left; d--) {
+            d = -1;
+            while (x + d >= g_field_left) {
                 if ((*g_get_pixel)(x + d, yy) < 0x69)
                     break;
                 if ((*g_get_pixel)(x + d, yy + 1) > 0x69) {
                     left_wall = 1;
                     break;
                 }
+                d--;
                 left_steps++;
             }
 
@@ -165,13 +182,13 @@ roller_hit(int x, int y)   /* K&R implicit int */
 
     idx = spawn_projectile(g_current_player, g_current_weapon, 0, 0, 0,
                            x, y, (float)10.0, (float)10.0);
-    if (idx < 0)
-        return;
-
-    g_projectiles[idx].step_fn = roller_step;
-    g_projectiles[idx].field_44 = -100;
-    g_projectiles[idx].field_46 = -100;
-    g_projectiles[idx].dir = dir;
+    if (idx >= 0) {
+        g_projectiles[idx].step_fn = roller_step;
+        g_projectiles[idx].field_44 = -100;
+        g_projectiles[idx].field_46 = -100;
+        g_projectiles[idx].dir = dir;
+    }
+    return;
 }
 
 int roller_step()
