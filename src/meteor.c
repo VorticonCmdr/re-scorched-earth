@@ -5,11 +5,19 @@
  * meteor_strike (3581:000f, len 0xc5, myoff 0):
  *   Picks random entry/exit points across the play field, flashes a bright
  *   white palette entry, clears the trail buffer, then runs the animation.
- *   All integer (no FP).  No compound booleans.
+ *   All integer (no FP).
  *
- * UNCERTAINTIES for the parent:
- *  - register allocation: x1 -> di, midy -> si (long-lived); may need `register`.
- *  - meteor_animate is a forward intra-module call (far-call-opt => 1 masked byte).
+ * BYTE-EXACT 1/197 (-N) -- the 1 diff is the expected TLINK far-call-opt byte
+ * (forward intra-module call to meteor_animate).  Decisive shapes:
+ *  - registers: mark ONLY midy `register` (-> si); x1 then auto-allocates to di.
+ *    Marking both put x1 in si (first-used wins si), swapping them vs the build.
+ *  - midpoints use `>> 1`, NOT `/ 2`: `/2` on a signed int emits the cwd/sub
+ *    round-to-zero divide; the build uses a plain `sar ax,1` (shift).
+ *  - `midy -= 10;` is a SEPARATE statement after `midy = (y1+y2)>>1;`: that gives
+ *    `mov si,ax; sub si,0xa` (register-op), where `((..)>>1) - 10` does the sub
+ *    in ax first then moves.  See [[global-compound-assign]].
+ *  - each random coord is `random_below(span) + lo` (+ offsets added to the call
+ *    result, in source order), e.g. y2 = random_below(..)+ymin+20 (two adds).
  */
 
 extern int g_field_xmin;        /* 0xef42 */
@@ -28,14 +36,17 @@ extern void meteor_animate();   /* 3581:00d4 (intra-module) */
 
 meteor_strike()
 {
-    int x1, y1, x2, y2, midx, midy;
+    register int midy;          /* -> si */
+    int x1;                     /* -> di */
+    int y1, x2, y2, midx;
 
-    x1 = g_field_xmin + random_below(g_field_xmax - g_field_xmin);
+    x1 = random_below(g_field_xmax - g_field_xmin) + g_field_xmin;
     y1 = g_field_ymin + 1;
-    x2 = g_field_xmin + random_below(g_field_xmax - g_field_xmin);
-    y2 = g_field_ymin + 20 + random_below(g_field_ymax - g_field_ymin - 20);
-    midx = (x1 + x2) / 2;
-    midy = (y1 + y2) / 2 - 10;
+    x2 = random_below(g_field_xmax - g_field_xmin) + g_field_xmin;
+    y2 = random_below(g_field_ymax - g_field_ymin - 20) + g_field_ymin + 20;
+    midx = (x1 + x2) >> 1;
+    midy = (y1 + y2) >> 1;
+    midy -= 10;
     g_meteor_color = 0xdc;
     (*g_set_dac)(0, 0x3f, 0x3f, 0x3f);
     (*g_fade_color)(g_meteor_color, 1);
