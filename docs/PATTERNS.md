@@ -407,6 +407,11 @@ The same reversal shows `A -= B` (`fld B; fsubr A`) in `roller_step`
   caller may pass an argument that the callee ignores. One word is removed with
   `pop cx`.
 
+**Call arguments are pushed last to first.** The first value pushed is the last
+argument. If two arguments seem to be evaluated "in the wrong order", they are
+swapped in the draft. Confirmed in `poolshark_aim` (`415d:000c`):
+`atan2(dy, aimx)`, not `atan2(aimx, dy)`, 108 -> 0 diffs.
+
 ### 10. Types seen in the code
 
 **Confirmed.**
@@ -434,6 +439,12 @@ The same reversal shows `A -= B` (`fld B; fsubr A`) in `roller_step`
 
 **Confirmed** unless marked.
 
+- **Literal or global?** Dump the data at the constant's address. Constants packed
+  together in first-use order, with a repeated value stored once, are the module's
+  literal pool, so write literals. An `extern float` also gives a `dword`, but BC4
+  loads it first and reverses the compare and divide. Confirmed in
+  `old_simulate_shot` (`1d84:0007`): 154 -> 7 diffs from literals plus pattern 13,
+  then 0 with a final `return;`.
 - **Literals:** a positive constant that fits a `float` exactly is stored as
   `dword`, although the source literal is a `double`. `g_step_time * 50.0` gives
   `fmul dword`. Other values are `qword`: `0.1`, `0.001`, and also `-2.0` in
@@ -605,6 +616,12 @@ sprintf(...); tk_add_button(...parachute...); ...
 Confirmed in `tank_control_panel`. The tell is the true-arm `jmp` target being an
 address *below* the end of the else block.
 
+### 18. `je body; jmp skip; body:` around `assert_failed` is `assert()`
+
+The macro has an empty true arm. Write `if (x) ; else assert_failed(file, 360L);`.
+`if (x == 0) assert_failed(..)` gives a single `jne` and is 2 bytes short.
+Confirmed in `control_panel_draw_shields` (`27a8:0eb7`), 473 -> 11 diffs.
+
 ## Differences that are not source errors
 
 | What you see | Reason |
@@ -619,15 +636,10 @@ or address is right, and choosing the wrong function in a masked call is not det
 
 ## Parked functions worth another try
 
-These are unfinished, and the notes blame the compiler for several of them. The
-original's code matches patterns confirmed above, so the source shape is the more
-likely cause. **All of these are
-inferred and none has been compiled.**
-
-| Function | What the code shows | Try |
-|---|---|---|
-| `poolshark_aim` (`415d:000c`) | 108/565, build is `0x233` vs real `0x235`. Diffs at `0046`, `012b` (small value diffs, pre-cascade) and a cascade from `01c8` where the `ai_atan2(aimx, (double)(p->y - g_field_top))` args load in the opposite order. The compiler arg-order explanation is UNPROVEN. | The `eb 00` final-return (pattern 2) is now applied (`return ai_finish_aim(p);`, +2 bytes). Remaining: force the FP arg eval order (store `(double)(p->y - g_field_top)` into a named `double` local BEFORE the `ai_atan2` call, or split `aimx` differently); also check `0046`/`012b` as separate small diffs (an immediate/displacement), not part of the atan2 cascade. |
-| `old_simulate_shot` (`1d84:0007`) | WIP 154/633 (was 160). Compound `/=`,`+=`,`-=`,`*=` and the `bounce = cond ? near : far` ternary are APPLIED (net -6, idiomatic). Blocked by the FP compare operand load order at `0xda`: shipped is `fld qword[speed]; fcomp dword[k_min_speed]` (speed on st0, float constant compared in place), BC4 emits `fld dword[k_min_speed]; fcomp qword[speed]` (constant on st0, flipped jbe/jae). Cascade dominates. | The "plain literal instead of extern float" hint is **DISPROVEN**: the shipped `fcomp dword` is a FLOAT loaded from memory, so `extern float` is correct (a double literal would be a qword compare). Remaining blocker is the operand-order residual ([[fp-compare-divide-operand-load-order]]); not source-reachable with shapes tried. |
+None at the moment: `tosser_after_shot`, `old_simulate_shot` and `poolshark_aim`
+were the last entries, and all three were source errors. Add a row with columns
+"Function", "What the code shows" and "Try" when a function is parked. Do not write
+"disproven" or "not source-reachable" for a shape that was not compiled.
 
 ## Older notes that this file corrects
 

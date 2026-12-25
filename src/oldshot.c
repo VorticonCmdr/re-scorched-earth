@@ -20,16 +20,6 @@ extern int  (*g_get_pixel)();      /* 0xeef8: (x, y) -> colour */
 extern int  g_wind;                /* 0x515a */
 extern double g_air_drag;          /* 0x5178: 1.0 - AIR_VISCOSITY/10000 */
 
-/* module-local FP constants (addresses masked; type sets dword/qword) */
-extern double k_deg2rad;           /* 0x00b6 */
-extern float  k_min_speed;         /* 0x00be */
-extern float  k_drag_div;          /* 0x00c2 */
-extern float  k_steps;             /* 0x00c6 */
-extern float  k_gravity;           /* 0x00ca */
-extern float  k_wind_div;          /* 0x00ce */
-extern double k_bounce_near;       /* 0x00d2 */
-extern double k_bounce_far;        /* 0x00da */
-
 extern double cos();               /* 0:13d1 */
 extern double sin();               /* 0:1204 */
 extern double sqrt();              /* 0:0fc8 */
@@ -45,22 +35,9 @@ extern int old_shot_step();        /* 1d84:02a4 (defined below) */
  * walk_line/old_shot_step, bouncing off walls up to a few times, until the shot
  * stops.  Unused in the shipped game.
  *
- * WIP 154/633.  Blocked by the FP compare/divide OPERAND LOAD ORDER residual
- * (see [[fp-compare-divide-operand-load-order]]).  At the `speed > k_min_speed`
- * test (offset 0xda) the 1995 build reloads speed to st0 then compares the float
- * constant IN PLACE:  `fld qword[speed]; fcomp dword[k_min_speed]`.  BC4 4.0/-v
- * instead loads the constant to st0 first:  `fld dword[k_min_speed]; fcomp
- * qword[speed]` (same logic, opposite operand order, flipped jbe/jae sense).
- * This 1-instruction shape difference misaligns everything after it, so the 154
- * is mostly cascade.  The `vx/=speed`, `vy/=speed`, `fx+=`, `fy-=`, `vy-=`,
- * `vx+=`, `*=bounce` compound forms and the `bounce = cond ? near : far` ternary
- * (applied here, the untested retry hints) are idiomatic and net-improved the
- * count 160->154, but can't be individually verified behind the compare cascade.
- * NOTE: the retry hint "use a plain double literal instead of extern float" is
- * DISPROVEN -- the shipped `fcomp dword` proves the constant is a float loaded
- * FROM MEMORY (a double literal would be a qword compare); `extern float` at the
- * masked address is correct.  The operand-order residual is the real blocker and
- * is not source-reachable with the shapes tried. */
+ * The FP constants are plain literals: BC4 pools them in _DATA in first-use
+ * order (0x00b6-0x00e1, 0x2c bytes), storing a positive one that fits a float
+ * exactly as a dword.  As `extern float` they load in the wrong order. */
 void old_simulate_shot(x, y, power, angle)
 register int x;
 register int y;
@@ -69,7 +46,7 @@ int angle;
 {
     double t8;
 
-    t8 = angle * k_deg2rad;
+    t8 = angle * 0.017453293;
     {
         double vx;
         double vy;
@@ -96,39 +73,42 @@ int angle;
         g_shot_drawn_y = y;
         while (flag) {
             speed = vx * vx + vy * vy;
-            if (speed > k_min_speed) {
-                speed = sqrt(speed) / k_drag_div;
+            if (speed > 1000000.0) {
+                speed = sqrt(speed) / 1000.0;
                 vx /= speed;
                 vy /= speed;
-                speed = k_min_speed;
+                speed = 1000000.0;
             }
-            fx += vx / k_steps;
-            fy -= vy / k_steps;
+            fx += vx / 50.0;
+            fy -= vy / 50.0;
             if (g_air_drag != 1.0) {
                 vx *= g_air_drag;
                 vy *= g_air_drag;
             }
-            vy -= k_gravity;
-            vx += g_wind / k_wind_div;
+            vy -= 10.0;
+            vx += g_wind / 40.0;
             g_old_shot_bounce = 0;
             walk_line(ix, iy, (int)fx, (int)fy, old_shot_step);
             if (g_old_shot_stopped != 0)
-                break;
-            if (g_old_shot_bounce != 0) {
-                count++;
-                bounce = (g_wall_type == 3 || count < 6) ? k_bounce_near : k_bounce_far;
-                fx = g_shot_drawn_x;
-                fy = g_shot_drawn_y;
-                if (g_old_shot_bounce == 1)
-                    vx *= bounce;
-                else
-                    vy *= bounce;
-                g_old_shot_bounce = 0;
+                return;
+            else {
+                if (g_old_shot_bounce != 0) {
+                    count++;
+                    bounce = (g_wall_type == 3 || count < 6) ? -1.0 : -1.5;
+                    fx = g_shot_drawn_x;
+                    fy = g_shot_drawn_y;
+                    if (g_old_shot_bounce == 1)
+                        vx *= bounce;
+                    else
+                        vy *= bounce;
+                    g_old_shot_bounce = 0;
+                }
+                ix = (int)fx;
+                iy = (int)fy;
             }
-            ix = (int)fx;
-            iy = (int)fy;
         }
     }
+    return;
 }
 
 /* old_shot_stop (1d84:0280): record the point the shot stopped at and raise the

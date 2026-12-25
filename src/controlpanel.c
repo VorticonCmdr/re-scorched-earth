@@ -2,18 +2,11 @@
  *
  * Reconstruction of Scorched Earth 1.5.  Compiled with Borland C++ 4.0:
  *
- *     BCC -c -ml -N -v controlpanel.c  (this module HAS the stack check -> -N on)
+ *     BCC -c -ml -N -v -w-pro controlpanel.c  (this module HAS the stack check -> -N on)
  *
- * Functions reconstructed so far (byte-exact): panel_guidance_enabled,
- * panel_battery_enabled, panel_fuel_enabled, panel_parachute_enabled,
- * panel_trigger_enabled, key_is_digit, panel_threshold_enabled,
- * panel_update_guidance_stops.
- *
- * WIP: panel_shield_can_engage -- correct length (0x6d) and logic, but BC4
- * places its two converged return blocks (return 1 / return 0) in the opposite
- * order from the 1995 binary (13 content diffs).  Every source shape tried
- * (&&, separate statements, inverted senses, if/else) gives the same swap; it
- * is a genuine block-order residual, not reachable from the source.
+ * Complete: 18/18 functions, TEXT 0x16ee.  The only unmasked bytes are the
+ * linker's 9a->90 on forward calls.  -w-pro only silences the prototype warning,
+ * which otherwise stops BCC at 100 warnings.
  */
 
 struct shield {
@@ -518,6 +511,69 @@ void toggle_contact_trigger()
     }
 }
 
+/* --- control_panel_draw_shields (27a8:0eb7) externs --- */
+extern void assert_failed();        /* 2d0b:00da: (file, long line) */
+extern char g_cp_assert_file[];     /* 0x1c47: __FILE__ string (ds:off)      */
+extern char far *g_shield_names;    /* 0x2284: multi-line shield-name string */
+extern char g_fmt_shieldcount[];    /* 0x1c52: near "%d"-style count format  */
+extern int  g_shield_widoff[];      /* 0x1bfe: per-shield x-offset table     */
+extern int  g_shield_stops[];       /* 0x1c00: shield slider-stop enables    */
+extern int  g_shield_kind_count;    /* 0x61e4: highest shield kind (5)       */
+extern int  player_shield_percent();/* 2a16:121f: (player) -> energy percent */
+
+/* control_panel_draw_shields (27a8:0eb7): draw the shield-name list, then for each
+ * owned shield kind its count and icon (the active one highlighted), and finally a
+ * strength bar for the active shield.  Asserts the panel exists first. */
+void control_panel_draw_shields()
+{
+    int bar;                        /* [bp-2] */
+    struct shield far *active;      /* [bp-6](off)/[bp-4](seg) */
+    int i;                          /* di */
+
+    if (g_shield_anim)              /* assert() macro: empty true arm */
+        ;
+    else
+        assert_failed(g_cp_assert_file, 360L);
+    if (g_current_player->f96 > 0)
+        active = g_current_player->fc6;
+    else
+        active = 0;
+    if (active == 0)
+        set_text_color(0xa0);
+    else
+        set_text_color(g_color_text);
+    draw_text(g_panel_win->x + 8, g_panel_win->y + 0x3e, g_shield_names);
+    for (i = 1; i <= g_shield_kind_count; i++) {
+        if (g_current_player->inv[g_shields[i].fe] != 0)
+            g_shield_stops[g_shield_kind_count + i] = 1;
+        else
+            g_shield_stops[g_shield_kind_count + i] = 0;
+        if (g_current_player->inv[g_shields[i].fe] <= 0)
+            continue;
+        if (&g_shields[i] == active)
+            set_text_color(0xa0);
+        else
+            set_text_color(g_color_text);
+        sprintf(g_text_buf, g_fmt_shieldcount,
+                g_current_player->inv[g_shields[i].fe]);
+        draw_text(g_shield_widoff[i] + g_panel_win->x - 0x11,
+                  g_panel_win->y + 0x3e, g_text_buf);
+        draw_small_icon(g_shield_widoff[i] + g_panel_win->x - 5,
+                        g_panel_win->y + 0x3e, g_shields[i].fe,
+                        &g_shields[i] == active ? 0xa0 : g_color_text);
+    }
+    draw_bevel(g_panel_win->x2 - 0x6a, g_panel_win->y + 0x30,
+               g_panel_win->x2 - 5, g_panel_win->y + 0x3b);
+    if (active != 0) {
+        bar = player_shield_percent(g_current_player) + g_panel_win->x2 - 0x6a;
+        if (g_panel_win->x2 - 0x6a == bar)
+            bar = g_panel_win->x2 - 0x69;
+        (*g_fill_rect)(g_panel_win->x2 - 0x69, g_panel_win->y + 0x31,
+                       bar, g_panel_win->y + 0x3a, g_current_player->f1a);
+    }
+    return;
+}
+
 /* control_panel_draw_shield_bar (27a8:1131): draw (or clear) the shield-strength
  * bar during the charging animation.  h==0 clears it (panel colour, full box);
  * otherwise draws it h tall from the bottom (clamped off the very-bottom row).
@@ -585,5 +641,73 @@ register int toggle;
     }
     if (g_panel_mode == 0 && cfg_status_bar != 0)
         status_draw_parachute(g_current_player);
+    return;
+}
+
+/* --- use_battery (27a8:13dd) externs --- */
+extern void player_damage();        /* 2a16:0fe8: (player, amount, flag)      */
+extern void status_draw_battery();   /* 3713:036b: (player)                    */
+extern char g_fmt_health[];         /* 0x1c5b */
+extern char g_fmt_power[];          /* 0x1c5e */
+extern char g_fmt_battery[];        /* 0x1c62 */
+extern int  g_status_power_x1;      /* 0xe9ea */
+extern int  g_status_power_x2;      /* 0xe9ec */
+extern int  g_status_y;             /* 0x518e */
+
+/* use_battery (27a8:13dd): with use set, spend one battery for 10 health (beep
+ * and leave if there is none, in the Auto Defense panel, or at full health) and
+ * redraw the health line and the status bar; always redraw the battery line. */
+int use_battery(use)
+int use;
+{
+    if (use != 0) {
+        if (g_panel_mode != 0 || g_current_player->inv[g_item_battery] == 0) {
+            play_tone(0xc8, 0x28);
+            return;
+        }
+        if (g_current_player->health >= 100) {
+            play_tone(0xc8, 0x28);
+            return;
+        }
+        play_tone(0x7d0, 0x28);
+        g_current_player->inv[g_item_battery]--;
+        player_damage(g_current_player, -10, 1);
+        if (g_shield_anim != 0) {
+            (*g_fill_rect)(g_panel_win->items[g_wid_x40]->f50 + g_panel_win->x,
+                           g_panel_win->y + g_panel_win->items[g_wid_x40]->f4a,
+                           g_panel_win->x2 - 3,
+                           g_panel_win->y + g_panel_win->items[g_wid_x40]->f4e,
+                           g_color_panel);
+            set_text_color(g_color_text);
+            draw_text(g_panel_win->items[g_wid_x40]->f50 + g_panel_win->x,
+                      g_panel_win->y + g_panel_win->items[g_wid_x40]->f4a,
+                      g_fmt_health, g_current_player->health);
+        }
+        if (g_panel_mode == 0 && cfg_status_bar != 0) {
+            status_bar_save();
+            (*g_fill_rect)(g_status_power_x1, g_status_y + 0x0c,
+                           g_status_power_x2 - 1, g_status_y + 0x17,
+                           g_color_panel);
+            set_text_color(g_color_text);
+            sprintf(g_text_buf, g_fmt_power, g_current_player->health * 10);
+            draw_text(g_status_power_x1, g_status_y + 0x0c, g_text_buf);
+            status_draw_battery(g_current_player);
+            status_bar_restore();
+        }
+    }
+    if (g_shield_anim != 0) {
+        (*g_fill_rect)(g_panel_win->items[g_wid_x4a]->f50 + g_panel_win->x,
+                       g_panel_win->y + g_panel_win->items[g_wid_x4a]->f4a,
+                       g_panel_win->x2 - 3,
+                       g_panel_win->y + g_panel_win->items[g_wid_x4a]->f4e,
+                       g_color_panel);
+        set_text_color(g_current_player->inv[g_item_battery] != 0
+                       ? g_color_text : g_color_dim);
+        draw_text(g_panel_win->items[g_wid_x4a]->f50 + g_panel_win->x,
+                  g_panel_win->y + g_panel_win->items[g_wid_x4a]->f4a,
+                  g_fmt_battery, g_current_player->inv[g_item_battery]);
+        tk_refresh(g_panel_win);
+    }
+    status_bar_restore();
     return;
 }
