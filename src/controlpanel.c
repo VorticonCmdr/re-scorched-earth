@@ -34,7 +34,9 @@ struct player {
     int  f96;                 /* +0x96 */
     char _c1[0x9a - 0x98];
     int  f9a;                 /* +0x9a: guidance-item group base */
-    char _c2[0xb2 - 0x9c];
+    char _c2a[0xa2 - 0x9c];
+    char far *fa2;            /* +0xa2: health string / name2 far ptr */
+    char _c2b[0xb2 - 0xa6];
     int far *inv;             /* +0xb2: per-item owned counts */
     char far *name;           /* +0xb6: player name string */
     char _d[0xc6 - 0xba];
@@ -43,7 +45,9 @@ struct player {
 
 /* control-panel dialog records */
 struct cp_item {
-    char _a0[0x0c];
+    char _a00[0x02];
+    int  f2;                  /* +0x02: shown/active flag */
+    char _a01[0x0c - 0x04];
     int  f0c;                 /* +0x0c */
     int  value;               /* +0x0e */
     char _b0[0x16 - 0x10];
@@ -222,6 +226,92 @@ void panel_update_guidance_stops()
         else
             g_guidance_stops[g_guidance_base + i] = 0;
     }
+    return;
+}
+
+/* --- control_panel_draw (27a8:023e) externs --- */
+extern void (*g_draw_hline)();     /* 0xef0c */
+extern void draw_bevel();          /* 3dab:0180 */
+extern void draw_small_icon();     /* 1f71:00c7 */
+extern int  g_5100;                /* 0x5100 */
+extern char g_buf1c1c[], g_buf1c1f[], g_buf1c22[], g_buf1c25[];
+extern int  g_wid_x40, g_wid_x4a, g_wid_x48;  /* 0xce40/0xce4a/0xce48 */
+extern char far *g_lbl_move;       /* 0x2284 */
+extern int  g_widoff_a[];          /* 0x1be6 */
+
+/* control_panel_draw (27a8:023e): the panel's on_draw callback -- three
+ * separator lines, then either the centred player name (defense mode) or the
+ * health / batteries / fuel / guidance rows (normal mode), the guidance-item
+ * icons and counts, and finally the parachute and shield sub-panels. */
+void control_panel_draw(win)
+struct cp_win far *win;
+{
+    int c;
+    int dy;
+    register int i;
+
+    (*g_draw_hline)(g_panel_win->x + 4, g_panel_win->x2 - 4,
+                    g_panel_win->y + 0x20, g_current_player->f1a);
+    (*g_draw_hline)(g_panel_win->x + 4, g_panel_win->x2 - 4,
+                    g_panel_win->y + 0x57, g_current_player->f1a);
+    (*g_draw_hline)(g_panel_win->x + 4, g_panel_win->x2 - 4,
+                    g_panel_win->y + 0x7c, g_current_player->f1a);
+    if (g_panel_mode != 0) {
+        dy = win->y;
+        c = win->x2 - win->x - 8 - text_width(g_current_player->name);
+        c >>= 1;
+        (*g_fill_rect)(win->x + 4, dy + 5, win->x + c, dy + 0x10,
+                       g_current_player->f1a);
+        (*g_fill_rect)(win->x2 - c, dy + 5, win->x2 - 4, dy + 0x10,
+                       g_current_player->f1a);
+        draw_bevel(win->x + 4, dy + 5, win->x + c, dy + 0x10);
+        draw_bevel(win->x2 - c, dy + 5, win->x2 - 4, dy + 0x10);
+    } else {
+        set_text_color(g_color_text);
+        draw_text(win->items[g_wid_x40]->f50 + win->x,
+                  win->y + win->items[g_wid_x40]->f4a,
+                  g_buf1c1c, g_current_player->fa2);
+        if (g_current_player->inv[g_item_battery] == 0)
+            set_text_color(g_color_dim);
+        draw_text(win->items[g_wid_x4a]->f50 + win->x,
+                  win->y + win->items[g_wid_x4a]->f4a,
+                  g_buf1c1f, g_current_player->inv[g_item_battery]);
+    }
+    if (g_5100 != 0) {
+        if (win->items[g_wid_pchute_icon]->f2 != 0)
+            set_text_color(g_color_text);
+        else
+            set_text_color(g_color_dim);
+        draw_item_icon(win->items[g_wid_pchute_icon]->f48 + win->x - 0xd,
+                       win->y + win->items[g_wid_pchute_icon]->f4a + 1,
+                       8, g_pchute_icon);
+    }
+    if (win->items[g_wid_x48]->f2 != 0)
+        set_text_color(g_color_text);
+    else
+        set_text_color(g_color_dim);
+    draw_text(win->items[g_wid_x48]->f4c + win->x,
+              win->y + win->items[g_wid_x48]->f4a,
+              g_buf1c22, fuel_remaining(g_current_player));
+    panel_update_guidance_stops();
+    if (panel_guidance_enabled)
+        set_text_color(g_color_text);
+    else
+        set_text_color(g_color_dim);
+    draw_text(g_panel_win->x + 8, g_panel_win->y + 0x67, g_lbl_move);
+    for (i = 1; i <= g_guidance_base; i++) {
+        if (g_guidance_stops[g_guidance_base + i] == 0)
+            continue;
+        sprintf(g_text_buf, g_buf1c25,
+                g_current_player->inv[g_item_no_guidance + i]);
+        draw_text(g_widoff_a[i] + g_panel_win->x - 0x11,
+                  g_panel_win->y + 0x67, g_text_buf);
+        draw_small_icon(g_widoff_a[i] + g_panel_win->x - 5,
+                        g_panel_win->y + 0x67, g_item_no_guidance + i,
+                        g_color_text);
+    }
+    toggle_parachute(0);
+    control_panel_draw_shields();
     return;
 }
 
