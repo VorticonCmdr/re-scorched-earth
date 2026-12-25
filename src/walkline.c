@@ -2,21 +2,26 @@
  *
  *     BCC -c -ml -N -v walkline.c      (-N on; DOS name WALKLINE.C)
  *
- * Segment 271b is the tank-death effects module.  Reconstructed here, in
- * segment order: death_siren (03b5), static_ball_pixel (0427),
- * static_ball_mirror (04a3), static_ball_erase_pixel (050e), walk_line (0733).
- * Gaps (tank_dies 0005, death_static_ball 0543, tank_fly_apart 081b, ...) are not
- * yet done, so the later functions' OBJ offsets carry those gaps.
+ * Segment 271b is the tank-death effects module, reconstructed COMPLETE in
+ * segment order: tank_dies (0005), death_siren (03b5), static_ball_pixel (0427),
+ * static_ball_mirror (04a3), static_ball_erase_pixel (050e), death_static_ball
+ * (0543), walk_line (0733), tank_fly_apart (081b), tank_crumble (0884).
+ *
+ * tank_dies has a switch jump table at its tail.  TLINK word-aligns the table
+ * when it places the module (linked at 271b:0005), inserting ONE pad byte before
+ * it; the OBJ does not carry that byte, so tank_dies shows it as 1 expected diff
+ * and every later function sits 1 lower in the OBJ than its (EXE - 5) address.
  *
  * verify:
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:03b5 0x72 0x0
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0427 0x7c 0x72
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:04a3 0x6b 0xee
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:050e 0x35 0x159
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0543 0x1f0 0x18e
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x37e
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:081b 0x69 0x466
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0884 0x59 0x4cf
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0005 0x3b0 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:03b5 0x72 0x3af
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0427 0x7c 0x421
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:04a3 0x6b 0x49d
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:050e 0x35 0x508
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0543 0x1f0 0x53d
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x72d
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:081b 0x69 0x815
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0884 0x59 0x87e
  */
 
 extern int   cfg_sound;             /* 0xef46 */
@@ -52,13 +57,176 @@ extern void  hit_tank();             /* 3912:04b2 : (p, damage, hurt) */
 extern void  walk_disc();            /* 3c70:09ca : (x, y, radius, fn) */
 extern void  mark_dirt_radius();     /* 162c:0078 : (x, radius) */
 extern double sin(), cos(), sqrt();  /* Borland RTL */
-void walk_line();                    /* defined below; called by death_static_ball */
+
+/* tank_dies callees (all library/other-segment; relocations masked) */
+extern void  draw_text();            /* 4589:0684 */
+extern void  award_kill();           /* 3098:0263 */
+extern void  say_die_comment();      /* 1144:0315 */
+extern void  draw_tank();            /* 3912:0007 */
+extern void  player_damage();        /* 2a16:0fe8 */
+extern void  erase_tank();           /* 3912:015d */
+extern void  beep();                 /* 4571:0007 */
+extern void  explode();              /* 3d1e:015a */
+extern void  funky_explode();        /* 1dce:01b4 */
+extern void  dirt_charge_hit();      /* 15a0:0081 */
+extern void  death_flames();         /* 1d4f:0258 */
+extern void  death_melt();           /* 252c:00c9 */
+extern void  fuzzy_blast_death();    /* 3451:016f */
+extern int   player_shield_percent();/* 2a16:121f */
+extern void  draw_shield();          /* 3912:091b */
+extern void  death_star_burst();     /* 3be7:000f */
+extern void  settle_dirt();          /* 162c:0238 */
+extern void  erase_player_bar();     /* 2ef5:0742 */
+extern void  (*g_draw_label)();      /* 0xef14 : (col, row, ?, ?, ?) */
+extern int   g_death_phase;          /* 0x5188 */
+extern int   g_label_col;            /* 0x518e */
+extern int   g_bar_x1;               /* 0xe9de */
+extern int   g_bar_x0;               /* 0xe9dc */
+extern int   g_label_pal;            /* 0xef28 */
+extern int   g_kill_y;               /* 0x5184 */
+extern int   g_kill_x;               /* 0x5182 */
+extern int   g_num_players;          /* 0x5118 */
+extern int   g_no_repeat_death;      /* 0x50d8 */
+extern int   g_boom_a;               /* 0x1242 */
+extern int   g_boom_b;               /* 0x1276 */
+extern int   g_boom_c;               /* 0x12aa */
+extern struct player *g_death_tank;  /* 0xdd58 (far) */
+extern int   g_show_bars2;           /* 0x5142 */
+extern int   g_bar_base0;            /* 0xe9d6 */
+extern int   g_bar_base1;            /* 0xe9da */
+extern int   g_bar_base2;            /* 0xe9ea */
+extern int   g_bar_base3;            /* 0xe9ee */
+
+void death_siren();                  /* defined below */
+void death_static_ball();            /* defined below */
+void walk_line();                    /* defined below */
+void tank_fly_apart();               /* defined below */
 
 struct player {
     char _a[0x0e];
     int  x;             /* +0x0e */
     int  y;             /* +0x10 */
+    char _b[0x06];
+    int  field_18;      /* +0x18 */
+    int  color;         /* +0x1a */
+    char _d[0x06];
+    int  field_22;      /* +0x22 */
+    char _e[0x7c];
+    int  field_a0;      /* +0xa0 */
+    char _f[0x14];
+    char *name;         /* +0xb6 (far: off +0xb6, seg +0xb8) */
 };
+
+/* tank_dies (271b:0005): run the death sequence for a destroyed tank -- draw its
+ * name label and award the kill, then pick one of a dozen random death effects,
+ * and finally redraw the scoreboard bars. */
+void tank_dies(p)
+struct player *p;
+{
+    int tx, ty;
+    int death_type;
+    struct player *q;
+    int pi;
+
+    if (g_death_phase == 0 || g_death_phase == 2) {
+        (*g_draw_label)(g_bar_x0, g_label_col, g_bar_x1 - 1,
+                        g_label_col + 0xb, g_label_pal);
+        set_draw_color(p->color);
+        draw_text(g_bar_x0, g_label_col, p->name);
+    }
+    award_kill(g_kill_x, g_kill_y, p);
+    if (g_num_players > 1 || p->field_22 != 0)
+        say_die_comment(p);
+    tx = p->x;
+    ty = p->y;
+    p->field_18 = 0;
+    q = p;
+    draw_tank(q, 1, 0);
+    player_damage(p, 0, 1);
+    mark_dirt_radius(tx, 0x10);
+    do {
+        death_type = random_below(0xb);
+    } while (g_no_repeat_death != 0 && death_type == 8);
+    switch (death_type) {
+    case 0:
+        death_siren(p->color);
+        erase_tank(p);
+        beep(0x64, 0xa);
+        break;
+    case 1:
+        death_siren(p->color);
+        explode(tx, ty, g_boom_a, 1);
+        erase_tank(p);
+        break;
+    case 2:
+        death_siren(p->color);
+        explode(tx, ty, g_boom_a, 0);
+        delay(0x64);
+        explode(tx, ty, g_boom_b, 1);
+        erase_tank(p);
+        break;
+    case 3:
+        death_siren(p->color);
+        explode(tx, ty, g_boom_a, 0);
+        delay(0x64);
+        explode(tx, ty, g_boom_b, 0);
+        delay(0x64);
+        explode(tx, ty, g_boom_c, 1);
+        erase_tank(p);
+        break;
+    case 4:
+        death_siren(p->color);
+        funky_explode(tx, ty, -1);
+        erase_tank(p);
+        break;
+    case 5:
+        death_siren(p->color);
+        death_static_ball(tx, ty);
+        erase_tank(p);
+        break;
+    case 6:
+        g_death_tank = p;
+        dirt_charge_hit(tx, ty);
+        g_death_tank = 0;
+        break;
+    case 7:
+        erase_tank(p);
+        death_flames(p->x, p->y);
+        break;
+    case 8:
+        death_melt(p);
+        break;
+    case 9:
+        fuzzy_blast_death(tx, ty);
+        erase_tank(p);
+        break;
+    case 10:
+        if (player_shield_percent(p))
+            draw_shield(p, 1);
+        tank_fly_apart(p);
+        break;
+    case 11:
+        death_star_burst(tx, ty);
+        erase_tank(p);
+        break;
+    }
+    settle_dirt();
+    if (g_death_phase == 1) {
+        pi = p->field_a0;
+        erase_player_bar(pi * 6 + g_bar_base0, g_label_col + 1,
+                         pi * 6 + g_bar_base0 + 5, g_label_col + 0xa, pi);
+        (*g_draw_label)(pi * 0xb + g_bar_base1, g_label_col,
+                        (pi + 1) * 0xb + g_bar_base1 - 1, g_label_col + 0xb,
+                        g_label_pal);
+        if (g_show_bars2 != 0) {
+            erase_player_bar(pi * 6 + g_bar_base2, g_label_col + 0xd,
+                             pi * 6 + g_bar_base2 + 5, g_label_col + 0x16, pi);
+            erase_player_bar(pi * 6 + g_bar_base3, g_label_col + 0xd,
+                             pi * 6 + g_bar_base3 + 5, g_label_col + 0x16, pi);
+        }
+    }
+    return;
+}
 
 /* death_siren (271b:03b5): cycle the dying tank's eight colours 40 times with a
  * rising 1000..4000 Hz tone (or a short delay when sound is off). */
