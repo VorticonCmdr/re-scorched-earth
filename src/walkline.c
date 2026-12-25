@@ -13,9 +13,10 @@
  *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0427 0x7c 0x72
  *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:04a3 0x6b 0xee
  *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:050e 0x35 0x159
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x18e
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:081b 0x69 0x276
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0884 0x59 0x2df
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0543 0x1f0 0x18e
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x37e
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:081b 0x69 0x466
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0884 0x59 0x4cf
  */
 
 extern int   cfg_sound;             /* 0xef46 */
@@ -41,6 +42,17 @@ extern unsigned char *grab_tank_pixels();  /* 39d4:0177 : (p, &count) -> far buf
 extern void  scatter_tank_pixels();  /* 27d2:0392 : (x, y, buf, count, 0) */
 extern void  crumble_pixels();       /* 27d2:004a : (x, y, buf, count) */
 extern void  free();                 /* 0:164f */
+extern void  set_draw_color();       /* 3ea1:028f */
+extern void  set_explosion_ramp();   /* 456b:0005 : (color, 63, 45, 20) */
+extern void  offset_to_screen();     /* 3dcc:00a1 : (cx, cy, dx, dy, &sx, &sy) */
+extern void  kb_poll_scan();         /* 21e6:0220 */
+extern int   next_living_player();   /* 2a16:1648 : (&pos, &p) */
+extern double distance_squared();    /* 3c70:002b : (x0, y0, x1, y1) */
+extern void  hit_tank();             /* 3912:04b2 : (p, damage, hurt) */
+extern void  walk_disc();            /* 3c70:09ca : (x, y, radius, fn) */
+extern void  mark_dirt_radius();     /* 162c:0078 : (x, radius) */
+extern double sin(), cos(), sqrt();  /* Borland RTL */
+void walk_line();                    /* defined below; called by death_static_ball */
 
 struct player {
     char _a[0x0e];
@@ -114,6 +126,57 @@ int x, y;
 {
     if ((*g_get_pixel)(x, y) == g_ball_color)
         restore_sky_pixel(x, y);
+    return;
+}
+
+/* death_static_ball (271b:0543): a crackling ball of radius 45..104 grows from
+ * the dead tank in colour-250, drawing rings with static_ball_mirror, then does
+ * 20 damage to every living tank inside it, and finally erases itself. */
+void death_static_ball(x, y)
+int x, y;
+{
+    int pos;
+    struct player *p;
+    int step;
+    int radius;
+    int max_radius;
+    int deg;
+
+    pos = 0;
+    max_radius = random_below(60) + 45;
+    deg = 0;
+    g_ball_color = 250;
+    set_draw_color(g_ball_color);
+    set_explosion_ramp(g_ball_color, 0x3f, 0x2d, 0x14);
+    g_ball_cx = x;
+    g_ball_cy = y;
+    for (radius = 5; radius < max_radius; radius += 2) {
+        int sx, sy;
+        double angle;
+
+        for (step = 0; step < 4; step++) {
+            angle = (double)deg * 0.017453293;
+            offset_to_screen(0, 0, (int)(radius * sin(angle)),
+                             (int)(radius * cos(angle)), &sx, &sy);
+            deg += random_below(30);
+            if (deg > 90)
+                deg -= 90;
+            if (cfg_sound)
+                sound(10000);
+            walk_line(0, 0, sx, sy, static_ball_mirror);
+            if (cfg_sound)
+                nosound();
+        }
+        kb_poll_scan();
+    }
+    while (next_living_player(&pos, &p)) {
+        if (p->x != x || p->y != y) {
+            if (sqrt(distance_squared(x, y, p->x, p->y)) < max_radius)
+                hit_tank(p, 0x14, 1);
+        }
+    }
+    walk_disc(x, y, max_radius, static_ball_erase_pixel);
+    mark_dirt_radius(x, max_radius);
     return;
 }
 
