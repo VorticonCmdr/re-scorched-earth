@@ -169,7 +169,7 @@ def type_info(o, x):
 
 def check(only, verbose):
     syms = symbols(); addrs = sorted(syms)
-    good = {}; bad = []; missing = []; names = set()
+    good = {}; bad = []; missing = []; names = set(); dup = []
     for m, p in modules():
         name = os.path.splitext(os.path.basename(p))[0]
         if only and name not in only:
@@ -186,11 +186,17 @@ def check(only, verbose):
         for n, a, b, si in fs:
             pat, calls = pattern(o, si, a, b)
             hits.append(([h.start() for h in re.finditer(b"(?=" + pat + b")", IMG, re.S) if h.start() in syms], calls))
+        # An inline virtual function lies in a segment of its own, and the linker
+        # keeps the copy of only one module: take a place of the right length.
+        virtual = lambda si: o.segs[si]["name"].startswith("@")
         # one module lies in one place: prefer the matches nearest the biggest unique one
         uniq = [(b - a, h[0]) for (n, a, b, si), (h, c) in zip(fs, hits) if len(h) == 1]
         ref = max(uniq)[1] if uniq else None
         where = {}
         for (n, a, b, si), (h, c) in zip(fs, hits):
+            if virtual(si):
+                h = [x for x in h if next((q for q in addrs if q > x), 0) - x == b - a
+                     or type_info(o, x + b - a)] or h
             named = [x for x in h if syms[x][1] == n]
             if named:
                 where[n] = named[0]
@@ -218,7 +224,7 @@ def check(only, verbose):
                 if b - a > nx - x and p.endswith(".cpp") and b == o.segs[si]["length"]:
                     # static constructors and destructors have no public name in the OBJ
                     end = x + b - a; inner = [q for q in addrs if x < q < end]
-                    if end in syms or type_info(o, end):
+                    if end in syms or type_info(o, end) or owns_table(end, next(q for q in addrs if q > end)):
                         b = a + nx - x
                         for y, z in zip(inner, inner[1:] + [end]):
                             good[y] = (name, syms[y][1], z - y)
@@ -236,12 +242,24 @@ def check(only, verbose):
                     note = "then word alignment of the next assembler segment"
                 else:
                     gap = IMG[x + b - a:nx]
+                    if virtual(si) and not err:     # type information of a class that only the
+                        dup.append((x, name, n, len(gap), gap))  # module with the kept copy has
+                        continue
                     err = err or "original goes on for %d bytes: %s" % (len(gap), gap[:12].hex())
             if err:
                 bad.append((name, n, err)); continue
+            if x in good and virtual(si):
+                continue
             good[x] = (name, n, b - a)
             if verbose:
                 print("ok  %-13s %-32s %s %5d %s" % (name, n, syms[x][0], b - a, note))
+    for x, name, n, k, gap in dup:
+        if x in good:
+            continue                # the kept copy is checked in full in its own module
+        if only:
+            print("DUP %-13s %-32s not counted: %d more bytes in the original" % (name, n, k))
+        else:
+            bad.append((name, n, "original goes on for %d bytes: %s" % (k, gap[:12].hex())))
     for t in bad:
         print("BAD %-13s %-32s %s" % t)
     for n in missing:

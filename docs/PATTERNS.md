@@ -740,3 +740,20 @@ were the last entries, and all three were source errors. Add a row with columns
 - "A `dword` constant is a `float` global": it can be a plain literal. See pattern 11.
 - "`register` declaration order sets `si` and `di`": two matched functions disagree. See
   pattern 5.
+
+- **A nested inline call loads its argument in words.** `b[x][y >> 3] & bit(y & 7)`, with
+  `inline int bit(int n) { return 1 << n; }`, gives `mov cx,[y]; mov dx,7; and cl,dl`. The direct
+  `1 << (y & 7)` gives `mov cl,[y]; and cl,7`. The nested call also gives the outer inline
+  function its parameter slots, and `or ax,ax` instead of `test`. Example: `draw_sky_pixel`.
+- **`if (e == 2) ; else switch ...`** (or `goto` to the end) gives `jmp end` where a `return` in
+  the last block gives `pop bp; retf`. Example: `hostile_sky_event`.
+- **`again: ...; if (a != 0 && b == 5) goto again;`** gives `je out; jne out; jmp again`;
+  a `do ... while` gives `je out; je again`. Example: `setup_sky`.
+- **An array of 3-byte colours is `unsigned char t[][3]`.** With `-a` a struct of three chars is
+  4 bytes. Example: `set_shadow_color`.
+- **`a[n-1][1] + ...` as `mov ax,a; add ax,2; add bx,ax; mov ax,[bx]`** is a two-dimensional
+  `int a[][2]`, not an array of structs `{x, y}` (always `mov ax,[bx+disp]`). A 2D array can give
+  both forms in one function. Example: `shop_create_dialog`.
+- **Order of the temporaries' destructors:** `f(p) * 10 / m` and `(f(p) * 10) / m` destroy them in
+  a different order. Try parentheses when only the slots of the destructor calls differ.
+  Example: `shop_draw_interest_bar`.

@@ -26,6 +26,24 @@ int operator<(const BigInt &a, const BigInt &b);        /* 1af7:25c9 */
 int operator>(const BigInt &a, const BigInt &b);        /* 1af7:26d0 */
 int to_int(const BigInt &a);                            /* 1af7:27d8 */
 char *bigint_to_string(const BigInt &a);                /* 1aa8:003b */
+extern "C" int memcmp(const void *a, const void *b, unsigned n);
+
+inline int operator==(const BigInt &a, const BigInt &b)
+{
+    return a.d->size == b.d->size
+        && memcmp(a.d->digit, b.d->digit, a.d->size * 2) == 0;
+}
+
+inline int operator!=(const BigInt &a, const BigInt &b)
+{
+    return a.d->size != b.d->size
+        || memcmp(a.d->digit, b.d->digit, a.d->size * 2) != 0;
+}
+
+inline int operator>=(const BigInt &a, const BigInt &b)
+{
+    return !(a < b);
+}
 
 /* Inline, but they need a temporary object, so they are compiled out of line.
  * Every module that uses one gets its exception table; the linker keeps one
