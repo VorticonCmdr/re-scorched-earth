@@ -29,26 +29,31 @@ struct player {
     char _a1[0x28 - 0x1c];
     int  f28;                 /* +0x28 */
     int  f2a;                 /* +0x2a: contact-trigger armed flag */
-    char _b[0x96 - 0x2c];
+    int  f2c;                 /* +0x2c: shield-engage threshold */
+    char _b[0x96 - 0x2e];
     int  f96;                 /* +0x96 */
     char _c1[0x9a - 0x98];
     int  f9a;                 /* +0x9a: guidance-item group base */
     char _c2[0xb2 - 0x9c];
     int far *inv;             /* +0xb2: per-item owned counts */
-    char _d[0xc6 - 0xb6];
+    char far *name;           /* +0xb6: player name string */
+    char _d[0xc6 - 0xba];
     struct shield far *fc6;   /* +0xc6 */
 };
 
 /* control-panel dialog records */
 struct cp_item {
-    char _a[0x0e];
+    char _a0[0x0c];
+    int  f0c;                 /* +0x0c */
     int  value;               /* +0x0e */
-    char _b[0x1e - 0x10];
+    char _b0[0x16 - 0x10];
+    char far *f16;            /* +0x16: edit-field text pointer */
+    char _b1[0x1e - 0x1a];
     int far *f1e;             /* +0x1e: far ptr to the widget's x-offset table */
     char _c[0x48 - 0x22];
     int  f48;                 /* +0x48 */
     int  f4a;                 /* +0x4a */
-    char _d[0x4e - 0x4c];
+    int  f4c;                 /* +0x4c */
     int  f4e;                 /* +0x4e */
     int  f50;                 /* +0x50 */
 };
@@ -56,7 +61,12 @@ struct cp_win {
     int  x;                   /* +0x00 */
     int  y;                   /* +0x02 */
     int  x2;                  /* +0x04 */
-    char _a[0x20 - 6];
+    char _a0[0x0c - 6];
+    int  f0c;                 /* +0x0c */
+    char _a1[0x14 - 0x0e];
+    void (far *on_draw)();    /* +0x14 */
+    void (far *on_change)();  /* +0x18 */
+    char _a2[0x20 - 0x1c];
     struct cp_item far *items[1];  /* +0x20 */
 };
 
@@ -280,6 +290,123 @@ int which;
         return 2;
     }
     return 0;
+}
+
+/* --- tank_control_panel (27a8:0930) externs --- */
+extern int  g_panel_geom_dirty;    /* 0x1c1a */
+extern int  g_shield_count;        /* 0x61e4 */
+extern int  g_widoff_a[];          /* 0x1be6 */
+extern int  g_widoff_b[];          /* 0x1bfe */
+extern char far *g_lbl_move;       /* 0x2284 */
+extern int  g_wid_x40;             /* 0xce40 */
+extern int  g_wid_x48;             /* 0xce48 */
+extern int  g_wid_x4a;             /* 0xce4a */
+extern int  g_wid_shield_btn;      /* 0xce3a */
+extern char far *g_s2390, *g_s227c, *g_s2038, *g_s2330, *g_s2334,
+               *g_s2338, *g_s2220, *g_s2394, *g_s228c;
+extern char g_buf1c29[], g_buf1c2c[], g_buf1c33[], g_buf1c35[],
+            g_buf1c3c[], g_buf1c3f[], g_buf1c42[];
+extern int  text_width();          /* 4589:0b87 */
+extern void panel_backdrop();      /* 456b:0005 */
+extern struct cp_win far *tk_open();  /* 3f19:00e2 */
+extern int  tk_add_label();        /* 3f19:2577 */
+extern int  tk_add_button();       /* 3f19:26c2 */
+extern int  tk_add_toggle();       /* 3f19:2f39 */
+extern int  tk_add_edit();         /* 3f19:30be */
+extern int  tk_add_slider();       /* 3f19:3dfa */
+extern void tk_set_font();         /* 3f19:36db */
+extern void tk_show();             /* 3f19:2c62 */
+extern void tk_run();              /* 3f19:045d */
+extern void tk_free();             /* 3f19:024c */
+extern void control_panel_draw();  /* 27a8:023e (not yet reconstructed) */
+extern int  str_to_int();          /* 0:3f49 */
+extern void tk_default();          /* 3f19:17d0 (passed by far address) */
+
+/* tank_control_panel (27a8:0930): build and run the main tank control-panel
+ * dialog (power/angle widgets, battery/fuel/parachute/trigger buttons, the
+ * guidance and shield sliders, the shield-engage threshold edit), then apply
+ * the threshold edit value and redraw.  Plain C (pattern 15). */
+void tank_control_panel()
+{
+    struct cp_win far *win;
+    int label1, label2;
+    struct cp_win far *w_a, *w_b, *w_c;
+    char far *s;
+
+    g_shield_anim = 1;
+    if (g_panel_geom_dirty != 0) {
+        int w, j;
+
+        w = text_width(g_lbl_move) - 0x17;
+        g_panel_geom_dirty = 0;
+        for (j = 1; j <= g_guidance_base; j++)
+            g_widoff_a[j] += w;
+        for (j = 1; j <= g_shield_count; j++)
+            g_widoff_b[j] += w;
+    }
+    g_control_panel_active = 1;
+    panel_backdrop(0xa0, 0x14, 0x3c, 0x14);
+    win = tk_open(0x1e, 0x32, 0xb4, 0x8e);
+    g_panel_win = win;
+    w_a = win; w_a->on_draw = control_panel_draw;
+    w_b = win; w_b->f0c = 1;
+    w_c = win; w_c->on_change = control_panel_after_action;
+    panel_update_guidance_stops();
+    if (g_panel_mode != 0) {
+        label1 = tk_add_label(win, 0, 5, g_current_player->name, tk_default);
+        label2 = tk_add_label(win, 0, 0x13, g_s2390, tk_default);
+    } else {
+        g_wid_x40 = tk_add_label(win, 6, 5, g_s227c, tk_default);
+        win->items[g_wid_x40]->f50 = win->items[g_wid_x40]->f4c + 5;
+        g_wid_x4a = tk_add_button(win, 6, 0x13, g_s2038,
+                                  panel_battery_enabled, 1, control_panel_action);
+        win->items[g_wid_x4a]->f50 += 5;
+        win->items[g_wid_x4a]->f4c += text_width(g_buf1c29) + 0xa;
+    }
+    sprintf(g_text_buf, g_buf1c2c, g_s2330,
+            g_current_player->inv[g_item_parachute]);
+    g_wid_parachute = tk_add_button(win, 6, 0x22, g_text_buf,
+                                    panel_parachute_enabled, 2, control_panel_action);
+    win->items[g_wid_parachute]->f50 += 5;
+    win->items[g_wid_parachute]->f4c += text_width(g_buf1c33) * 2
+                                        + text_width(g_s2220) + 5;
+    sprintf(g_text_buf, g_buf1c35, g_s2334,
+            g_current_player->inv[g_item_contact_trigger]);
+    g_wid_trigger = tk_add_toggle(win, 0x5f, 0x59, g_text_buf,
+                                  panel_trigger_enabled, g_current_player->f2a);
+    sprintf(g_text_buf, g_buf1c3c, g_current_player->f2c);
+    g_wid_pchute_icon = tk_add_edit(win, 0xb5, 0x22, 0, 0,
+                                    panel_threshold_enabled, g_text_buf,
+                                    key_is_digit, 3);
+    win->items[g_wid_pchute_icon]->f0c = 0x76;
+    tk_add_label(win, 6, 0x59, g_s2338, panel_guidance_enabled);
+    g_wid_guidance = tk_add_slider(win, g_guidance_base + 1, g_widoff_a, 0x72,
+                                   panel_guidance_enabled,
+                                   g_current_player->f9a - g_item_no_guidance,
+                                   g_s2338);
+    win->items[g_wid_guidance]->f4a -= 0x11;
+    g_wid_shield = tk_add_slider(win, g_shield_count + 1, g_widoff_b, 0x4c,
+                                 tk_default, g_current_shield->id, g_buf1c3f);
+    win->items[g_wid_shield]->f4a -= 0x11;
+    g_wid_shield_btn = tk_add_button(win, 6, 0x30, g_s2394,
+                                     panel_shield_can_engage, 4, control_panel_action);
+    g_wid_x48 = tk_add_button(win, 6, 0x7f, g_s228c,
+                              panel_fuel_enabled, 3, control_panel_action);
+    win->items[g_wid_x48]->f50 += 5;
+    win->items[g_wid_x48]->f4c += text_width(g_buf1c42) + 0xa;
+    tk_set_font(win, 0xa);
+    if (g_panel_mode != 0) {
+        tk_show(win, label1);
+        tk_show(win, label2);
+    }
+    tk_run(win, 1);
+    s = win->items[g_wid_pchute_icon]->f16;
+    g_current_player->f2c = str_to_int(s);
+    tk_free(win);
+    redraw_main();
+    g_control_panel_active = 0;
+    g_shield_anim = 0;
+    return;
 }
 
 /* toggle_contact_trigger (27a8:0e45): flip the contact-trigger armed flag.  If

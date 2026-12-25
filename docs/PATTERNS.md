@@ -556,6 +556,55 @@ tk_fill(scr, 0, 0, g_screen_right, g_screen_bottom);
 A far pointer that is loaded and stored again unchanged is a second pointer variable.
 The compiler did not invent it.
 
+### 16. A far address pushed as two immediates is a name, not a value
+
+When a call pushes a fixed `seg:off` pair as two immediates, e.g.
+
+```asm
+0a23  68193f        push 0x3f19       ; segment
+0a26  68d017        push 0x17d0       ; offset   -> the far ADDRESS 3f19:17d0
+```
+
+the argument is the **address** of a function or object (a toolkit default,
+sentinel, or callback), so declare it `extern void name();` and pass it by name
+(`tk_add_label(win, x, y, str, tk_default)`). Both words are fixups, so `cmpfn`
+masks them; you only have to produce the two-word push.
+
+Declaring it `extern int name;` instead makes the compiler push the *value*
+`push word[name]` -- one word, not two. That is 2 bytes short at every use and
+cascades through the rest of the function. Confirmed in `tank_control_panel`
+(`27a8:0930`): `tk_default` (`3f19:17d0`), used in several `tk_add_*` calls, took
+the whole body from 724 diffs to 2 once it was a function, not an int.
+
+### 17. Two branches that merge into common code
+
+A `jcc` to an `else` whose true-arm `jmp` lands *inside* the else block means the
+two arms **merge**: only the differing head of each arm is in the `if`/`else`,
+and the shared tail runs for both paths. Do not duplicate the tail into both arms.
+
+```asm
+0a21  je   0xa72          ; else
+...   (true arm: name + status labels)
+0a6f  e9 af00  jmp 0xb21  ; jumps INTO the else block, not past it
+0a72: (else arm: first widgets, falls through to 0xb21)
+0b21: (common tail: both panels run this)
+```
+
+```c
+if (g_panel_mode != 0) {        /* true-arm head only */
+    label1 = tk_add_label(...);
+    label2 = tk_add_label(...);
+} else {                        /* else-arm head only  */
+    g_wid_x40 = tk_add_label(...);
+    ...battery widgets...
+}
+/* common tail, unindented -- both panels */
+sprintf(...); tk_add_button(...parachute...); ...
+```
+
+Confirmed in `tank_control_panel`. The tell is the true-arm `jmp` target being an
+address *below* the end of the else block.
+
 ## Differences that are not source errors
 
 | What you see | Reason |
