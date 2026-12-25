@@ -3,18 +3,24 @@
  *     BCC -c -ml -N -v walkline.c      (-N on; DOS name WALKLINE.C)
  *
  * Segment 271b is the tank-death effects module.  Reconstructed here, in
- * segment order: static_ball_pixel (0427), static_ball_mirror (04a3),
- * static_ball_erase_pixel (050e), walk_line (0733).  (death_static_ball at 0543
- * sits between erase and walk_line in the EXE but is not yet done, so walk_line's
- * OBJ offset carries the gap -- compare it at EXE 0733 with objoff 0x11c.)
+ * segment order: death_siren (03b5), static_ball_pixel (0427),
+ * static_ball_mirror (04a3), static_ball_erase_pixel (050e), walk_line (0733).
+ * Gaps (tank_dies 0005, death_static_ball 0543, tank_fly_apart 081b, ...) are not
+ * yet done, so the later functions' OBJ offsets carry those gaps.
  *
  * verify:
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0427 0x7c 0x0
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:04a3 0x6b 0x7c
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:050e 0x35 0xe7
- *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x11c
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:03b5 0x72 0x0
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0427 0x7c 0x72
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:04a3 0x6b 0xee
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:050e 0x35 0x159
+ *   python3 tools/cmpfn.py toolchain/dos/WORK/WALKLINE.OBJ WALKLINE_TEXT 271b:0733 0xe8 0x18e
  */
 
+extern int   cfg_sound;             /* 0xef46 */
+extern int   (*g_palette_set_block)();  /* 0xef00 : (first, count) */
+extern void  sound();               /* 0:a281 */
+extern void  delay();               /* 0:9af6 */
+extern void  nosound();             /* 4571:0168 */
 extern int   g_field_left;          /* 0xef42 */
 extern int   g_field_right;         /* 0xef3c */
 extern int   g_field_top;           /* 0xef40 */
@@ -27,6 +33,34 @@ extern int   random_below();        /* 2bf9:048b */
 extern int   (*g_get_pixel)();      /* 0xeef8 */
 extern void  (*g_put_pixel)();      /* 0xeef4 */
 extern void  restore_sky_pixel();   /* 32c2:1519 */
+extern int   (*g_palette_rotate)();  /* 0xef04 : (first, count) */
+
+/* death_siren (271b:03b5): cycle the dying tank's eight colours 40 times with a
+ * rising 1000..4000 Hz tone (or a short delay when sound is off). */
+void death_siren(color)
+int color;
+{
+    int c;
+    int freq;
+    int i;
+
+    freq = 1000;
+    for (i = 0; i < 40; i++) {
+        freq += 200;
+        if (freq > 4000)
+            freq = 1000;
+        c = color;
+        (*g_palette_set_block)(c, 8);
+        (*g_palette_rotate)(c, 8);
+        if (cfg_sound)
+            sound(freq);
+        else
+            delay(5);
+    }
+    if (cfg_sound)
+        nosound();
+    return;
+}
 
 /* static_ball_pixel (271b:0427): plot one crackle pixel (1 time in 4), following
  * wrap-around walls, clipped to the playing field. */
