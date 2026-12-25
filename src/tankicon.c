@@ -64,3 +64,224 @@ int x, y, color;
     bx_coord = (req->base_x + x) + cos(d) * req->barrel_len;
     return tank_icon_draw_line(req->base_x + x, req->base_y + y, bx_coord, by_coord);
 }
+
+struct player {
+    int  type;              /* +0x00 */
+    int  barrel_len;        /* +0x02 */
+    int  base_x;            /* +0x04 : turret base, relative to the tank */
+    int  base_y;            /* +0x06 */
+    char _p08[6];
+    int  x, y;              /* +0x0e */
+    int  tip_x, tip_y;      /* +0x12 : end of the barrel */
+    char _p16[4];
+    int  color;             /* +0x1a */
+    char _p1c[0x78];
+    int  facing;            /* +0x94 : 1 or -1 (mirrored) */
+    char _p96[0x0a];
+    int  index;             /* +0xa0 */
+};
+struct pixel { int x, y, color; };
+
+extern int  *g_barrel_pixels;           /* 0xee5a: x, y, colour */
+extern int  g_barrel_pixel_count;       /* 0xee5e */
+extern int  (*g_outline_fn)();          /* 0xee60 */
+extern int  g_field_left, g_field_right, g_field_top, g_field_bottom;
+extern int  g_walls_wrap;               /* 0x510e */
+extern int  (*g_get_pixel)();           /* 0xeef8 */
+extern struct pixel *buf_alloc();       /* 0:1e97 */
+extern void walk_line();                /* 0x171b:0733 */
+extern void draw_sky_pixel();           /* 0x32c2:1519 */
+void draw_tank_shape();
+
+/* tank_pixels_add_barrel (49d4:0121): walk_line callback */
+int tank_pixels_add_barrel(x, y)
+int x, y;
+{
+    g_barrel_pixels[g_barrel_pixel_count * 3] = x;
+    g_barrel_pixels[g_barrel_pixel_count * 3 + 1] = y;
+    g_barrel_pixels[g_barrel_pixel_count * 3 + 2] = 4;
+    g_barrel_pixel_count++;
+    return 1;
+}
+
+/* tank_pixel_list (49d4:0177): the pixels of a tank, barrel first, relative to
+ * its position.  Room for 20 barrel pixels; the caller frees the list. */
+struct pixel *tank_pixel_list(p, count)
+struct player *p;
+int *count;
+{
+    char *shape;
+    struct pixel *list, *q;
+    int i;
+    register int n;
+
+    shape = g_tank_shapes[p->type].pixels;
+    for (n = 0; *shape != 99; n++)
+        shape += 3;
+    n += 20;
+    list = buf_alloc(n * 3 * sizeof(int));
+    g_barrel_pixels = (int *)list;
+    g_barrel_pixel_count = 0;
+    walk_line(p->facing * p->base_x, p->base_y, p->tip_x - p->x, p->tip_y - p->y,
+              tank_pixels_add_barrel);
+    *count = n + g_barrel_pixel_count - 20;
+    shape = g_tank_shapes[p->type].pixels;
+    for (i = 0; n - 20 > i; i++) {
+        (list + g_barrel_pixel_count + i)->x = shape[0];
+        (list + g_barrel_pixel_count + i)->y = shape[1];
+        (list + g_barrel_pixel_count + i)->color = shape[2];
+        shape += 3;
+    }
+    if (p->facing == -1) {
+        for (q = list + g_barrel_pixel_count; n > 20; n--) {
+            q->x = -q->x;
+            q++;
+        }
+    }
+    n = *count;
+    q = list;
+    i = p->index * 8;
+    for (; n > 0; n--, q++)
+        q->color += i;
+    return list;
+}
+
+/* draw_tank_body (49d4:0335) */
+void draw_tank_body(p, erase)
+struct player *p;
+int erase;
+{
+    register int color;
+
+    if (erase != 0)
+        color = 0x78;
+    else
+        color = p->color;
+    draw_tank_shape(g_tank_shapes[p->type].pixels, color, p);
+    return;
+}
+
+/* put_pixel_wrap (49d4:037b): g_put_pixel with wrap-around walls */
+void put_pixel_wrap(x, y, color)
+register int x, y;
+int color;
+{
+    if (y < g_field_top || g_field_bottom < y)
+        return;
+    if (g_field_left <= x && x <= g_field_right)
+        (*g_put_pixel)(x, y, color);
+    else if (g_walls_wrap != 0) {
+        if (x < g_field_left)
+            x = g_field_right - (g_field_left - x - 1);
+        else
+            x = x - g_field_right + g_field_left - 1;
+        (*g_put_pixel)(x, y, color);
+    }
+}
+
+/* get_pixel_wrap (49d4:03f3): 255 outside */
+int get_pixel_wrap(x, y)
+register int x, y;
+{
+    if (y < g_field_top || g_field_bottom < y)
+        return 0xff;
+    if (g_field_left <= x && x <= g_field_right)
+        return (*g_get_pixel)(x, y);
+    if (g_walls_wrap != 0) {
+        if (x < g_field_left)
+            x = g_field_right - (g_field_left - x - 1);
+        else
+            x = x - g_field_right + g_field_left - 1;
+        return (*g_get_pixel)(x, y);
+    }
+    return 0xff;
+}
+
+/* draw_sky_pixel_wrap (49d4:0463) */
+void draw_sky_pixel_wrap(x, y)
+register int x, y;
+{
+    if (y < g_field_top || g_field_bottom < y)
+        return;
+    if (g_field_left <= x && x <= g_field_right) {
+        draw_sky_pixel(x, y);
+        return;
+    }
+    if (g_walls_wrap != 0) {
+        if (x < g_field_left)
+            x = g_field_right - (g_field_left - x - 1);
+        else
+            x = x - g_field_right + g_field_left - 1;
+        draw_sky_pixel(x, y);
+    }
+    return;
+}
+
+/* draw_tank_shape (49d4:04d9): colour 0x78 erases */
+void draw_tank_shape(shape, color, p)
+char *shape;
+int color;
+struct player *p;
+{
+    register int x, y;
+
+    x = p->x;
+    y = p->y;
+    if (color == 0x78) {
+        if (p->facing == 1) {
+            while (*shape != 99) {
+                draw_sky_pixel_wrap(shape[0] + x, shape[1] + y);
+                shape += 3;
+            }
+        } else {
+            while (*shape != 99) {
+                draw_sky_pixel_wrap(x - shape[0], shape[1] + y);
+                shape += 3;
+            }
+        }
+    } else {
+        if (p->facing == 1) {
+            while (*shape != 99) {
+                put_pixel_wrap(shape[0] + x, shape[1] + y, shape[2] + color);
+                shape += 3;
+            }
+        } else {
+            while (*shape != 99) {
+                put_pixel_wrap(x - shape[0], shape[1] + y, shape[2] + color);
+                shape += 3;
+            }
+        }
+    }
+    return;
+}
+
+/* outline_barrel_pixel (49d4:05e7): walk_line callback; the 4 neighbours */
+int outline_barrel_pixel(x, y)
+register int x, y;
+{
+    (*g_outline_fn)(x - 1, y);
+    (*g_outline_fn)(x + 1, y);
+    (*g_outline_fn)(x, y - 1);
+    (*g_outline_fn)(x, y + 1);
+    return 1;
+}
+
+/* walk_tank_outline (49d4:0636): fn for the 4 neighbours of every tank pixel */
+void walk_tank_outline(p, fn)
+struct player *p;
+int (*fn)();
+{
+    char *shape;
+
+    shape = g_tank_shapes[p->type].pixels;
+    while (*shape != 99) {
+        (*fn)(shape[0] * p->facing + p->x - 1, p->y + shape[1]);
+        (*fn)(shape[0] * p->facing + p->x + 1, p->y + shape[1]);
+        (*fn)(shape[0] * p->facing + p->x, p->y + shape[1] + 1);
+        (*fn)(shape[0] * p->facing + p->x, p->y + shape[1] - 1);
+        shape += 3;
+    }
+    g_outline_fn = fn;
+    walk_line(p->facing * p->base_x + p->x, p->y + p->base_y, p->tip_x, p->tip_y,
+              outline_barrel_pixel);
+}

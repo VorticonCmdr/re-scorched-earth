@@ -647,6 +647,15 @@ expanded although `-v` is on), ANSI parameter lists, file name `.cpp`.
 - **Consecutive floating-point statements** have no `fwait` between them, so
   `fstp a; fld a; fstp b; fwait` is `a = x; b = a;`. The chained form
   `b = a = x` gives `fst a; fstp b`.
+- **Inline function called with a plain variable**: `c = get(x, y); if (is_dirt(c))`
+  tests `c` itself (a register is possible); `is_dirt(get(x, y))` makes a
+  parameter slot on the stack. Example: `tunnel_pick_dir` (251b:03f1).
+- **Hidden FP temporary before `double dist`**: declare `dist` in the inner
+  block; function-level locals would come first. Examples: `sandhog_explode`,
+  `funky_side_blast`.
+- **FP load order**: `double_var * 10.0` loads the variable and then multiplies
+  by the float constant; `double_var * float_var` loads the float first. An
+  "extern float" with one use is usually a literal. Example: `tunnel_step`.
 - **Inline functions that need a temporary object** are compiled out of line.
   Each module that uses one gets the exception table at the end of its own code,
   while the linker keeps one copy of the body elsewhere. Example: the table after
