@@ -141,14 +141,14 @@ int panel_shield_can_engage()
     struct shield far *p;
 
     if (g_current_shield->fe < 0) {
-        if (g_current_player->f96 == 0)
-            return 0;
+        if (g_current_player->f96 != 0)
+            return 1;
     } else {
         p = g_current_player->fc6;
-        if (p == g_current_shield && g_current_player->f96 == p->f2)
-            return 0;
+        if (p != g_current_shield || g_current_player->f96 != p->f2)
+            return 1;
     }
-    return 1;
+    return 0;
 }
 
 /* panel_battery_enabled (27a8:00bc): owns a battery, outside Auto Defense. */
