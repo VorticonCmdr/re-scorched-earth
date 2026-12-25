@@ -110,16 +110,16 @@ struct player far *p;
     }
     mindist = 10000;
     for (si = 0; si < cfg_maxplayers; si++) {
-        if (p->unreachable[si] == 0 && g_players[si].alive != 0) {
-            if (XSIDE(p->x - g_impact_x) == XSIDE(g_players[si].x - g_impact_x)) {
-                int d1, d2;
-                d1 = g_impact_x - g_players[si].x;
-                if (abs(d1) < mindist) {
-                    best = &g_players[si];
-                    d2 = g_impact_x - g_players[si].x;
-                    mindist = abs(d2);
-                }
-            }
+        int d1, d2;
+        if (p->unreachable[si] != 0 || g_players[si].alive == 0)
+            continue;
+        if (XSIDE(p->x - g_impact_x) != XSIDE(g_players[si].x - g_impact_x))
+            continue;
+        d1 = g_impact_x - g_players[si].x;
+        if (abs(d1) < mindist) {
+            best = &g_players[si];
+            d2 = g_impact_x - g_players[si].x;
+            mindist = abs(d2);
         }
     }
     p->ai_target = best;
@@ -135,16 +135,16 @@ struct player far *p;
     return ai_correct_aim(p);
 }
 
-/* WIP (~370/574).  Logic is complete and byte-exact in every region EXCEPT the
- * nearest-tank scan's guard: the 1995 build threads the unreachable-check's skip
- * to REUSE the alive-check's `jmp continue` as a shared near trampoline
- * (`jne <that jmp>`), whereas BC4 4.0 emits `je proceed; jmp continue` (an extra
- * jmp, inverted sense).  Confirmed NOT reachable by source shape (&&, nested,
- * continue-guards, three-continue all identical) nor by -v on/off.  Same
- * jump-sharing/threading residual class that needs the original's exact patch
- * level; the ~370 diffs are this 3-byte layout change cascading through the
- * rest of the function (the tail -- set target, g_hit_player, ai_correct_aim --
- * matches instruction-for-instruction). */
+/* SOURCE-EXACT 1/574 (the 1 = forward far-call-opt 9a->90 on ai_correct_aim at
+ * 0x32e).  The former "shared-trampoline threading residual" WALL WAS DEBUNKED:
+ * it was source shape, not a compiler patch level.  Writing the scan guards as
+ * TWO `|| ... continue` early-exits --
+ *     if (p->unreachable[si] != 0 || g_players[si].alive == 0) continue;
+ *     if (XSIDE(p->x - g_impact_x) != XSIDE(g_players[si].x - g_impact_x)) continue;
+ * -- makes BC4 thread both skips onto the loop's single `jmp continue`
+ * trampoline (exactly the 1995 layout), where the previous nested positive `&&`
+ * form emitted a separate `je proceed; jmp continue`.  Went 370 -> 1.  Same
+ * lesson as [[jump-inversion-wall]]: `|| continue` guards, not a positive block. */
 
 /* ai_correct_aim (4b6b:033c): nudge the current shot after it lands.  If it flew
  * past the target (impact farther from us than the target), cut power; if it fell
