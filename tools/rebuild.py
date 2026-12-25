@@ -13,8 +13,8 @@ not ignored:
   * a far call to the same segment must be `90 0e e8 rel16` or `9a`->near form
     with the right target
   * `9b <ESC>` must be the matching `cd 34..3d`
-Relocated words are masked. Every module is built with -a (word
-alignment), which pads jump tables.
+Relocated words are masked. Every module is built with -a (word alignment),
+which pads jump tables, unless its build line says -a-.
 """
 import sys, os, re, struct, glob, shutil
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -34,7 +34,9 @@ def modules():
 def flags(path):
     m = re.search(r"BCC((?: -\S+)+)", open(path, encoding="latin1").read())
     f = m.group(1).split() if m else ["-c", "-ml", "-N", "-v"]
-    f = [x.rstrip(".") for x in f if x != "-a"] + ["-a"]
+    f = [x.rstrip(".") for x in f if x != "-a"]
+    if "-a-" not in f:
+        f.append("-a")
     return [x for x in f if not x.startswith(("-I", "-w"))] + ["-w-"]
 
 
@@ -79,6 +81,8 @@ def symbols():
     # code without an entry in the symbol file (reached only through a vector)
     out[(0x4b59 - 0x1000) * 16] = ("4b59:0000", "timer_isr")
     out[(0x31e6 - 0x1000) * 16 + 0x12e] = ("31e6:012e", "kb_isr")
+    # code behind the jump table of dialog_run
+    out[(0x4f19 - 0x1000) * 16 + 0x17d0] = ("4f19:17d0", "dialog_ok")
     return out
 
 
@@ -189,8 +193,9 @@ def check(only, verbose):
         # An inline virtual function lies in a segment of its own, and the linker
         # keeps the copy of only one module: take a place of the right length.
         virtual = lambda si: o.segs[si]["name"].startswith("@")
-        # one module lies in one place: prefer the matches nearest the biggest unique one
-        uniq = [(b - a, h[0]) for (n, a, b, si), (h, c) in zip(fs, hits) if len(h) == 1]
+        # one module lies in one place: identical functions belong where the biggest
+        # unique one puts them
+        uniq = [(b - a, h[0] - a) for (n, a, b, si), (h, c) in zip(fs, hits) if len(h) == 1 and not virtual(si)]
         ref = max(uniq)[1] if uniq else None
         where = {}
         for (n, a, b, si), (h, c) in zip(fs, hits):
@@ -203,7 +208,7 @@ def check(only, verbose):
             elif len(h) == 1:
                 where[n] = h[0]
             elif h and ref is not None:
-                where[n] = min(h, key=lambda x: abs(x - ref))
+                where[n] = min(h, key=lambda x: abs(x - ref - a))
         for (n, a, b, si), (h, calls) in zip(fs, hits):
             if n not in where:
                 bad.append((name, n, "code differs")); continue
@@ -250,6 +255,8 @@ def check(only, verbose):
                 bad.append((name, n, err)); continue
             if x in good and virtual(si):
                 continue
+            if x in good:
+                bad.append((name, n, "same place as %s" % good[x][1])); continue
             good[x] = (name, n, b - a)
             if verbose:
                 print("ok  %-13s %-32s %s %5d %s" % (name, n, syms[x][0], b - a, note))

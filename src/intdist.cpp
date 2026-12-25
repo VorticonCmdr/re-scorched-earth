@@ -52,7 +52,7 @@ extern void (*g_fill_rect)(int x1, int y1, int x2, int y2, int color);  /* 0xef1
 
 extern double sqrt(double x);
 extern int  next_living_player(int *pos, struct player **out);          /* 0x1a16:1648 */
-extern BigInt player_get_score(struct player *p);                       /* 0x1a16:0819 */
+extern arbint player_get_score(struct player *p);                       /* 0x1a16:0819 */
 extern char *player_type_name(struct player *p, int flag);              /* 0x1a16:1715 */
 extern void draw_tank_icon(struct player *p, int x, int y, int color);  /* 0x39d4:0007 */
 extern int  text_width(char *s);                                        /* 0x4589:0b87 */

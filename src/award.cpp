@@ -34,7 +34,7 @@ struct player {                 /* stride 0xca */
     char _pada6[6];
     int  rounds_won;            /* +0xac */
     char _padae[0x0c];
-    BigInt score;               /* +0xba */
+    arbint score;               /* +0xba */
     char _padbe[0xca - 0xbe];
 };
 struct team {                   /* stride 0x16 */
@@ -42,7 +42,7 @@ struct team {                   /* stride 0x16 */
     int  _p1;
     int  rounds_won;            /* +0x04 */
     char _p2[4];
-    BigInt score;               /* +0x0a */
+    arbint score;               /* +0x0a */
     char _p3[8];
 };
 

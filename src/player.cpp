@@ -65,10 +65,10 @@ extern int  cfg_sound;                  /* 0xef46 */
 extern int  (*g_get_pixel)(int x, int y);                       /* 0xeef8 */
 extern void (*g_fill_rect)(int x1, int y1, int x2, int y2, int color);  /* 0xef14 */
 
-extern void bigint_write(BigInt *n, FILE *f);                   /* 0x0aa8:039d */
-extern void bigint_read(BigInt *n, FILE *f);                    /* 0x0aa8:0413 */
+extern void bigint_write(arbint *n, FILE *f);                   /* 0x0aa8:039d */
+extern void bigint_read(arbint *n, FILE *f);                    /* 0x0aa8:0413 */
 extern void assert_failed(char *file, long line);               /* 0x1d0b:00da */
-extern BigInt player_get_cash(Player *p);                       /* 0x1089:0038 */
+extern arbint player_get_cash(Player *p);                       /* 0x1089:0038 */
 extern void set_all_player_palettes();                          /* 0x2014:1a52 */
 extern void award_damage(Player *shooter, Player *target, long amount, int hit_shield); /* 0x3098:0308 */
 extern void status_draw_power_bar(Player *p);                   /* 0x3249:0662 */
@@ -254,12 +254,12 @@ void player_use_fuel(Player *p, int amount)
 }
 
 /* player_get_score (3a16:0819): Greedy counts money and unused items */
-BigInt Player::get_score()
+arbint Player::get_score()
 {
     int i;
 
     if (cfg_scoring == 2) {
-        BigInt worth;
+        arbint worth;
 
         worth = player_get_cash(this);
         for (i = 1; i < g_item_count; i++)
@@ -600,7 +600,7 @@ char *player_type_name(Player *p, int reveal)
     if (p->computer_type == 0) {
         Player *q;
         int cursor = 0;
-        BigInt best = 0L;
+        arbint best = 0L;
 
         while (next_player(&cursor, &q) != 0)
             if (q->get_score() > best)

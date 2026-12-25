@@ -64,15 +64,15 @@ public:
     Player *target;                     /* +0xae */
     int  *inventory;                    /* +0xb2 */
     char *name;                         /* +0xb6 */
-    BigInt score;                       /* +0xba */
-    BigInt cash;                        /* +0xbe */
-    BigInt interest;                    /* +0xc2 */
+    arbint score;                       /* +0xba */
+    arbint cash;                        /* +0xbe */
+    arbint interest;                    /* +0xc2 */
     Shield *shield;                     /* +0xc6 */
 
     Player();                           /* 3a16:0005 */
     ~Player();                          /* 3a16:00a3 */
     Player &operator=(const Player &src);       /* 3a16:0146 */
-    BigInt get_score();                 /* 3a16:0819 */
+    arbint get_score();                 /* 3a16:0819 */
 };
 
 class Team {                            /* 0x16 bytes */
@@ -81,11 +81,11 @@ public:
     int  kind;                          /* +0x02: 2 = Corporate, 3 = Vicious */
     int  rounds;                        /* +0x04: rounds won */
     char *name;                         /* +0x06 */
-    BigInt score;                       /* +0x0a */
-    BigInt cash;                        /* +0x0e */
-    BigInt interest;                    /* +0x12 */
+    arbint score;                       /* +0x0a */
+    arbint cash;                        /* +0x0e */
+    arbint interest;                    /* +0x12 */
 
     Team();                             /* 4a4c:0961 */
     ~Team();                            /* 4a4c:09e2 */
-    BigInt get_score();                 /* 4a4c:0c02 */
+    arbint get_score();                 /* 4a4c:0c02 */
 };

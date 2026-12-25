@@ -24,7 +24,7 @@ Snippets are the original's own bytes, disassembled. `word ptr` is left out.
 0. **Is it C++?** If the prologue, right after the stack-check, does
    `mov ax,<seg>; mov bx,<off>; lcall 0, 0x2d25` (registering a cs:offset cleanup
    handler) and the body saves/restores `ss:[0x14]`, it is a **C++ function with
-   local class objects** (BigInt/Player etc., freed via a destructor call with a
+   local class objects** (arbint/Player etc., freed via a destructor call with a
    flags arg like `bigint_free(&o, 2)`). Write it as a `.cpp` file with the real
    class ([19](#19-c-modules)). The bytes just before the function are its
    exception table.
@@ -628,12 +628,12 @@ Confirmed in `choose_target`, `moron_buy`, `update_window_draw`,
 `dirt_charge_hit`, `shooter_aim`. Build with `-vi` (inline functions are
 expanded although `-v` is on), ANSI parameter lists, file name `.cpp`.
 
-- **Class objects**: `src/bigint.h` declares `BigInt`. Temporaries, destructor
+- **Class objects**: `src/bigint.h` declares `arbint`. Temporaries, destructor
   calls and the exception table then come out by themselves.
   `player_get_cash(p) > g_weapons[i].price` converts the `long` implicitly;
-  writing `BigInt(price)` gives other code.
+  writing `arbint(price)` gives other code.
 - **Member or friend**: `push ss` for an argument *before* the argument is
-  computed means a function taking `const BigInt &`. A member call pushes
+  computed means a function taking `const arbint &`. A member call pushes
   `this` afterwards.
 - **Inline functions leave a parameter slot.** `abs(x)` in C++ is an inline
   function in stdlib.h: the value is stored in a slot and read back before
@@ -696,7 +696,7 @@ expanded although `-v` is on), ANSI parameter lists, file name `.cpp`.
 - **Condition with temporaries**: `return a() < b ? x : y;` selects before the
   destructors run. If the 0/1 value is pushed over them, write
   `if (a() < b) return x; return y;`. Example: `player_type_name`.
-- **Class compared with a number**: write `t->cash < 0`, not `t->cash < BigInt(0)`;
+- **Class compared with a number**: write `t->cash < 0`, not `t->cash < arbint(0)`;
   the conversion pushes other registers. Example: `team_compare_rank`.
 - **`fwait` between `fstp x` and `fld x`**: the statement before was an `if`/`else`
   that assigns in both arms, not a ternary. Example: `solve_power`.
@@ -757,3 +757,36 @@ were the last entries, and all three were source errors. Add a row with columns
 - **Order of the temporaries' destructors:** `f(p) * 10 / m` and `(f(p) * 10) / m` destroy them in
   a different order. Try parentheses when only the slots of the destructor calls differ.
   Example: `shop_draw_interest_bar`.
+- **`default: break;` as the last case** gives `jmp end` at the default, while the breaks of the
+  other cases go past it. Example: `widget_draw`.
+- **Where a block variable is declared decides its place.** Declared for the whole loop body and
+  live across a call it stays on the stack; declared inside the inner `if` it goes to `dx`, and in
+  a function that uses `si` as scratch (`les si`) it can still get `si`. Declare it in the smallest
+  block that needs it. Examples: `slider_drag`, `computer_turn` (`d`), `ScannedMountain::draw` (`j`),
+  `bigint_divmod` (`int i` per loop leaves `di` to `ny`).
+- **Two equally used locals:** the one declared first gets the register. Examples: `dialog_run`
+  (`int code, more;`), `tank_say` (`int x, width, y;`), `save_config` (`int width, x;`).
+- **`if (button == i)`** gives `cmp [mem],si`; `if (i == button)` gives `cmp si,[mem]`.
+  Example: `dialog_dim_others`.
+- **`if (++n > limit)`** loads `n` through `ax`; `n++; if (n > limit)` gives `cmp di,[mem]`.
+  Examples: `cycle_shield`, `cycle_guidance`.
+- **Unpadded jump tables:** the module was compiled without `-a` (write `-a-` in the build line).
+  Example: `dialog.cpp`.
+- **Calling a function pointer in a table with a constant in the index:** `t[n - 1].fn(p)` folds
+  the constant (`call far [bx+disp]`); `(*t[n - 1].fn)(p)` computes the address in `ax` first.
+  Without the constant both are the same. Example: `computer_turn`.
+- **Inline functions with value parameters explain rows of repeated code.** `load_config` is
+  `config_int(name, default)` plus `limit(value, low, high)` per setting: literal arguments take no
+  slot, variables do. `limit` changes only its own parameter, which is an original bug.
+- **`(sum >> 16) ? 1 : 0`** gives `mov dx,[hi]; or dx,0`; masking with `0xffff0000L` also tests the
+  low word. Example: `operator+`.
+- **`x *= 0x10000L`** calls the long multiply; `x = x * 0x10000L` becomes a move of words.
+  Example: `bigint_divmod`.
+- **Operand order of a long multiply:** `(unsigned long)a * b` loads `a` into `bx`. When only
+  the two loads are swapped, swap the factors. Example: `bigint_divmod`.
+- **`X x(f());`** keeps the temporary until the end of the function and copies it with the copy
+  constructor; `X x = f();` builds `x` directly. Example: `operator*`.
+- **`mov al,1; jmp; mov al,0; or al,al`** is an inline function that returns `char`, written
+  `cond ? '\1' : '\0'`; with `return cond != 0;` the value goes through `ax`. Example: `is_negative`.
+- **Two functions with exception tables that differ in one length byte:** look at the type
+  information behind the module. It holds the original class name (`arbint`, `CommentGenerator`).

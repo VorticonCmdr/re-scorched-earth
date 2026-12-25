@@ -110,7 +110,7 @@ extern int  g_shooter_has_clear_line;       /* 0xec88 */
 extern struct player *g_player_order[];     /* 0xe4f6 */
 extern struct aim_method *g_method_shooter; /* 0x02e6 */
 extern struct aim_method *g_method_cyborg;  /* 0x02f6 */
-extern BigInt player_get_score(struct player *p);   /* 0x2a16:0819 */
+extern arbint player_get_score(struct player *p);   /* 0x2a16:0819 */
 extern void ai_pick_weapon(struct player *p);       /* 0x11b5:0abc */
 extern void ai_solve_shot(struct player *p);        /* 0x34b2:000a */
 

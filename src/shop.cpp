@@ -69,8 +69,8 @@ extern void (*g_palette_set_entry)(int i, int red, int green, int blue);        
 extern void (*g_hline)(int x1, int x2, int y, int color);       /* 0xef0c */
 extern void (*g_fill_rect)(int x1, int y1, int x2, int y2, int color);  /* 0xef14 */
 
-extern BigInt player_get_cash(Player *p);                       /* 0x1089:0038 */
-extern BigInt player_get_interest(Player *p);                   /* 0x1089:00de */
+extern arbint player_get_cash(Player *p);                       /* 0x1089:0038 */
+extern arbint player_get_interest(Player *p);                   /* 0x1089:00de */
 extern void player_add_cash(Player *p, long amount);            /* 0x1089:0166 */
 extern void pay_interest();                                     /* 0x1089:044d */
 extern void computer_buy(Player *p);                            /* 0x11b5:04df */
@@ -125,8 +125,8 @@ int  g_shop_row[55][2];                 /* 0xcac6: x and y of each row */
 int  g_shop_slider_stops[4];            /* 0xcba2 */
 char _unused_cbaa[4];
 int  g_shop_list[100];                  /* 0xcbae */
-BigInt g_max_cash;                      /* 0xcc76 */
-BigInt g_max_interest;                  /* 0xcc7a */
+arbint g_max_cash;                      /* 0xcc76 */
+arbint g_max_interest;                  /* 0xcc7a */
 int  g_bar_cash_text_x;                 /* 0xcc7e */
 int  g_bar_cash_x;                      /* 0xcc80 */
 int  g_bar_interest_text_x;             /* 0xcc82 */
@@ -385,7 +385,7 @@ int shop_buy_key()
 /* shop_inventory_button (1dbc:0bca) */
 int shop_inventory_button(Dialog *w, int button)
 {
-    BigInt old_cash;
+    arbint old_cash;
 
     dialog_dim_others(w, button, 1);
     old_cash = player_get_cash(g_shop_player);
@@ -934,7 +934,7 @@ void shop_draw_interest_bar(Player *p)
 /* shop_update_cash_bars (1dbc:2aee) */
 void shop_update_cash_bars(Player *p)
 {
-    BigInt most = 0;
+    arbint most = 0;
     int i;
 
     if (cfg_status_bar != 0) {

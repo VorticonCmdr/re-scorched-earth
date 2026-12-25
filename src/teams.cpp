@@ -31,15 +31,15 @@ public:
     int  kind;                          /* +0x02: 2 = Corporate, 3 = Vicious */
     int  rounds;                        /* +0x04: rounds won */
     char *name;                         /* +0x06 */
-    BigInt score;                       /* +0x0a */
-    BigInt cash;                        /* +0x0e */
-    BigInt interest;                    /* +0x12 */
+    arbint score;                       /* +0x0a */
+    arbint cash;                        /* +0x0e */
+    arbint interest;                    /* +0x12 */
 
     Team();                             /* 4a4c:0961 */
     ~Team();                            /* 4a4c:09e2 */
     void save(FILE *f);                 /* 4a4c:0a6e */
     void load(FILE *f);                 /* 4a4c:0b2b */
-    BigInt get_score();                 /* 4a4c:0c02 */
+    arbint get_score();                 /* 4a4c:0c02 */
     int is_vicious();                   /* 4a4c:0c54 */
     int is_corporate();                 /* 4a4c:0c88 */
     void set_name(char *s);             /* 4a4c:0cbc */
@@ -105,8 +105,8 @@ extern void erase_tank(player *p);                              /* 0x3912:015d *
 extern void update_barrel(player *p);                           /* 0x3912:021f */
 extern void settle_after_shot();                                /* 0x1a4a:23f8 */
 extern char *string_new_copy(char *s);                          /* 0x3f15:000e */
-extern void bigint_write(BigInt *n, FILE *f);                   /* 0x0aa8:039d */
-extern void bigint_read(BigInt *n, FILE *f);                    /* 0x0aa8:0413 */
+extern void bigint_write(arbint *n, FILE *f);                   /* 0x0aa8:039d */
+extern void bigint_read(arbint *n, FILE *f);                    /* 0x0aa8:0413 */
 extern dialog *dialog_create(int x1, int y1, int x2, int y2);   /* 0x3f19:00e2 */
 extern void dialog_center(dialog *w, int x1, int y1, int x2, int y2);   /* 0x3f19:019c */
 extern void dialog_destroy(dialog *w);                          /* 0x3f19:024c */
@@ -392,7 +392,7 @@ void Team::load(FILE *f)
 }
 
 /* team_get_score (4a4c:0c02) */
-BigInt Team::get_score()
+arbint Team::get_score()
 {
     if (cfg_scoring == 2)
         ;

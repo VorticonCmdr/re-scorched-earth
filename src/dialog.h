@@ -1,21 +1,28 @@
 /* dialog.h -- the windows and their widgets (Ghidra segment 4f19), for the
  * C++ modules. */
+struct Dialog;
 struct Widget {
     int  kind;                          /* +0x00 */
     int  enabled;                       /* +0x02 */
     int  (*is_enabled)();               /* +0x04 */
-    char _p08[4];
+    int  (*allowed)(int key);           /* +0x08: text and key fields */
     int  hotkey;                        /* +0x0c */
     int  value;                         /* +0x0e */
-    char _p10[2];
+    int  f10;
     char *label;                        /* +0x12 */
     char *text;                         /* +0x16 */
-    char _p1a[4];
+    char **names;                       /* +0x1a: choices and radio buttons */
     int  *positions;                    /* +0x1e: sliders and radio buttons */
-    char _p22[4];
+    int  *hotkeys;                      /* +0x22: radio buttons */
     double number;                      /* +0x26: spinners */
-    char _p2e[0x1a];
+    double low;                         /* +0x2e */
+    double high;                        /* +0x36: or the number of choices */
+    double step;                        /* +0x3e */
+    int  decimals;                      /* +0x46 */
     int  x1, y1, x2, y2;                /* +0x48 */
+    int  text_x;                        /* +0x50 */
+    int  (*on_press)(struct Dialog *w, int i);              /* +0x52 */
+    int  (*on_click)(struct Dialog *w, int x, int y);       /* +0x56 */
 };
 struct Dialog {
     int  x1, y1, x2, y2;                /* +0x00 */
@@ -23,11 +30,12 @@ struct Dialog {
     int  f0a;
     int  f0c;                           /* +0x0c */
     int  f0e;                           /* +0x0e */
-    char _p10[4];
+    char *background;                   /* +0x10: saved screen area */
     void (*on_draw)(Dialog *w);         /* +0x14 */
     int  (*after_action)(Dialog *w);    /* +0x18 */
     int  (*on_idle)();                  /* +0x1c */
-    Widget *widgets[1];                 /* +0x20 */
+    Widget *widgets[50];                /* +0x20 */
+    int  borrowed[50];                  /* +0xe8: widget belongs to another dialog */
 };
 typedef int (*Enabled)();
 typedef int (*Action)(...);
@@ -37,7 +45,7 @@ extern void dialog_center(Dialog *w, int x1, int y1, int x2, int y2);   /* 0x3f1
 extern void dialog_destroy(Dialog *w);                          /* 0x3f19:024c */
 extern void dialog_restore_background(Dialog *w);               /* 0x3f19:033b */
 extern void dialog_redraw_parts(Dialog *w, int f);              /* 0x3f19:039f */
-extern int  dialog_run(Dialog *w, int f);                       /* 0x3f19:045d */
+extern void dialog_run(Dialog *w, int f);                      /* 0x3f19:045d */
 extern int  dialog_ok();                                        /* 0x3f19:17d0 */
 extern void widget_draw(Dialog *w, int i);                      /* 0x3f19:1951 */
 extern int  label_hotkey(char *label);                          /* 0x3f19:2535 */
@@ -72,7 +80,7 @@ extern int  dialog_add_slider(Dialog *w, int count, int *positions, int y, Enabl
 extern void slider_animate_knob(int from, int to, int y);       /* 0x3f19:3fb1 */
 extern void dialog_switch_to(Dialog *w);                        /* 0x3f19:466b */
 extern void dialog_switch_to_redraw(Dialog *w);                 /* 0x3f19:467d */
-extern void dialog_borrow_widget(Dialog *w, Dialog *src, int i);        /* 0x3f19:4695 */
+extern int  dialog_borrow_widget(Dialog *w, Dialog *src, int i);        /* 0x3f19:4695 */
 extern void dialog_spread_widgets(Dialog *w, int *widgets, int count);  /* 0x3f19:4808 */
 extern void dialog_push_key(int key);                           /* 0x3f19:4d6a */
 extern void dialog_dim_others(Dialog *w, int i, int dim);       /* 0x3f19:5260 */

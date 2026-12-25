@@ -2,7 +2,7 @@
  *
  *     BCC -c -ml -N -v -vi updatewin.cpp
  *
- * update_window_draw makes a BigInt temporary, so the compiler adds an
+ * update_window_draw makes a arbint temporary, so the compiler adds an
  * exception table (the 0x1c bytes before the function) and a call to
  * __InitExceptBlock.
  */
@@ -52,7 +52,7 @@ extern void (*g_hline)(int x1, int x2, int y, int color);      /* 0xef0c */
 extern void set_draw_color(int color);                  /* 0x3ea1:028f */
 extern void draw_text(int x, int y, char *s);           /* 0x4589:0684 */
 extern void draw_title_text(int x, int y, char *s);     /* 0x4589:0c6d */
-extern BigInt player_get_interest(struct player *p);    /* 0x1089:00de */
+extern arbint player_get_interest(struct player *p);    /* 0x1089:00de */
 extern struct dialog *dialog_create(int x1, int y1, int x2, int y2);
 extern void dialog_center(struct dialog *w, int x1, int y1, int x2, int y2);
 extern int  dialog_add_label(struct dialog *w, int x, int y, char *text, void (*fn)());

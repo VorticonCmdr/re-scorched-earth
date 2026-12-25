@@ -132,9 +132,9 @@ There are 10 teams of `0x16` bytes at `e1ec`.
 | `+2` | team mode |
 | `+4` | rounds won |
 | `+6` | name (far pointer) |
-| `+0xa` | score (BigInt) |
-| `+0xe` | cash (BigInt), starts with `INITIAL_CASH` in Corporate, else 0 |
-| `+0x12` | earned interest (BigInt) |
+| `+0xa` | score (arbint) |
+| `+0xe` | cash (arbint), starts with `INITIAL_CASH` in Corporate, else 0 |
+| `+0x12` | earned interest (arbint) |
 
 A new game first puts each player in their own team (`4a4c:0152`). The Configure Teams dialog
 (`4a4c:0646`) then opens. The System Menu opens it again as Reassign Teams. Click the grid to move a player,
