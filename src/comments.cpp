@@ -51,19 +51,6 @@ void tank_say(Player *p, char *s);
 void wait_bios_ticks(int n);
 
 int  g_comments_not_loaded = 1;         /* 0x0128 */
-char *g_register_lines[10] = {          /* 0x012a */
-    "Register Scorch!",
-    "Pay for Scorch!",
-    "Support Shareware!",
-    "Send a check to Sprig!",
-    "Buy now, play later!"
-    "Scorch is Shareware!",
-    "Don't forget to register!",
-    "What more do you want for $20?",
-    "Wow, only 20 bucks!",
-    "A registered user is a happy user... be happy!",
-    "Registering shareware is cool."
-};
 CommentGenerator g_attack_comments;          /* 0xcc8e */
 CommentGenerator g_die_comments;             /* 0xcc94 */
 
@@ -160,6 +147,19 @@ void say_die_comment(Player *p)
 /* say_attack_comment (2144:0361) */
 void say_attack_comment(Player *p)
 {
+    static char *g_register_lines[10] = {          /* 0x012a */
+        "Register Scorch!",
+        "Pay for Scorch!",
+        "Support Shareware!",
+        "Send a check to Sprig!",
+        "Buy now, play later!"
+        "Scorch is Shareware!",
+        "Don't forget to register!",
+        "What more do you want for $20?",
+        "Wow, only 20 bucks!",
+        "A registered user is a happy user... be happy!",
+        "Registering shareware is cool."
+    };
     char *s;
 
     if (p == 0) {
