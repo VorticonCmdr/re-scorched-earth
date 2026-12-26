@@ -32,8 +32,8 @@ extern "C" void      exit_graphics(...);      /* 0x3ea1:0x198 */
 extern "C" void      exit(...);                /* 0:0x175b */
 
 extern int (far *g_save_rect)(...);        /* 0xef18 driver: read rect into buffer */
-extern int   g_gfx_active;              /* 0x6ee0 */
-extern char  g_file_mode[];             /* 0x6ee2 ("wb") */
+
+int g_gfx_active = 1;                   /* 0x6ee0 */
 
 struct savearea far *
 save_screen_area(register int x1, int y1, int x2, int y2)
@@ -71,7 +71,7 @@ save_screen_area(register int x1, int y1, int x2, int y2)
         tmpnam(name);
         rec->kind = 1;
         rec->ptr = name;
-        fp = fopen(name, g_file_mode);
+        fp = fopen(name, "wb");
         if (fp == 0) {
             exit_graphics();
             exit(1);
@@ -93,7 +93,7 @@ extern "C" void      unlink(...);              /* 0:0x2212 */
 extern int (far *g_restore_rect)(...);     /* 0xef1c driver: draw a saved rect */
 extern int (far *g_get_pixel)(...);        /* 0xeef8 */
 extern int (far *g_put_pixel)(...);        /* 0xeef4 */
-extern char  g_file_mode_read[];        /* 0x6ee5 ("rb") */
+
 
 /* restore_screen_area (4ed0:01f4): draw the saved rectangle and free it. */
 void restore_screen_area(struct savearea far *area)
@@ -111,7 +111,7 @@ void restore_screen_area(struct savearea far *area)
         (*g_restore_rect)(rec->x1, rec->y1, rec->ptr);
     } else {
         last = rec->y1 + rec->h - 1;
-        fp = fopen(rec->ptr, g_file_mode_read);
+        fp = fopen(rec->ptr, "rb");
         if (fp == 0) {
             exit_graphics();
             exit(1);
