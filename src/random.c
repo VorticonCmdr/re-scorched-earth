@@ -23,10 +23,10 @@
 
 #include <math.h>
 
-int g_random_index;              /* DS:ec06 -- position in the R250 table   */
 unsigned int g_rand_table[250];  /* DS:ea12 -- the 250-word state table      */
+int g_random_index;              /* DS:ec06 -- position in the R250 table   */
 
-static int g_gauss_has_spare;    /* DS:5ede -- a second gaussian is ready    */
+static int g_gauss_has_spare = 0;   /* DS:5ede -- a second gaussian is ready    */
 static double g_gauss_spare;     /* DS:ec08 -- the kept second value         */
 
 /* random_init (3bf9:0004): seed the table from rand() and make 16 rows of
