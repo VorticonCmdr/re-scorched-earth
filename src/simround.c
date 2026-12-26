@@ -52,13 +52,10 @@ struct ai_type {
 extern struct ai_type g_ai_types[];     /* 0x0272 */
 
 extern char g_player_keys[][12];        /* 0xe2c8 */
-extern int  g_simul_computers[];        /* 0xec8c */
-extern int  g_held_keys[];              /* 0xeca2 */
 extern struct player far *g_current_player;  /* 0x5182 */
 
 extern int g_timer_ticks;               /* 0xee78 */
 extern int cfg_maxplayers;              /* 0x50d4 */
-extern int g_simul_computer_count;      /* 0xeca0 */
 extern int g_mass_kill;                 /* 0xe1e2 */
 extern int g_leave_game;                /* 0x50f6 */
 extern int g_living_players;            /* 0xe340 */
@@ -68,7 +65,11 @@ extern int g_projectiles_active;        /* 0x1c78 */
 extern int g_dirt_settling;        /* 0x50ec */
 extern int cfg_sky;                     /* 0x5110 */
 extern int g_current_weapon;            /* 0xe344 */
-extern int g_simul_computer_turn;               /* 0x6218 */
+
+int g_simul_computer_turn = 0;          /* 0x6218 */
+int g_simul_computers[10];              /* 0xec8c */
+int g_simul_computer_count;             /* 0xeca0 */
+int g_held_keys[11];                    /* 0xeca2 */
 
 extern void set_vga_color();              /* 456b:0005 (index, r, g, b) */
 extern void player_turn_barrel();              /* 3a16:12e0 (cp, dir) */
@@ -82,9 +83,8 @@ extern int  player_shield_percent();           /* 3a16:121f (p) */
 extern void (far *g_fill_rect)();       /* 0xef14 (x1, y1, x2, y2, colour) */
 extern int  g_color_black;              /* 0xef2c */
 extern int  g_status_y;                    /* 0x518e */
-extern int  g_status_power_x;              /* 0xe9d6 */
-extern int  g_status_battery_x;             /* 0xe9ee */
-extern int  g_status_max_power_x;             /* 0xe9ea */
+extern int  g_status_x[];                /* 0xe9d4: columns of the first line */
+extern int  g_status2_x[];               /* 0xe9e8: columns of the second line */
 extern int  cfg_status_bar;              /* 0x5142 */
 
 /* masked external/forward calls (names do not affect the bytes) */
@@ -362,7 +362,7 @@ struct player far *p;
         v = 0;
     else
         v /= 100;
-    return draw_small_bar(p->slot * 6 + g_status_power_x, g_status_y + 1, v, p->color_index);
+    return draw_small_bar(p->slot * 6 + g_status_x[1], g_status_y + 1, v, p->color_index);
 }
 
 /* status_draw_shield_bar (4249:06b4): shield percent / 10. */
@@ -374,7 +374,7 @@ struct player far *p;
     if (cfg_status_bar == 0)
         return;
     v = player_shield_percent(p) / 10;
-    return draw_small_bar(p->slot * 6 + g_status_battery_x, g_status_y + 13, v, p->color_index);
+    return draw_small_bar(p->slot * 6 + g_status2_x[3], g_status_y + 13, v, p->color_index);
 }
 
 /* status_draw_health_bar (4249:070f): health * 10 / full health. */
@@ -389,5 +389,5 @@ struct player far *p;
         v = 0;
     else
         v = p->health * 10 / p->full_health;
-    return draw_small_bar(p->slot * 6 + g_status_max_power_x, g_status_y + 13, v, p->color_index);
+    return draw_small_bar(p->slot * 6 + g_status2_x[1], g_status_y + 13, v, p->color_index);
 }
