@@ -23,7 +23,7 @@ extern int  g_draw_color;               /* 0x6e2a */
 extern char g_text_buffer[];            /* 0xe05e */
 extern int  g_mass_kill;                /* 0xe1e2 */
 extern int  g_round;                    /* 0xe342 */
-extern int  g_status_name_x, g_status_name_right;      /* 0xe9dc */
+extern int  g_status_x[];                /* 0xe9d4: columns of the first line */
 extern int  g_color_text;               /* 0xef22 */
 extern int  g_color_white;              /* 0xef26 */
 extern int  g_color_panel;              /* 0xef28 */
@@ -327,11 +327,11 @@ void show_rankings()
     humans = 0;
     black_sky_show(1);
     if (cfg_play_mode != 1) {
-        (*g_fill_rect)(g_status_name_x, g_status_y, g_status_name_right - 1, g_status_y + 11,
+        (*g_fill_rect)(g_status_x[4], g_status_y, g_status_x[5] - 1, g_status_y + 11,
                        g_color_panel);
         if (g_mass_kill != 0) {
             set_draw_color(g_color_text);
-            draw_text(g_status_name_x, g_status_y, g_msg_mass_kill);
+            draw_text(g_status_x[4], g_status_y, g_msg_mass_kill);
         } else if (cfg_team_mode != 0) {
             n = -1;
             for (i = 0; i < cfg_maxplayers; i++)
@@ -339,10 +339,10 @@ void show_rankings()
                     n = g_players[i].team;
             if (n == -1) {
                 set_draw_color(g_color_text);
-                draw_text(g_status_name_x, g_status_y, g_msg_no_winner);
+                draw_text(g_status_x[4], g_status_y, g_msg_no_winner);
             } else {
                 set_draw_color(g_color_text);
-                draw_text(g_status_name_x, g_status_y, g_teams[n].name);
+                draw_text(g_status_x[4], g_status_y, g_teams[n].name);
             }
         } else {
             n = -1;
@@ -351,10 +351,10 @@ void show_rankings()
                     n = i;
             if (n == -1) {
                 set_draw_color(g_color_text);
-                draw_text(g_status_name_x, g_status_y, g_msg_no_winner);
+                draw_text(g_status_x[4], g_status_y, g_msg_no_winner);
             } else {
                 set_draw_color(g_players[n].color);
-                draw_text(g_status_name_x, g_status_y, g_players[n].name);
+                draw_text(g_status_x[4], g_status_y, g_players[n].name);
             }
         }
     }
