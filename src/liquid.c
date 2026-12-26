@@ -26,16 +26,17 @@ extern int  g_impact_x, g_impact_y;     /* 0xe346 */
 extern int  cfg_maxplayers;             /* 0x50d4 */
 extern int  g_walls_wrap;               /* 0x510e */
 extern int  g_wind;                     /* 0x515a */
-extern int  g_flicker_green;            /* 0x567e */
-extern int  g_flicker_blue;             /* 0x5680 */
-extern int  g_liquid_color;             /* 0xe702 */
-extern struct point g_liquid_points[];  /* 0xe704: every 20th drop burns */
-extern struct drop g_drops[];           /* 0xe754: 1 to 100 */
-extern int  g_liquid_free;                /* 0xe9b2 */
-extern int  g_drop_next;                /* 0xe9b4 */
-extern int  g_drop_wrapped;             /* 0xe9b6 */
-extern int  g_liquid_point_count;       /* 0xe9b8 */
-extern int  g_liquid_head;              /* 0xe9ba */
+
+int g_flicker_green = 0;                /* 0x567e */
+int g_flicker_blue = 0;                 /* 0x5680 */
+int g_liquid_color;                     /* 0xe702 */
+struct point g_liquid_points[20];       /* 0xe704: every 20th drop burns */
+struct drop g_drops[101];               /* 0xe754: 1 to 100 */
+int g_liquid_free;                      /* 0xe9b2 */
+int g_drop_next;                        /* 0xe9b4 */
+int g_drop_wrapped;                     /* 0xe9b6 */
+int g_liquid_point_count;               /* 0xe9b8 */
+int g_liquid_head;                      /* 0xe9ba */
 extern int  g_field_left, g_field_right, g_field_top, g_field_bottom;
 extern int  (*g_get_pixel)();           /* 0xeef8 */
 extern void (*g_put_pixel)();           /* 0xeef4 */
