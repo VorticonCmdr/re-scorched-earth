@@ -13,7 +13,9 @@
 #include <stdlib.h>
 
 extern int (far *g_get_pixel)(int x, int y);        /* 0xeef8 */
-extern int g_line_is_clear;         /* 0xec8a */
+
+int g_shooter_has_clear_line;           /* 0xec88 */
+int g_line_is_clear;                    /* 0xec8a */
 
 /* line_of_fire_step (420d:0004): one pixel on the shot line; a colour in the
  * dirt range [0x50,0x68] clears the line-is-clear flag and stops. */
@@ -60,7 +62,7 @@ struct player {                     /* stride 0xca */
 
 extern struct player g_players[];   /* 0xd568 */
 extern int  cfg_maxplayers;         /* 0x50d4 */
-extern int  g_shooter_has_clear_line;           /* 0xec88 */
+
 extern struct aim_method far *g_ai_type_ptrs[]; /* 0x02e2 */
 extern void walk_line(int x1, int y1, int x2, int y2, int (far *step)(int, int));
                                     /* 0x171b:0733 */
@@ -130,7 +132,7 @@ void shooter_aim(struct player far *p)
     p->target = target;
     p->power = p->max_power * 10;
     dy = p->y - target->y + 2;
-    p->angle = atan2((double)dy, (double)(target->x - p->x)) * 57.29577951308232;
+    p->angle = atan2((double)dy, (double)(target->x - p->x)) * 57.29577951;
     for (;;) {
         r = solve_power(p, p->target->x, p->target->y, 1);
         if (r < 0) {
