@@ -22,6 +22,7 @@ cargo install --root target/tools wasm-bindgen-cli@0.2.131 --locked
 npm run dev          # http://localhost:5173, builds the WASM again when a Rust file changes
 npm run build        # to dist/, with the files of ../game; SCORCH_BUNDLE_GAME=0 leaves them out
 npm run preview      # serves dist/
+npm run lan          # serves dist/ to the local network on https://<address>:8443; each device warns once about the certificate
 ```
 
 The game's files are read from `../game` and never changed. Without them the page asks for them.

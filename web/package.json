@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "node scripts/wasm.mjs && tsc && vite build",
     "preview": "vite preview",
+    "lan": "node scripts/lan.mjs",
     "typecheck": "tsc",
     "test": "cargo test -q && node --test tests/*.test.mjs",
     "test:e2e": "playwright test --grep-invert @alone && playwright test --grep @alone --workers=1",
