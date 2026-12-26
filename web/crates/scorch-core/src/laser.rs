@@ -47,6 +47,7 @@ impl State {
 pub fn laser_stub(_g: &mut Game, _x: i16, _y: i16) {}
 
 /// `laser_make_side_wave` (3319:0016): how far the outer strands are away from the middle one
+#[expect(clippy::approx_constant, reason = "the original has 2 pi with these digits only")]
 fn laser_make_side_wave(g: &mut Game, angle: f64) {
     let angle = f64::from(x87(1.570795) + x87(angle));
     let sin = f64::from(X87::sin(angle) * x87(3.0));

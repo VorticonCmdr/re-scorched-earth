@@ -967,7 +967,7 @@ impl Snapshot {
         g.projectiles.draw_shot_fn = if small { draw_shot_small } else { draw_shot_big };
         let pixels = usize::from(unsigned(g.game.blast_texture_width.wrapping_mul(g.game.blast_texture_height)));
         g.game.blast_texture = self.pointer(DGROUP + BLAST_TEXTURE).map_or_else(Table::default, |p| {
-            Table::from(self.at(p)[..pixels].iter().map(|b| i8::take(&[*b])).collect::<Vec<_>>())
+            Table::from(self.at(p)[..pixels].iter().map(|b| Cell::take(&[*b])).collect::<Vec<_>>())
         });
     }
 

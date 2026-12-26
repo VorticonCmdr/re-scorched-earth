@@ -153,8 +153,8 @@ A module with `not ported yet` at its top is a skeleton: signatures and state, n
 | bigint | all, equal to the original in 6,000 pairs of numbers, faults included; `bigint_debug_print` is not needed |
 | bigintio | all; `bigint_to_string` compared, `bigint_write` and `bigint_read` follow the source |
 | walkline | `walk_line` |
-| guidance | `solve_power` |
-| projectiles | `compute_step_rates`; the first part of `update_projectiles` |
+| projectiles, guidance, shotfall, tracer, mirvdmg, roller, riotfire, digger, laser, leapfrog, funky, flame, liquid, plasmafx, dirttower, fuzzyblast, deathmelt, deathstar | all, equal in the 51 scenes of `weapons` (every weapon, wall, guidance, shield and way to die; four human tanks) and in the vectors `solve_power`, `step_rates`, `shot_step`, `flights`; not compared: blasts whose texture is smaller than they are (see `texture_color`) |
+| oldshot, popcorn | nothing calls them, not ported |
 | font | all, equal in scene `drawing`; all 255 characters compared one by one |
 | drawicon | all, equal to the original |
 | ranges | decoding of the files, the file check of `mountain_find_file`; `mountain_draw` is missing |

@@ -46,25 +46,25 @@ fn choose_horz_direction(g: &Game, a: i16, b: i16) -> i16 {
     if d < 0 { sign((right - b) + (a - left) >= -d) } else { sign((right - a) + (b - left) < d) }
 }
 
-/// `horz_guidance_start` (4bac:022c): the direction in which Horz Guidance starts to pull at (x, y), or 0 if land is in the
+/// `horz_guidance_start` (4bac:022c): the direction from which Horz Guidance pulls the shot at (x, y), or 0 if land is in the
 /// way. A falling shot starts in any case.
 pub fn horz_guidance_start(g: &mut Game, i: i16, x: i16, y: i16) -> i16 {
-    let from = g.projectiles.projectiles[i].x;
+    let target = g.projectiles.projectiles[i].target_x;
     let falling = is_shot_falling(g, i);
-    if !falling && x == from {
+    if !falling && x == target {
         return 1;
     }
     let dir = if falling || g.game.walls_wrap {
-        choose_horz_direction(g, x, from)
-    } else if x < from {
+        choose_horz_direction(g, x, target)
+    } else if x < target {
         -1
     } else {
         1
     };
-    if (falling && !g.game.walls_wrap) || is_path_clear(g, x, from, y, dir) {
+    if (falling && !g.game.walls_wrap) || is_path_clear(g, x, target, y, dir) {
         return dir;
     }
-    if g.game.walls_wrap && is_path_clear(g, x, from, y, -dir) {
+    if g.game.walls_wrap && is_path_clear(g, x, target, y, -dir) {
         return -dir;
     }
     if falling { dir } else { 0 }

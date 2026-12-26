@@ -304,7 +304,8 @@ class Machine:
         H((0x5589, 0x715), lambda m: m.charge("glyph")); H((0x5589, 0x7CA), lambda m: m.charge("glyph"))
         H("draw_dirt_pixel", lambda m: m.charge("land"))
         H("draw_sky_pixel", lambda m: m.charge("sky"))
-        H((0x2A4A, 0x134), lambda m: m.charge("fp50"))
+        # at its end: the first instruction is an INT 35h that turns into an FPU instruction and runs again
+        H((0x2A4A, 0x174), lambda m: m.charge("fp50"))
 
     def fret(self, v):
         self.wr(STUB * 16 + 0x20, to80(v)); self.jump(STUB, 0x180)

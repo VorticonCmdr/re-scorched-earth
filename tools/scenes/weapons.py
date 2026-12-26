@@ -22,9 +22,9 @@ def get(s, i, n):
     return struct.unpack("<h", s.m.rd(DG + at("g_players") + 0xCA * i + OFFSETS[n], 2))[0]
 
 
-def shield(s, i, kind, energy=100):
+def shield(s, i, kind):
     s.m.wr(DG + at("g_players") + 0xCA * i + 0xC6, struct.pack("<I", far_ptr(0x616C + 16 * kind)))
-    player(s, i, shield_energy=energy)
+    player(s, i, shield_energy=50 if kind else 0)
 
 
 def item(s, i, n, count):
@@ -33,10 +33,10 @@ def item(s, i, n, count):
 
 
 def heal(s):
-    """all tanks live and have all their health"""
+    """all tanks live and have all their health; they are human, because the comments of a computer player are not in the snapshot"""
     n = s.m.g(at("cfg_maxplayers"))
     for i in range(n):
-        s.m.wr(DG + at("g_players") + 0xCA * i + 0xA2, struct.pack("<i", 100)); player(s, i, alive=1)
+        s.m.wr(DG + at("g_players") + 0xCA * i + 0xA2, struct.pack("<i", 100)); player(s, i, alive=1, computer_type=0)
     s.set(g_living_players=n)
 
 
@@ -141,12 +141,60 @@ def guidance(s):
 
 @scene(start=arena(seed=43))
 def shields(s):
-    for kind in range(7):
+    for kind in range(6):
         for w in (0, 3, 6, 12, 32):
             aim(s, 0, w); walls(s, NONE if w else RUBBER)
             shield(s, 1, kind); s.call("refresh_all_magnets")
             shield(s, 0, kind); angle, power = toward(s, 0, 1); fire(s, 0, power, angle)
         shield(s, 1, 0); shield(s, 0, 0); s.call("refresh_all_magnets")
+
+
+@scene(start=arena(seed=56))
+def drawn_shields(s):
+    """shots that meet the pixels of a shield: they pass, bounce, or damage it"""
+    for kind in range(1, 6):
+        for n, w in enumerate((0, 3, 10, 0, 6, 12, 32, 1)):
+            aim(s, 0, w); walls(s, (NONE, RUBBER)[n % 2]); s.set(cfg_sound=n & 1)
+            shield(s, 1, kind); s.call("draw_shield", P(1), 1)
+            angle, power = toward(s, 0, 1); fire(s, 0, power + 8 * n - 24, angle)
+            # from above and from the side
+            x, y = get(s, 1, "x"), get(s, 1, "y")
+            for dx, dy, p, a in ((3, 60, 100, 270), (-40, 12, 400, 0), (40, 14, 300, 181), (-9, 50, 200, 290)):
+                aim(s, 0, w); shield(s, 1, kind); s.call("draw_shield", P(1), 1); s.call("fire_shot", x + dx, y - dy, p, a)
+            shield(s, 1, 0)
+    s.call("refresh_all_magnets")
+
+
+@scene(start=arena(seed=57))
+def teleported_shots(s):
+    """no kind of shield uses teleport_shot, so it is called alone"""
+    s.set(cfg_play_mode=2, cfg_fire_delay=20)
+    for n in range(12):
+        aim(s, n % 4, (0, 10)[n % 2]); s.set(cfg_play_mode=2); fire(s, n % 4, 300 + 40 * n, 40 + 8 * n)
+        s.call("update_projectiles"); shield(s, 1, 1 + n % 5); s.call("teleport_shot", P(1), 0)
+        for _ in range(3):
+            s.call("update_projectiles")
+
+
+@scene(start=arena(seed=58))
+def magnets(s):
+    """shots of all modes above shields that push them away"""
+    for n in range(18):
+        mode, w = (0, 2, 1)[n % 3], (0, 10, 6, 11, 3, 0)[n % 6]
+        aim(s, 0, w); walls(s, (NONE, WRAP, RUBBER)[n // 6]); s.set(cfg_play_mode=mode, cfg_fire_delay=20)
+        for i, charge in ((1, 60 - n), (2, 20), (0, 15)):
+            shield(s, i, 1 + (n + i) % 5); player(s, i, mag_charge=charge)
+        s.call("refresh_all_magnets")
+        for angle in (60, 85, 120):
+            aim(s, 0, w); s.set(cfg_play_mode=mode); fire(s, 0, 500 + 20 * n, angle)
+        x, y = get(s, 1, "x"), get(s, 1, "y")
+        aim(s, 0, w); s.set(cfg_play_mode=mode); s.call("fire_shot", x - 15, y - 80, 100, 300)
+        for _ in range(600):
+            if s.m.g(at("g_projectiles_active")) == 0:
+                break
+            s.call("update_projectiles")
+    s.set(cfg_play_mode=0)
+    s.call("remove_all_projectiles")
 
 
 @scene(start=arena(seed=44))
@@ -182,7 +230,7 @@ def lasers(s):
         s.call("laser_fire", 100 + 30 * n, 200, power, D(math.radians(angle)))
         s.m.wr(DG + at("g_weapons") + 32 * 0x34 + 0x18, struct.pack("<h", 1))
         aim(s, n % 4, 32); s.call("laser_fire", 100 + 30 * n, 200, power, D(math.radians(angle)))
-        s.m.wr(DG + at("g_weapons") + 32 * 0x34 + 0x18, struct.pack("<h", 0)); s.stale = True
+        s.m.wr(DG + at("g_weapons") + 32 * 0x34 + 0x18, struct.pack("<h", 0)); s.load()
 
 
 @scene(start=arena(seed=47))
@@ -205,6 +253,11 @@ def blasts(s):
                 s.m.wr(DG + 0x5104, bytes(4)); s.stale = True
             s.call("explode", x, y, size, settle)
             s.m.wr(DG + 0x5104, old); s.stale = True
+    # the plasma ball without a texture
+    for n, wall in enumerate((NONE, WRAP)):
+        aim(s, n, 31); walls(s, wall); s.m.wr(DG + 0x5104, bytes(4)); s.load()
+        s.call("plasma_fire", get(s, n, "x"), get(s, n, "y"))
+        s.m.wr(DG + 0x5104, old); s.stale = True
 
 
 def death(name, call, seed):
