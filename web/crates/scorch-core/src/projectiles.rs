@@ -835,7 +835,7 @@ fn start_guidance(g: &mut Game, x: i16, y: i16) -> bool {
         let direction = if s.target_y == y { horz_guidance_start(g, g.game.projectile_index, x, y) } else { 0 };
         (direction != 0).then_some((horz_guidance_step, direction, 0))
     } else if s.guidance == g.game.item_vert_guidance {
-        (s.target_x == x).then(|| (homing_step as _, 0, side(s.target_y, y)))
+        if s.target_x == x { Some((homing_step, 0, side(s.target_y, y))) } else { None }
     } else if s.guidance == g.game.item_heat_guidance && heat_find_target(g, x, y) {
         let s = g.shot();
         Some((homing_step, side(s.target_x, x), side(s.target_y, y)))

@@ -3,6 +3,7 @@
 use super::calls;
 use scorch_core::deathmelt::death_melt;
 use scorch_core::deathstar::death_star_burst;
+use scorch_core::drawtank::draw_shield;
 use scorch_core::flame::death_flames;
 use scorch_core::funky::funky_explode;
 use scorch_core::fuzzyblast::fuzzy_blast_death;
@@ -11,7 +12,7 @@ use scorch_core::laser::laser_fire;
 use scorch_core::plasmafx::plasma_fire;
 use scorch_core::projectiles::{
     compute_step_rates, fire_shot, projectile_apex_y, refresh_all_magnets, remove_all_projectiles, settle_after_shot,
-    update_projectiles,
+    teleport_shot, update_projectiles,
 };
 use scorch_core::tracer::explode;
 use scorch_core::walkline::tank_dies;
@@ -33,5 +34,7 @@ calls! { g;
     "fuzzy_blast_death" (x: Int, y: Int) => fuzzy_blast_death(g, x, y);
     "death_star_burst" (x: Int, y: Int) => death_star_burst(g, x, y);
     "funky_explode" (x: Int, y: Int, spread: Int) => funky_explode(g, x, y, spread);
+    "draw_shield" (p: Player, show: Int) => draw_shield(g, p, show != 0);
+    "teleport_shot" (p: Player, _shot: Int) => teleport_shot(g, p);
     "tank_dies" (p: Player) => tank_dies(g, p);
 }

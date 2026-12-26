@@ -2,6 +2,7 @@
 //! and at the end all variables must be equal. Each area of the game has its list of functions in a file of its own.
 
 mod base;
+mod computers;
 mod economy;
 mod land;
 mod menus;
@@ -99,7 +100,8 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 6] = [base::call, economy::call, land::call, menus::call, turns::call, weapons::call];
+const AREAS: [Call; 7] =
+    [base::call, computers::call, economy::call, land::call, menus::call, turns::call, weapons::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -221,6 +223,7 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
             [name, ..] => {
                 let what = match *name {
                     "nearest" | "nth" => turns::check(g, &words, right)?,
+                    name if computers::CHECKS.contains(&name) => computers::check(g, &words, right)?,
                     name if menus::CHECKS.contains(&name) => menus::check(g, &words, right)?,
                     name if economy::CHECKS.contains(&name) => economy::check(g, &words, right)?,
                     _ => match land::check(g, &words, right)? {

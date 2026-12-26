@@ -152,8 +152,8 @@ A module with `not ported yet` at its top is a skeleton: signatures and state, n
 | random | all 8, equal to the original (`normalize_weights`, `pick_weighted`, `random_direction` not compared yet) |
 | bigint | all, equal to the original in 6,000 pairs of numbers, faults included; `bigint_debug_print` is not needed |
 | bigintio | all; `bigint_to_string` compared, `bigint_write` and `bigint_read` follow the source |
-| guidance | `solve_power` |
-| projectiles | `compute_step_rates`; the first part of `update_projectiles` |
+| projectiles, guidance, shotfall, tracer, mirvdmg, roller, riotfire, digger, laser, leapfrog, funky, flame, liquid, plasmafx, dirttower, fuzzyblast, deathmelt, deathstar | all, equal in the 51 scenes of `weapons` (every weapon, wall, guidance, shield and way to die; four human tanks) and in the vectors `solve_power`, `step_rates`, `shot_step`, `flights`; they need the tanks and players of other branches and were equal in a trial merge. Not reproduced: two reads of foreign memory in the original with wrapping walls, behind the blast texture (see `texture_color`) and, for `death_flames` at the right edge, behind the bitmap of the sky |
+| oldshot, popcorn | nothing calls them, not ported |
 | font | all, equal in scene `drawing`; all 255 characters compared one by one |
 | drawicon | all, equal to the original |
 | sky, environment, ranges, sineland, disc, screenwipe, plasma | all with a caller (and the sine land, the seven wipes), equal in scenes `land_skies`, `land_settings`, `land_mountains`, `land_sines`, `land_pixels`, `discs`, `distances`, `wipes`, `plasma`. Only in 360x480: in the high modes `height * 95` of the mountains wraps, that follows the source |
@@ -163,6 +163,7 @@ A module with `not ported yet` at its top is a skeleton: signatures and state, n
 | digits, keytables | all, equal in scene `numbers` |
 | scatter, dissolve, quote, exitquote | all, equal in scenes `scattering`, `dissolving`, `last_words` |
 | keyboard | all; own tests |
+| computer, aiplayer, aisolve, chooser, lineoff, moronai, poolaim, tanksbtw, tosser | all, equal in the scenes `aim_*`, `corrections`, `targets`, `lines`, `computers_buy`, `turns_*`, `round_walls_*`, `fault_*`, but only together with the modules of the other areas. `shooter_aim` reads unset places of the stack: the port takes them as "clear", as in all 3456 cases measured in 12 games; the scenes `aim_*` set them |
 | savearea, speaker, palette | all, equal in scenes `saved_areas`, `speaker`, `palette` |
 | dbgprintf, firewall, gfxvars, videomodes | all; follow the source |
 | player, teams, cash, award, items, market, config | all with a caller, equal in scenes `players`, `friends`, `money`, `goods`, `prices`, `settings_file`, `saved_players`, `status_line`; files byte for byte. Not compared yet: damage and turning (scene `damage`, needs sky, drawtank, simround, statshld, tankicon), the team dialog |
