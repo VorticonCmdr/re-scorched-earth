@@ -163,6 +163,7 @@ A module with `not ported yet` at its top is a skeleton: signatures and state, n
 | digits, keytables | all, equal in scene `numbers` |
 | scatter, dissolve, quote, exitquote | all, equal in scenes `scattering`, `dissolving`, `last_words` |
 | keyboard | all; own tests |
+| computer, aiplayer, aisolve, chooser, lineoff, moronai, poolaim, tanksbtw, tosser | all, equal in the scenes `aim_*`, `corrections`, `targets`, `lines`, `computers_buy`, `turns_*`, `round_walls_*`, `fault_*`, but only together with the modules of the other areas. `shooter_aim` reads unset places of the stack: the port takes them as "clear", as in all 3456 cases measured in 12 games; the scenes `aim_*` set them |
 | savearea, speaker, palette | all, equal in scenes `saved_areas`, `speaker`, `palette` |
 | dbgprintf, firewall, gfxvars, videomodes | all; follow the source |
 | fgdriver, x360mode, gfxpos, timer, strutil, messages | replaced by `platform/` and the methods of `Game` |

@@ -7,6 +7,7 @@ use crate::guidance::KeepAngle;
 use crate::platform::x87::{X87, x87};
 use crate::player::{PlayerId, Target};
 use crate::state::Game;
+use crate::table::Table;
 use crate::tosser::tosser_aim;
 use crate::walkline::{Walk, walk_line};
 
@@ -38,21 +39,27 @@ pub fn line_of_fire_clear(g: &mut Game, x1: i16, y1: i16, x2: i16, y2: i16) -> b
     g.lineoff.line_is_clear
 }
 
+/// `shooter_aim` reads places of its list `clear` that it has not set, so the original finds what earlier calls left on the
+/// stack. In 12 whole games between computers it did that 3456 times and never found a 0, so such a place says "clear".
+const UNSET: bool = true;
+
 /// `shooter_aim` (420d:007e): the nearest enemy that is not below, preferably one with a clear line. Without any, this
 /// is a Tosser.
 pub fn shooter_aim(g: &mut Game, p: PlayerId) {
     let mut enemies = Vec::new();
+    let mut clear = Table::from(vec![UNSET; 10]);
     for i in 0..g.game.cfg_maxplayers {
         let (me, enemy) = (&g[p], &g.game.players[i]);
         if enemy.alive && enemy.y <= me.y && me.not_a_target[i] == 0 {
+            enemies.push(PlayerId::new(i));
             let dir = if me.x < enemy.x { 1 } else { -1 };
             let (x, y, enemy_x, enemy_y) = (me.x + me.turret_dx * dir, me.y + me.turret_dy, enemy.x, enemy.y);
-            enemies.push((PlayerId::new(i), line_of_fire_clear(g, x, y, enemy_x, enemy_y - 1)));
+            clear[i] = line_of_fire_clear(g, x, y, enemy_x, enemy_y - 1);
         }
     }
-    let any_clear = enemies.iter().any(|&(_, clear)| clear);
+    let any_clear = enemies.iter().any(|e| clear[e.index()]);
     g.lineoff.shooter_has_clear_line = any_clear;
-    let Some(&(mut target, _)) = enemies.first() else {
+    let Some(&(mut target)) = enemies.first() else {
         g[p].ai_method = Some(TOSSER);
         tosser_aim(g, p);
         return;
@@ -61,9 +68,10 @@ pub fn shooter_aim(g: &mut Game, p: PlayerId) {
         g[p].ai_method = None;
     }
     let mut best = 10000;
-    for (enemy, clear) in enemies {
+    // Here the original takes the wrong one from `clear`: that of player `i`, not of enemy `i` of the list.
+    for (i, enemy) in (0..).zip(enemies) {
         let d = (g[enemy].x - g[p].x).abs();
-        if (clear || !any_clear) && d < best {
+        if (clear[i] || !any_clear) && d < best {
             (best, target) = (d, enemy);
         }
     }

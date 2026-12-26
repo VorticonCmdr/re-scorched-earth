@@ -2,6 +2,7 @@
 //! and at the end all variables must be equal. Each area of the game has its list of functions in a file of its own.
 
 mod base;
+mod computers;
 
 use crate::host::{Script, Tones, Waiting};
 use crate::pictures::game;
@@ -20,7 +21,6 @@ type Res<T> = Result<T, Box<dyn Error>>;
 pub enum Arg {
     Int(i16),
     Text(Vec<u8>),
-    #[allow(dead_code, reason = "until the first area with players")]
     Player(PlayerId),
     Double(f64),
 }
@@ -84,7 +84,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 1] = [base::call];
+const AREAS: [Call; 2] = [base::call, computers::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -174,7 +174,8 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                 }
             }
             _ => {
-                if let Some(what) = base::check(g, &words, right)? {
+                let check = if computers::CHECKS.contains(&words[0]) { computers::check } else { base::check };
+                if let Some(what) = check(g, &words, right)? {
                     return differs(&what);
                 }
             }
