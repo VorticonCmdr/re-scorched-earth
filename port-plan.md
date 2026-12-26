@@ -12,6 +12,7 @@ logic, compiled to WebAssembly. npm and Vite build and serve it.
 | Original files only | The page loads the unmodified `SCORCH.EXE`, `*.MTN` and `TALK*.CFG` at run time. Font, icons, tank shapes, item table, names and messages are read out of the EXE **in the browser, at every start**. |
 | Nothing pre-extracted | No game data in the repo, in the WASM file or in the JS bundle. The repo may hold *addresses* ("the font starts at DGROUP:70e4"), never the *content*. A test enforces this (section 11). |
 | Complete port | All 861 game functions, all 9 graphics modes, all play modes, menus, computer players, saved games, command-line words, PC speaker, mouse, joystick. |
+| Strict Rust | Safe, strongly typed Rust that lets the compiler find mistakes, not C written in Rust syntax (section 5.1). Where style and faithful behaviour conflict, behaviour wins. |
 | Faithful by default | The 37 bugs in `docs/15-bugs.md` stay. Fixes or comfort features may come later as options that are off by default. |
 
 **Not a goal:** emulating a PC. The game is translated to Rust; x86 code from the EXE is never executed in
@@ -127,8 +128,8 @@ generated name too (`shop.lit_03`), so `draw_text(..., "Done")` becomes `draw_te
 Start values of ordinary variables (such as `cfg_talk_delay = 30`) are read from the EXE as well. Numbers inside
 expressions (`* 400.0`, `>= 0x50`) are program logic and stay in the Rust code.
 
-**Function pointers** in tables (weapon → fire function, computer type → aim function, video mode → driver) are
-translated by address: `match addr { 0x4d1e_0002 => tracer_hit, ... }`. An unknown address is a hard error at start.
+**Function pointers** in tables (weapon → fire function, computer type → aim function, video mode → driver) are translated by address into
+an enum: `match addr { 0x4d1e_0002 => Ok(WeaponEffect::Tracer), ..., other => Err(UnknownFunction(other)) }`. An error stops the start.
 
 ### 4.3 Text encoding
 
@@ -149,7 +150,7 @@ Names are case-insensitive 8.3.
   import goes through a mailbox in the shared buffer, since the running worker gets no messages.
 - **Saved games must be byte-compatible.** Each player block starts with 0xB2 raw bytes of the player record,
   including two memory pointers (8e, ae). The writer creates that layout with plausible far pointers. The reader ignores
-  `ai_method` like the original does, and maps `target` back to a player only if the pointer fits.
+  `ai_method` like the original does, and maps `target` back to a `Target` only if the pointer fits.
 - The order of `findfirst` decides which mountain a random number selects. We use the order of the listing (alphabetical)
   and state it, because DOS uses the order on the disk.
 
@@ -157,16 +158,42 @@ Names are case-insensitive 8.3.
 
 These rules go into `web/PORTING.md` in phase 0, with one example each. They matter more than any single module.
 
-### 5.1 State
+### 5.1 Strict Rust
 
-- One `Game` struct owns everything; each function gets `g: &mut Game`. No global variables, no `RefCell`.
-- Inside it, one sub-struct per original module with the original names: `g.projectiles.active`, `g.game.cfg_maxplayers`.
-- Pointers become indexes: `Player *` → `PlayerRef`, `Projectile *` → `usize`, `Shield *` → shield number.
-  `g_step_hooks` (linked list) → `Vec` with the same order.
-- `PlayerRef` has three cases: none, player n, and **the marker "a place on the ground"**. The original uses the address
-  of `g_dirt_red`, right behind the tenth player, and code does read "player fields" through it (for example
-  `comments.cpp:171`). Each such read must be looked up and given the value the original would see.
-- Callbacks are plain `fn(&mut Game, ...)`. Copy small values out before a callback; never hold a borrow across one.
+**What stays as in C:** module and function names, and the order of effects (random numbers, pixel reads and writes, sounds, waits).
+Both are needed to compare with the original. **Everything else uses Rust's types.**
+
+| In C | In Rust |
+|---|---|
+| Pointer that may be null | `Option<...>`, or an enum if there are more cases |
+| `Player *`, `Shield *`, `Projectile *` | Own index types: `PlayerId`, `ShieldKind`, `ShotId`. They cannot be mixed up |
+| Target of a player | `enum Target { None, Player(PlayerId), Ground }`. "Ground" is the address of `g_dirt_red` in C, right behind the tenth player |
+| `int` with fixed meanings (walls, sky, play mode, widget kind) | `enum`, always with a full `match` and no `_ =>` branch, so that the compiler reports a forgotten case |
+| Pixel colour compared with numbers (`c < 0x50`) | `struct Color(u8)` with `is_tank()`, `player()`, `is_dirt()`, `is_sky()`. The borders differ between functions (68h or 69h); each variant gets its own method |
+| Function pointers in weapon and computer tables | `enum WeaponEffect`, `enum AiKind` with a `match` |
+| `union`, casts between record types | Separate types; bytes only when reading and writing files |
+| Virtual classes for the land | `enum Land { Random, Scanned }` |
+| `new` / `delete`, save and restore of screen parts | Ownership; no manual freeing |
+| 0 / −1 as an error | `Result` with an error type in loader, files and settings |
+
+**Settings files can hold values that no enum has** (bug 17: `PLAY_MODE=None` gives a mode without a round loop). Such values get their own
+named case. They are not rejected and not corrected.
+
+**Ownership**
+
+- One `Game` struct owns all state, with one sub-struct per original module. No global variables, no `RefCell`, no `Rc`.
+- A function gets only what it uses: calculations take plain values, module functions take their sub-structs. `&mut Game` is for functions that
+  really can reach everything, such as those that poll keys (the System Menu can open there).
+- Callbacks are `fn(&mut Game, ...)` or `match` on an enum. Never hold a borrow across one; copy small values out first.
+- `g_step_hooks` (linked list) becomes a `Vec` in the same order.
+
+**Compiler settings**
+
+- `unsafe_code = "forbid"` in `scorch-core` and `scorch-cli`. `scorch-web` uses `deny`, with a written reason for each exception that wasm-bindgen may need.
+- Warnings are errors, `clippy::all` is on, and so is `clippy::as_conversions`: number conversions go through named functions (`low_word`, `trunc_to_i16`),
+  so that each lossy one is visible.
+- `unwrap` is forbidden outside tests; `expect` needs a text that says why it cannot fail.
+- `exit()` and `abort()` in the middle of the game become a host function that never returns (`-> !`).
 
 ### 5.2 Numbers
 
@@ -180,8 +207,10 @@ These rules go into `web/PORTING.md` in phase 0, with one example each. They mat
 | `(int)double` | `x87.to_i64_trunc() as i16` | Borland converts to 64 bits, then takes the low word. Rust's `f64 as i16` clamps instead and is **wrong** |
 | `/ 0`, `-32768 / -1` | panic → "Divide error" screen | The original ends the program too |
 
-Normal builds wrap on overflow. A second test build has overflow checks on: each place where the original really wraps
-is then written as `wrapping_add` etc. with a comment, and every other hit is a porting mistake.
+**Overflow checks are on in all builds, the release build too, through phase 5.** Each place where the original really wraps is written as
+`wrapping_add` etc. with a comment; every other hit is a porting mistake. Phase 6 decides if the final build keeps the checks.
+
+Array access is always checked. If the original reads outside an array, the case belongs in the list in 5.4.
 
 ### 5.3 Floating point (51 of 107 modules with code)
 
@@ -346,7 +375,7 @@ Also here: the porting rules (`web/PORTING.md`), and `gen_addresses.py`.
 
 ### Phase 1: page and files
 
-npm project, Vite plugin, start screen, checksum, EXE loader, shared buffer, canvas, worker.
+npm project, Rust workspace with the settings of 5.1, Vite plugin, start screen, checksum, EXE loader, shared buffer, canvas, worker.
 **Done when** the page shows a font table, all icons and a decoded mountain, all read live from the original files, and the
 "no game data in the build" test passes.
 
@@ -448,6 +477,7 @@ or the talk files. Trivial runs (one repeated byte) are ignored. It also compare
 
 ## 12. Finished means
 
+- [ ] No `unsafe` in the game code, no compiler or clippy warnings
 - [ ] The game starts from the unmodified original files, and nothing else holds game data (11.5)
 - [ ] 861 of 861 functions in the tracker are ported, or replaced by the platform layer with a reason
 - [ ] All function, format and replay tests pass; no unexplained difference
@@ -465,17 +495,16 @@ or the talk files. Trivial runs (one repeated byte) are ignored. It also compare
 | Tiny calculation differences | Shots diverge after some turns | D4, tests per function, replays report the *first* difference |
 | No cross-origin isolation on the host | Game does not start | Headers, service worker, clear message |
 | Rust borrowing vs. callbacks that change everything | Slow progress in dialog and projectiles | Rules in 5.1, tried in phase 0 with `walk_line` |
+| Strict types hide a quirk of the original | A bug of the original disappears | Named cases for odd values; tests for all 37 bugs (11.4) |
 | Original relies on foreign memory | Rare, strange differences | List from 5.4 before each module |
 | Very short colour flashes (`flash_player_colour` sets and resets a colour at once) | Fall between two frames and vanish | Measure the original in DOSBox first. If visible there, keep a log of palette changes per frame and draw by screen line |
 | Browser keeps a key for itself | A command is unreachable | Every such command also has a menu or F1 |
 
-## 14. Decisions for you
+## 14. Decisions made (2026-12-26)
 
-None of them blocks phase 0. Each one names what the plan assumes until you decide.
-
-1. **Will the page be public?** `SCORCH.DOC` invites people to upload and share the shareware version, which speaks for hosting the unmodified
-   files. It says nothing about a port derived from the program. For a public page I would ask the author, Wendell Hicken, first. Assumed: local
-   use until you decide.
-2. **Where does the port live?** Assumed: `web/` in this repo, since the tests need `src/`, `tools/` and `game/`.
-3. **Which PC sets the pace?** Assumed: a 486DX2-66, the default of the speed setting.
-4. **Are the shareware reminders kept?** Assumed: yes, including the locked triple-turret tank, because the port follows this EXE.
+1. **Local use only for now.** Before the page goes public: `SCORCH.DOC` invites people to share the shareware version, but says nothing about a
+   port derived from the program, so ask the author, Wendell Hicken, first.
+2. **The port lives in `web/`** in this repo.
+3. **A 486DX2-66 sets the pace** (default of the speed setting).
+4. **The shareware reminders and the locked triple-turret tank stay.**
+5. **Strict Rust** (5.1).
