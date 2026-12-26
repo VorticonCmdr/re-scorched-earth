@@ -523,8 +523,8 @@ or the talk files. Trivial runs (one repeated byte) are ignored. It also compare
 - [x] All function, format and replay tests pass; no unexplained difference *(all pass; F10 not compared in the modes from 640x400 up, keys through the BIOS and a joystick in dialogs not compared)*
 - [x] All 9 graphics modes, 3 play modes, 4 team modes, 8 computer types, 48 items, 7 skies plus Random, 8 wall settings work
 - [x] Settings, prices and saved games survive a reload, and move to and from DOS
-- [ ] Mouse, keyboard, gamepad and sound work in current Chrome, Firefox and Safari *(automatic tests pass, sound not in WebKit; nobody has listened or used a real gamepad yet)*
-- [ ] 60 frames per second and no stuck keys in a ten-player simultaneous game *(speed measured with ten computer players in all three browsers: game time within 0.3% of real time; keys not yet tried by people)*
+- [ ] Mouse, keyboard, gamepad and sound work in current Chrome, Firefox and Safari *(automatic tests pass in Chromium, Firefox and WebKit, with an imitated gamepad and the speaker's pitch measured; open: a person with a real gamepad, listening, and Safari itself)*
+- [x] 60 frames per second and no stuck keys in a ten-player simultaneous game *(browser tests: pace with ten computer players; keys held, released and lost with the focus, with one person among ten)*
 - [x] Each intended difference from DOS is listed in `web/README.md`
 
 ## 13. Risks

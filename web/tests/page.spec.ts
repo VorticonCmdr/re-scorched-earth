@@ -192,6 +192,62 @@ test('sound comes out', async ({ page, browserName }) => {
   await expect.poll(() => page.evaluate(() => (window as unknown as { loudest: number }).loudest), { timeout: 15_000 }).toBeGreaterThan(0.01);
 });
 
+test('the speaker has the right pitch', async ({ page }) => {      // calculated without a sound device, so WebKit can do it too
+  await page.addInitScript(() => {
+    const add = AudioWorklet.prototype.addModule as (this: AudioWorklet, url: string) => Promise<void>;
+    AudioWorklet.prototype.addModule = function (this: AudioWorklet, url: string | URL) { Object.assign(window, { speaker: String(url) }); return add.call(this, String(url)); };
+  });
+  await start(page);
+  await expect.poll(() => page.evaluate(() => 'speaker' in window)).toBe(true);
+  const heard = await page.evaluate(async () => {
+    const rate = 44100, results: { pitch: number; loud: number }[] = [];
+    for (const divisor of [1193, 2712, 0]) {                         // 1000 Hz, 440 Hz, silence
+      const ctx = new OfflineAudioContext(1, rate / 2, rate), buffer = new SharedArrayBuffer(4 * (64 + 256 + 4096)), head = new Int32Array(buffer);
+      await ctx.audioWorklet.addModule((window as unknown as { speaker: string }).speaker);
+      head[5] = 1_000_000;                                          // the time of the game, see shared.ts
+      new AudioWorkletNode(ctx, 'speaker', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: buffer }).connect(ctx.destination);
+      await new Promise((r) => setTimeout(r, 300));
+      head[64 + 256] = 960_000; head[64 + 257] = divisor; Atomics.store(head, 6, 1);
+      const d = (await ctx.startRendering()).getChannelData(0).subarray(rate / 10);
+      let up = 0;
+      for (let i = 1; i < d.length; i++) if (d[i - 1]! < 0 && d[i]! >= 0) up++;
+      results.push({ pitch: up / d.length * rate, loud: d.reduce((m, v) => Math.max(m, Math.abs(v)), 0) });
+    }
+    return results;
+  });
+  expect(Math.abs(heard[0]!.pitch - 1000)).toBeLessThan(5); expect(Math.abs(heard[1]!.pitch - 440)).toBeLessThan(5);
+  expect(heard[0]!.loud).toBeGreaterThan(0.5); expect(heard[2]!.loud).toBeLessThan(0.001);
+});
+
+test('no key stays down among ten players', async ({ page }) => {
+  await startWith(page, 'MAXPLAYERS=10\nPLAY_MODE=Simultaneous\nMAXROUNDS=1\n');
+  const press = async (key: string, wait = 400) => { await page.keyboard.press(key, { delay: 60 }); await page.waitForTimeout(wait); };
+  const box = (await page.locator('canvas').boundingBox())!;
+  const click = async (x: number, y: number) => { await page.mouse.click(box.x + x / 360 * box.width, box.y + y / 480 * box.height, { delay: 60 }); await page.waitForTimeout(700); };
+  await press('s', 2500);
+  await click(108, 228);                                           // the keys of the first player
+  for (const key of ['a', 'd', 'w', 's', 'q', 'e', 'n', 'a', 'Enter']) await press(key);
+  await press('d', 1200);
+  await click(128, 285); await press('m');                         // the others are Morons, who hardly shoot in this mode
+  for (let i = 0; i < 9; i++) await press('d', 850);
+  await page.waitForTimeout(4000);
+  /** size of the first player's bar of power; it grows upwards */
+  const state = async () => { const { rgba, width } = await canvas(page); let bar = 0; for (let y = 6; y < 16; y++) for (let x = 42; x < 48; x++) { const i = (y * width + x) * 4; if (rgba[i]! > 100 && rgba[i + 1]! < 80) bar++; } return bar; };
+  const rests = async () => { await page.waitForTimeout(200); const one = await state(); await page.waitForTimeout(1200); expect(await state()).toBe(one); return one; };
+  await page.keyboard.down('s'); await page.waitForTimeout(3000); await page.keyboard.up('s');
+  const empty = await rests();
+  await page.keyboard.down('w'); await page.waitForTimeout(500); await page.keyboard.up('w');
+  const released = await rests();
+  expect(released).toBeGreaterThan(empty);
+  await page.keyboard.down('w'); await page.waitForTimeout(500);
+  await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); });                // the key goes up where the page cannot see it
+  const blurred = await rests();
+  expect(blurred).toBeGreaterThan(released);
+  await page.keyboard.up('w'); await page.locator('canvas').focus();
+  await page.keyboard.down('w'); await page.keyboard.down('a'); await page.waitForTimeout(300); await page.keyboard.up('w'); await page.keyboard.up('a');
+  await rests();
+});
+
 test('60 pictures in a second @alone', async ({ page }) => {
   await start(page);
   await shows(page, native('9000 shot menu; +1 end')('menu'));
