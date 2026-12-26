@@ -137,6 +137,93 @@ test('a hidden page stops the game', async ({ page }) => {
   await expect.poll(() => frames(page)).toBeGreaterThan(n);
 });
 
+/** Puts a settings file among the saved files and starts. */
+async function startWith(page: Page, settings: string) {
+  await page.goto('/?seed=5');
+  await page.getByText('Saved files').click();
+  await page.locator('#import').setInputFiles({ name: 'SCORCH.CFG', mimeType: '', buffer: Buffer.from(settings.replaceAll('\n', '\r\n')) });
+  await expect(page.locator('#saved')).toContainText('SCORCH.CFG');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await shows(page, native('9000 shot menu; +1 end')('menu'));
+}
+
+test('a gamepad moves the arrow and clicks', async ({ page }) => {
+  await page.addInitScript(() => {
+    const pad = { axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })) };
+    Object.assign(window, { pad });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  await startWith(page, 'POINTER=Joystick\n');
+  const pad = (x: number, y: number, pressed: boolean) => page.evaluate(([x, y, pressed]) => {
+    const { pad } = window as unknown as { pad: { axes: number[]; buttons: { pressed: boolean }[] } };
+    pad.axes = [x, y]; pad.buttons[0]!.pressed = pressed;
+  }, [x, y, pressed] as const);
+  const before = (await canvas(page)).rgba, changed = async () => { const now = (await canvas(page)).rgba; return now.reduce((n, v, i) => n + Number(v !== before[i]), 0); };
+  await pad(-1, 0, false);
+  await expect.poll(changed).toBeGreaterThan(20);
+  await page.waitForTimeout(1500);                                 // to the left edge
+  await pad(0, 0, false);
+  await expect.poll(changed).toBeLessThan(2000);
+});
+
+test('sound comes out', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit without a window plays no sound');
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
+      if (to instanceof AudioDestinationNode) {
+        const a = new AnalyserNode(this.context, { fftSize: 2048 });
+        connect.call(this, a); Object.assign(window, { loudest: 0 });
+        setInterval(() => {
+          const d = new Float32Array(2048); a.getFloatTimeDomainData(d);
+          const w = window as unknown as { loudest: number }; w.loudest = Math.max(w.loudest, ...d);
+        }, 20);
+      }
+      return connect.call(this, to);
+    } as typeof AudioNode.prototype.connect;
+  });
+  await start(page);
+  await shows(page, native('9000 shot menu; +1 end')('menu'));
+  await page.keyboard.press('s', { delay: 60 });
+  await page.waitForTimeout(1500);
+  for (const key of ['a', 'Enter', 'd', 'b', 'Enter', 'd']) { await page.keyboard.press(key, { delay: 60 }); await page.waitForTimeout(900); }
+  await page.waitForTimeout(5000);
+  await page.keyboard.press('Space', { delay: 60 });               // the shot explodes
+  await expect.poll(() => page.evaluate(() => (window as unknown as { loudest: number }).loudest), { timeout: 15_000 }).toBeGreaterThan(0.01);
+});
+
+test('60 pictures in a second', async ({ page }) => {
+  await start(page);
+  await shows(page, native('9000 shot menu; +1 end')('menu'));
+  await page.keyboard.press('s', { delay: 60 });                   // behind this window the colours move all the time
+  await page.waitForTimeout(2000);
+  const rate = await page.evaluate(() => new Promise<{ game: number; browser: number }>((done) => {
+    const c = document.querySelector('canvas')!, count = () => Number(c.dataset.frames), from = performance.now(), first = count();
+    let n = 0;
+    const step = () => { n++; if (performance.now() - from < 3000) requestAnimationFrame(step); else done({ game: (count() - first) / 3, browser: n / 3 }); };
+    requestAnimationFrame(step);
+  }));
+  test.info().annotations.push({ type: 'pictures in a second', description: JSON.stringify(rate) });
+  expect(rate.game).toBeGreaterThan(Math.min(60, rate.browser) * 0.8);
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 900, height: 420 } });
+  test('taps and the text field', async ({ page }) => {
+    await start(page);
+    await shows(page, native('9000 shot menu; +1 end')('menu'));
+    const box = (await page.locator('canvas').boundingBox())!;
+    await page.touchscreen.tap(box.x + 45 / 360 * box.width, box.y + 21 / 480 * box.height);       // Start
+    await page.waitForTimeout(2000);
+    const empty = (await canvas(page)).rgba;
+    const field = (p: number[]) => Array.from({ length: 10 }, (_, y) => p.slice(((188 + y) * 360 + 132) * 4, ((188 + y) * 360 + 180) * 4)).flat();
+    await page.locator('#touch').evaluate((e) => { e.style.display = 'inline'; });                 // no browser here says that it has a touch screen
+    await page.locator('#typing').focus();
+    await page.keyboard.type('Ab', { delay: 300 });
+    await expect.poll(async () => { const now = field((await canvas(page)).rgba), old = field(empty); return now.filter((v, i) => v !== old[i]).length; }).toBeGreaterThan(20);
+  });
+});
+
 test('without game files: the player chooses them', async ({ page }) => {
   await page.route('**/game/**', (r) => r.fulfill({ status: 404 }));
   await page.goto('/');

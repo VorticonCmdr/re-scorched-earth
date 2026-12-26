@@ -574,3 +574,21 @@ def reassign(s):
     ready(s)
     change(s, cfg_status_bar=1); turn_of(s, 1)
     typed(s, 2, 2, 0x17, 0x20, 3, TAB, 0x20, 4, 0x31, 0x2D, 0x2D, ENTER, 0x20, ESC, start=2500, step=600); s.call("reassign_players_dialog")
+
+
+@scene(start=game([1, 7, 3]))
+def selling_amount(s):
+    """with the mouse; the keys H and P of this window (the scan codes of the arrows) cannot arrive: a dialog turns every capital
+    letter into a small one, and looks for the key itself"""
+    human(s, 0, cfg_status_bar=1, cfg_arms=4, g_shop_header_new=1); s.call("setup_items"); check(s)
+    s.m.set("g_shop_player", far_ptr(DATA["g_players"]), f="<I"); s.call("shop_init_header_columns"); s.call("shop_draw_status_bar")
+    more, less, accept, reject = (127, 242, 1), (127, 247, 1), (150, 277, 1), (208, 275, 1)
+    for item, places in ((3, [more] * 3 + [less, accept]), (20, [(127, 242, 2)] * 3 + [more] * 4 + [accept]), (3, [more, more, reject])):
+        stock(s, 0, item, 12); set_p(s, 0, 0x28, 1); clicks(s, places); s.call("sell_item_dialog", P(0), item)
+
+
+@scene(start=game([1, 7, 3]))
+def shop_buttons(s):
+    human(s, 0, cfg_status_bar=1, cfg_arms=4, cfg_maxrounds=10, g_round=2); s.call("setup_items"); cash(s, 0, 60000)
+    stock(s, 0, 3, 12)
+    typed(s, SPACE, TAB, 0x17, ESC, 0x17, RIGHT, SPACE, 0x1E, ESC, 0x16, ESC, SPACE, 0x20, step=2500); s.call("human_shopping", P(0), 0)
