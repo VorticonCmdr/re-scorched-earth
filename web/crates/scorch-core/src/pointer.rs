@@ -280,11 +280,12 @@ pub fn pointer_set_shape(g: &mut Game, shape: i16) {
 
 /// `detect_pointers` (54e7:074d)
 pub fn detect_pointers(g: &mut Game) {
+    g.spend(Work::PollPointer); // mouse_detect (54e7:063e): the page always has a pointer
     let stick = g.machine.pointer.joystick;
     let c = &mut g.gfxvars;
     c.joystick_present = stick.is_some();
     if let Some((x, y, _)) = stick {
         (c.joystick_rest_x, c.joystick_rest_y) = (x, y);
     }
-    c.mouse_present = true; // mouse_detect (54e7:063e): the page always has a pointer
+    c.mouse_present = true;
 }

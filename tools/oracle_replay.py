@@ -28,5 +28,8 @@ m.hook("fire_weapon", shot)
 play_round(m, [int(c) for c in types], settings=dict(cfg_fast_computers=1, cfg_play_mode=mode))
 dump(m, "over.bin")
 print("original: %d shots, %d ns" % (len(shots), m.now()), flush=True)
-sys.exit(subprocess.call([os.path.join(WEB, "target", "release", "scorch-cli"), "round", os.path.join(HERE, "..", "game"),
-                          str(seed), types, str(mode), folder]))
+code = subprocess.call([os.path.join(WEB, "target", "release", "scorch-cli"), "round", os.path.join(HERE, "..", "game"),
+                        str(seed), types, str(mode), folder])
+if code == 0:                                           # 2 MB for each shot
+    shutil.rmtree(folder)
+sys.exit(code)

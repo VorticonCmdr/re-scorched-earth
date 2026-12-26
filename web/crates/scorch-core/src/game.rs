@@ -411,7 +411,9 @@ pub fn game_main(g: &mut Game, args: &[Vec<u8>]) -> ! {
         g.game.cfg_sky = Sky::Plain;
     }
     set_colors(g);
-    // The original asks for the kind of mouse here. This one is never a PS/2 mouse, which would switch to the BIOS keyboard.
+    if g.gfxvars.use_mouse {
+        g.spend(Work::PollPointer); // the kind of mouse: never PS/2 here, which would switch to the BIOS keyboard
+    }
     let c = &g.gfxvars;
     let colors =
         [c.color_white, c.color_disabled, c.color_light_edge, c.color_dark_edge, c.color_shadow_edge, c.color_grey45];

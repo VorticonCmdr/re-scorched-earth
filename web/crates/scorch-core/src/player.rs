@@ -782,7 +782,7 @@ pub fn adjust_tank_contrast(g: &mut Game) {
     let changed = (g[p].red, g[p].green, g[p].blue) != (red, green, blue);
     (g[p].red, g[p].green, g[p].blue) = (red, green, blue);
     g.player.contrast_count = 0;
-    walk_tank_outline(g, p, |g, x, y| contrast_check_pixel(g, x, y));
+    walk_tank_outline(g, p, contrast_check_pixel);
     let similar = g.player.contrast_count > 15;
     if similar {
         (g[p].red, g[p].green, g[p].blue) = (red * 8 / 10, green * 8 / 10, blue * 8 / 10);
