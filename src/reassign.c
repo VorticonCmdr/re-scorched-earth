@@ -35,12 +35,12 @@ extern char *g_msg_sentient;               /* 0x2094 */
 extern char *g_msg_sentient_q;                /* 0x2098 */
 extern char *g_msg_reassign_title;                /* 0x2234 */
 extern int  cfg_maxplayers;             /* 0x50d4 */
-extern int  g_type_width_known;         /* 0x60a6 */
-extern int  g_name_width;               /* 0xec46 */
-extern int  g_type_width;               /* 0xec48 */
+
+int g_type_width_known = 0;             /* 0x60a6 */
+int g_name_width;                       /* 0xec46 */
+int g_type_width;                       /* 0xec48 */
 extern int  g_status_y;                 /* 0x518e */
-extern int  g_status_name_x;           /* 0xe9dc */
-extern int  g_status_name_right;           /* 0xe9de */
+extern int  g_status_x[];                /* 0xe9d4: columns of the first line */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  g_color_text;               /* 0xef22 */
 extern int  g_color_light_edge;         /* 0xef2e */
@@ -134,10 +134,10 @@ int i;
     dialog_dim_others(w, i, 0);
     if (strcmp(name, p->name) != 0) {
         if (p == g_current_player) {
-            (*g_fill_rect)(g_status_name_x, g_status_y, g_status_name_right - 1,
+            (*g_fill_rect)(g_status_x[4], g_status_y, g_status_x[5] - 1,
                            g_status_y + 11, g_color_panel);
             set_draw_color(g_players[i].color);
-            draw_text(g_status_name_x, g_status_y, p->name);
+            draw_text(g_status_x[4], g_status_y, p->name);
         }
         width = text_width(p->name);
         set_draw_color(g_color_panel);
