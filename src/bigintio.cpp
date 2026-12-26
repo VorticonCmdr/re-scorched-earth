@@ -6,7 +6,7 @@
 #include <string.h>
 #include "bigint.h"
 
-static char g_number_text[524];         /* 0xca82 */
+static char g_number_text[40];          /* 0xca82 */
 
 /* bigint_to_string (1aa8:003b): with commas, or as 1.2e30 if it is long */
 char *bigint_to_string(const arbint &a)
