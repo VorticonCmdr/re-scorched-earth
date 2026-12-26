@@ -5,6 +5,7 @@ mod base;
 mod computers;
 mod land;
 mod menus;
+mod weapons;
 
 use crate::host::{Script, Tones, Waiting};
 use crate::pictures::game;
@@ -92,7 +93,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 4] = [base::call, computers::call, land::call, menus::call];
+const AREAS: [Call; 5] = [base::call, computers::call, land::call, menus::call, weapons::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();

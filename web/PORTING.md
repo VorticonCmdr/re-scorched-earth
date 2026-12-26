@@ -152,12 +152,13 @@ A module with `not ported yet` at its top is a skeleton: signatures and state, n
 | random | all 8, equal to the original (`normalize_weights`, `pick_weighted`, `random_direction` not compared yet) |
 | bigint | all, equal to the original in 6,000 pairs of numbers, faults included; `bigint_debug_print` is not needed |
 | bigintio | all; `bigint_to_string` compared, `bigint_write` and `bigint_read` follow the source |
-| guidance | `solve_power` |
-| projectiles | `compute_step_rates`; the first part of `update_projectiles` |
+| projectiles, guidance, shotfall, tracer, mirvdmg, roller, riotfire, digger, laser, leapfrog, funky, flame, liquid, plasmafx, dirttower, fuzzyblast, deathmelt, deathstar | all, equal in the 51 scenes of `weapons` (every weapon, wall, guidance, shield and way to die; four human tanks) and in the vectors `solve_power`, `step_rates`, `shot_step`, `flights`; they need the tanks and players of other branches and were equal in a trial merge. Not reproduced: two reads of foreign memory in the original with wrapping walls, behind the blast texture (see `texture_color`) and, for `death_flames` at the right edge, behind the bitmap of the sky |
+| oldshot, popcorn | nothing calls them, not ported |
 | font | all, equal in scene `drawing`; all 255 characters compared one by one |
 | drawicon | all, equal to the original |
 | sky, environment, ranges, sineland, disc, screenwipe, plasma | all with a caller (and the sine land, the seven wipes), equal in scenes `land_skies`, `land_settings`, `land_mountains`, `land_sines`, `land_pixels`, `discs`, `distances`, `wipes`, `plasma`. Only in 360x480: in the high modes `height * 95` of the mountains wraps, that follows the source |
 | walkline, clearpath, dirt, dirtcolumns, hangdirt, droptanks, pixellist, lightning, meteor | all with a caller, equal in scenes `dirt_falls`, `dirt_weapons`, `tanks_fall`, `free_ways`, `storm`, `meteors`, `static_ball`, `deaths`, `deaths_simultaneous`, `deaths_in_cavern`, `flying_apart`. These scenes need drawtank, shield, player, award, comments, playersetup, tracer, flame and projectiles; they were equal in a trial merge with the work on those modules |
+| dialog, updatewin, itemdesc, filedlg, sysmenu, mainmenu, settings | all with a caller, equal in the scenes `dialog_*` and `menu_*`. `menu_config`, `menu_save_load`, `menu_update_shop` and `menu_main` need config, player and cash; they were equal in a trial merge with the work on those modules. Not compared: keys through the BIOS (`menu_get_key_dos`), a joystick, `menu_fatal_error`. A `%` in a text that a player has typed: the original takes it as a format of `printf`, the port draws it |
 | draw3d, uidisc, initgfx, vgacolor | all, equal in scene `drawing` |
 | pointer, joystick | all, equal in scene `pointer`; joystick follows the source |
 | digits, keytables | all, equal in scene `numbers` |
