@@ -39,9 +39,9 @@ struct player {
 
 extern struct proj   far *g_projectiles;      /* 0xceb8 */
 extern int                g_projectile_index; /* 0xe4da */
-extern int                g_leapfrog_radius[3];/* 0x50ca : 20,25,30 */
 extern double             g_explosion_scale;  /* 0x50da */
-extern float              g_leap_speed_divisor;/* 0x50d0 : 1.5 */
+
+int g_leapfrog_radius[3] = { 20, 25, 30 }; /* 0x50ca : 20,25,30 */
 extern int                g_shot_drawn_x[100]; /* 0xe34a */
 extern int                g_shot_drawn_y[100]; /* 0xe412 */
 extern struct player far *g_hit_player;       /* 0xe1e4 */
@@ -87,7 +87,7 @@ after_blast:
         return;
 
     draw_all_tanks();
-    newspeed = g_projectiles[g_projectile_index].field_56 / g_leap_speed_divisor;
+    newspeed = g_projectiles[g_projectile_index].field_56 / 1.5;
     angle = g_projectiles[g_projectile_index].field_5e;
     new_idx = spawn_projectile(
         g_projectiles[g_projectile_index].field_2a,
