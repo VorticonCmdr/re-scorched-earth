@@ -16,15 +16,54 @@ const SOUND_CLOCK: u32 = 1_193_181;
 const TONE_CLOCK: u32 = 1_193_180;
 
 /// What the page knows about mouse and joystick.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Pointer {
-    /// where the system pointer is, if the game follows it
-    pub target: Option<(i16, i16)>,
+    /// what the system pointer has done since the game last looked, if the game follows it
+    followed: std::collections::VecDeque<(u64, Followed)>,
+    follows: bool,
     /// movement that the game has not asked for yet
     pub moved: (i16, i16),
     pub buttons: u8,
     /// position and buttons, if there is a joystick
     pub joystick: Option<(i16, i16, u8)>,
+}
+
+/// The game asks for place and buttons in separate calls, with drawing between them. A system pointer jumps, so a click must
+/// not arrive before the place where it happened, and a short tap must not be over before the game has asked.
+#[derive(Clone, Copy, Debug)]
+enum Followed {
+    At(i16, i16),
+    Buttons(u8),
+}
+
+/// The game may ask only for the place, or only for the buttons. After this time the other kind waits no longer.
+const PATIENCE: u64 = 200 * MS;
+
+impl Pointer {
+    /// The place of the system pointer, if it has changed.
+    pub fn take_place(&mut self, now: u64) -> Option<(i16, i16)> {
+        let mut place = None;
+        while let Some((time, next)) = self.followed.front().copied() {
+            match next {
+                Followed::At(x, y) => place = Some((x, y)),
+                Followed::Buttons(b) if time + PATIENCE < now => self.buttons = b,
+                Followed::Buttons(_) => break,
+            }
+            self.followed.pop_front();
+        }
+        place
+    }
+
+    pub fn take_buttons(&mut self, now: u64) -> u8 {
+        let next = self.followed.iter().position(|(_, f)| matches!(f, Followed::Buttons(_)));
+        if let Some(i) = next
+            && self.followed.iter().take(i).all(|(time, _)| time + PATIENCE < now)
+            && let Some((_, Followed::Buttons(b))) = self.followed.remove(i)
+        {
+            self.buttons = b;
+        }
+        self.buttons
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -145,11 +184,17 @@ impl Machine {
                     self.send_key(scan, extended, false);
                 }
             }
-            InputEvent::PointerAt { x, y } => self.pointer.target = Some((x, y)),
+            InputEvent::PointerAt { x, y } => {
+                self.pointer.follows = true;
+                self.pointer.followed.push_back((now, Followed::At(x, y)));
+            }
             InputEvent::PointerMoved { dx, dy } => {
-                self.pointer.target = None;
+                self.pointer.follows = false;
                 let (x, y) = self.pointer.moved;
                 self.pointer.moved = (x.saturating_add(dx), y.saturating_add(dy));
+            }
+            InputEvent::PointerButtons(buttons) if self.pointer.follows => {
+                self.pointer.followed.push_back((now, Followed::Buttons(buttons)));
             }
             InputEvent::PointerButtons(buttons) => self.pointer.buttons = buttons,
             InputEvent::Joystick { x, y, buttons } => self.pointer.joystick = Some((x, y, buttons)),
@@ -288,5 +333,32 @@ impl Machine {
         self.vga.changed = true;
         self.show();
         self.host.exit(code)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_click_comes_after_its_place() {
+        let mut p = Pointer::default();
+        p.followed.extend(
+            [Followed::At(1, 2), Followed::Buttons(1), Followed::Buttons(0), Followed::At(3, 4)].map(|f| (0, f)),
+        );
+        assert_eq!(p.take_buttons(0), 0);
+        assert_eq!(p.take_place(0), Some((1, 2)));
+        assert_eq!(p.take_buttons(0), 1);
+        assert_eq!(p.take_place(0), None);
+        assert_eq!(p.take_buttons(0), 0);
+        assert_eq!(p.take_place(0), Some((3, 4)));
+    }
+
+    #[test]
+    fn nobody_waits_for_ever() {
+        let mut p = Pointer { buttons: 1, ..Pointer::default() };
+        p.followed.extend([Followed::At(1, 2), Followed::Buttons(0), Followed::At(3, 4)].map(|f| (0, f)));
+        assert_eq!(p.take_buttons(PATIENCE + 1), 0);
+        assert_eq!(p.take_place(PATIENCE + 1), Some((3, 4)));
     }
 }

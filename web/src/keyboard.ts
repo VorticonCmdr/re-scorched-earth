@@ -23,15 +23,71 @@ const SCAN: Readonly<Record<string, number>> = (() => {
 
 export const scanCode = (code: string): number | undefined => SCAN[code];
 
-export function sendKeys(target: HTMLElement, side: PageSide) {
-  const send = (e: KeyboardEvent, pressed: boolean) => {
-    const scan = scanCode(e.code);
+/** Characters of a US keyboard for the field of touch screens: the key, and whether Shift is held. */
+function typed(c: string): [string, boolean] | undefined {
+  if (/^[a-z]$/i.test(c)) return [`Key${c.toUpperCase()}`, c !== c.toLowerCase()];
+  if (/^[0-9]$/.test(c)) return [`Digit${c}`, false];
+  const digit = ')!@#$%^&*('.indexOf(c);
+  if (digit >= 0) return [`Digit${digit}`, true];
+  const names = ['Space', 'Minus', 'Equal', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'BracketLeft', 'BracketRight', 'Backslash', 'Backquote'];
+  const plain = " -=;',./[]\\`".indexOf(c), shifted = ' _+:"<>?{}|~'.indexOf(c), i = plain >= 0 ? plain : shifted;
+  const name = names[i];
+  return name === undefined ? undefined : [name, plain < 0];
+}
+
+/** `letters`: a letter is the one that the player's own keyboard shows, not the one of a US keyboard at that place. */
+export function sendKeys(target: HTMLElement, side: PageSide, letters: boolean, signal: AbortSignal) {
+  const held = new Map<string, number>();                       // so that a key always sends the same code when it goes up
+  const code = (e: KeyboardEvent) => (letters && /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.code);
+  target.addEventListener('keydown', (e) => {
+    const scan = scanCode(code(e));
     if (scan === undefined || e.metaKey) return;                // leave Cmd and Windows shortcuts to the browser
     e.preventDefault();
-    if (!e.repeat) side.send(event.key(scan, pressed));        // the game repeats keys itself
-  };
-  target.addEventListener('keydown', (e) => { send(e, true); });
-  target.addEventListener('keyup', (e) => { send(e, false); });
+    if (e.repeat || held.has(e.code)) return;                   // the game repeats keys itself
+    held.set(e.code, scan);
+    side.send(event.key(scan, true));
+  }, { signal });
+  target.addEventListener('keyup', (e) => {
+    const scan = held.get(e.code);
+    if (e.key === 'Meta') { held.clear(); side.send(event.releaseKeys()); }     // macOS does not report other keys that go up with Cmd
+    if (scan === undefined) return;
+    held.delete(e.code);
+    e.preventDefault();
+    side.send(event.key(scan, false));
+  }, { signal });
   // no key stays down when the page loses the focus
-  target.addEventListener('blur', () => { side.send(event.releaseKeys()); });
+  target.addEventListener('blur', () => { held.clear(); side.send(event.releaseKeys()); }, { signal });
+}
+
+/** Buttons with `data-key` are keys of the game, and the text field types into it. */
+export function sendTouchKeys(buttons: Iterable<HTMLElement>, field: HTMLInputElement, side: PageSide, signal: AbortSignal) {
+  for (const b of buttons) {
+    const scan = scanCode(b.dataset.key ?? '');
+    if (scan === undefined) continue;
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); side.send(event.key(scan, true)); }, { signal });
+    for (const type of ['pointerup', 'pointercancel']) b.addEventListener(type, () => { side.send(event.key(scan, false)); }, { signal });
+  }
+  const press = (name: string, shift: boolean) => {
+    const scan = scanCode(name), shiftKey = scanCode('ShiftLeft');
+    if (scan === undefined || shiftKey === undefined) return;
+    if (shift) side.send(event.key(shiftKey, true));
+    side.send(event.key(scan, true));
+    // the game looks at Shift when it takes the key, so both stay down for a moment
+    setTimeout(() => { side.send(event.key(scan, false)); if (shift) side.send(event.key(shiftKey, false)); }, 60);
+  };
+  let word = '';                                                 // Android sends the whole word again with each letter
+  field.addEventListener('compositionend', () => { word = ''; field.value = ''; }, { signal });
+  field.addEventListener('beforeinput', (e) => {
+    e.preventDefault();
+    if (e.inputType === 'deleteContentBackward') press('Backspace', false);
+    const composing = e.inputType === 'insertCompositionText', data = e.data ?? '';
+    if (composing && data.length < word.length) press('Backspace', false);
+    const news = composing ? data.slice(word.length) : data;
+    if (composing) word = data;
+    [...news].forEach((c, i) => { const t = typed(c); if (t) setTimeout(() => { press(...t); }, i * 150); });
+  }, { signal });
+  field.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') press('Enter', false);
+    if (e.key === 'Backspace') { e.preventDefault(); press('Backspace', false); }        // an empty field sends no beforeinput
+  }, { signal });
 }

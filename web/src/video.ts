@@ -2,17 +2,19 @@ import { isText, type PageSide } from './shared';
 import { drawText, plainText } from './text';
 
 /** Shows the newest picture of the worker in every animation frame. */
-export function showPictures(canvas: HTMLCanvasElement, side: PageSide) {
+export function showPictures(canvas: HTMLCanvasElement, side: PageSide, words: HTMLElement, signal: AbortSignal) {
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) throw new Error('This browser has no 2D canvas');
   let image = ctx.createImageData(canvas.width, canvas.height);
   const colors = new Uint32Array(256);
   const draw = () => {
+    if (signal.aborted) return;
     requestAnimationFrame(draw);
     const p = side.picture();
     if (!p) return;
     canvas.dataset.frames = String(Number(canvas.dataset.frames ?? 0) + 1);
-    canvas.dataset.text = isText(p) ? plainText(p) : '';
+    const text = isText(p) ? plainText(p) : '';
+    if (words.textContent !== text) words.textContent = text;       // for screen readers
     if (isText(p)) { drawText(canvas, ctx, p); image = ctx.createImageData(1, 1); return; }
     if (p.width !== image.width || p.height !== image.height || p.width !== canvas.width || p.height !== canvas.height) {
       canvas.width = p.width; canvas.height = p.height;

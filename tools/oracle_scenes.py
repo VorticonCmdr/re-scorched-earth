@@ -107,6 +107,15 @@ def locals_of_modules():
 LOCALS = locals_of_modules()
 
 
+def functions_of_game():
+    """the functions in the segments of src/ (the rest of FN is the C library and Fastgraph)"""
+    text = "\n".join(open(os.path.join(HERE, "../src", f), encoding="latin1").read()
+                     for f in os.listdir(os.path.join(HERE, "../src")) if f.endswith((".c", ".cpp", ".asm")))
+    known = set(re.findall(r"^(?:[a-z][\w *]*?[ *])?(\w+)(?:\([^;\n]*$| PROC)", text, re.M))
+    segments = {a[0] for n, a in FN.items() if n in known} - {0x1000}
+    return {n: a for n, a in FN.items() if a[0] in segments}
+
+
 def at(name):
     """offset of a variable in the data segment"""
     return DATA.get(name) or LOCALS[name]
@@ -245,14 +254,31 @@ class Scene:
         return fnv(m.rd(DG + 0xEC06, 2), fnv(bytes(m.dac), fnv(m.rd(0xA0000, 0x40000))))
 
 
+def play(job):
+    """one scene; returns the blocks of code that the original has entered, as offsets in its image"""
+    n, out = job
+    f, start, _ = SCENES[n]; s = Scene(n, out, start()); entered = set()
+    s.m.u.ctl_flush_tb()                                # so that code from before the scene is reported too when it runs again
+    s.m.u.hook_add(UC_HOOK_EDGE_GENERATED, lambda u, tb, before, x: entered.add(tb.pc))
+    f(s); s.compare()
+    open(os.path.join(out, n + ".txt"), "w").write("\n".join(s.lines) + "\n")
+    return n, len(s.lines), entered
+
+
 if __name__ == "__main__":
+    import multiprocessing
+    from unicorn import UC_HOOK_EDGE_GENERATED
     out = sys.argv[1]; names = sys.argv[2:]
     os.makedirs(out, exist_ok=True)
     for n in sorted(os.listdir(os.path.join(HERE, "scenes"))):
         if n.endswith(".py"):
             importlib.import_module(n[:-3])
-    for n, (f, start, module) in SCENES.items():
-        if not names or n in names or module in names:
-            s = Scene(n, out, start()); f(s); s.compare()
-            open(os.path.join(out, n + ".txt"), "w").write("\n".join(s.lines) + "\n")
-            print("%s: %d lines" % (n, len(s.lines)), flush=True)
+    jobs = [(n, out) for n, (_, _, module) in SCENES.items() if not names or n in names or module in names]
+    entered = set()
+    with multiprocessing.get_context("fork").Pool(min(len(jobs), os.cpu_count() // 2)) as pool:
+        for n, lines, e in pool.imap_unordered(play, jobs):
+            entered |= e; print("%s: %d lines" % (n, lines), flush=True)
+    if not names:                                       # what no scene has reached
+        missing = sorted(n for n, (seg, o) in functions_of_game().items() if seg * 16 + o not in entered)
+        open(os.path.join(out, "not_reached.txt"), "w").write("\n".join(missing) + "\n")
+        print("%d of %d functions of the game are not reached: not_reached.txt" % (len(missing), len(functions_of_game())))

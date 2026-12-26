@@ -20,5 +20,3 @@ const files = async (mode: IDBTransactionMode) => (await open()).transaction(FIL
 export const savedFiles = async (): Promise<GameFile[]> => result((await files('readonly')).getAll() as IDBRequest<GameFile[]>);
 export const saveFile = async (file: GameFile) => { await result((await files('readwrite')).put(file)); };
 export const deleteFile = async (name: string) => { await result((await files('readwrite')).delete(name)); };
-/** Back to the state of the original files. */
-export const deleteAll = async () => { await result((await files('readwrite')).clear()); };

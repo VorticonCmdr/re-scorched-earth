@@ -56,10 +56,10 @@ export class PageSide {
     this.head = new Int32Array(buffer, 0, WORDS);
     this.slots = new Slots(buffer);
   }
-  /** Returns false if the worker is so far behind that the event is lost. */
+  /** Returns false if the worker is so far behind that the event is lost. Keys may use more of the ring than movements, so none gets stuck. */
   send(event: number): boolean {
     const w = Atomics.load(this.head, WRITE);
-    if (((w - Atomics.load(this.head, READ)) | 0) >= RING) return false;
+    if (((w - Atomics.load(this.head, READ)) | 0) >= ((event >>> 28 & 14) === 2 ? RING / 2 : RING)) return false;
     Atomics.store(this.head, HEAD + (w & (RING - 1)), event);
     Atomics.store(this.head, WRITE, (w + 1) | 0);
     return true;

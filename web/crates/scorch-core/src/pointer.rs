@@ -84,7 +84,7 @@ fn moved(g: &mut Game) -> (i16, i16) {
         (joystick_to_step(g, x, y), g.gfxvars.joystick_scale_x, g.exe.get(&G_JOYSTICK_SCALE_Y))
     } else {
         let motion = mouse_get_motion(g);
-        if let Some((x, y)) = g.machine.pointer.target.take() {
+        if let Some((x, y)) = g.machine.pointer.take_place(g.machine.clock.nanoseconds()) {
             return inside(g, x, y);
         }
         (motion, g.gfxvars.mouse_scale_x, g.gfxvars.cfg_mouse_rate)
@@ -252,7 +252,7 @@ pub fn pointer_exit(g: &mut Game) {
 /// `mouse_get_buttons` (54e7:061c)
 pub fn mouse_get_buttons(g: &mut Game) -> i16 {
     g.spend(Work::PollPointer);
-    g.machine.pointer.buttons.into()
+    g.machine.pointer.take_buttons(g.machine.clock.nanoseconds()).into()
 }
 
 /// `mouse_get_motion` (54e7:066b): movement since the last call
