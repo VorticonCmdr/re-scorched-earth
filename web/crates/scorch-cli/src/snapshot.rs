@@ -599,7 +599,6 @@ variables! {
     0xecd8 mainmenu.cfg_attack_comments,
     0xed18 mainmenu.cfg_die_comments,
     0xed58 mainmenu.small_menu,
-    0xed5e mainmenu.icon_count,
     0xe522 meteor.meteor_tail,
     0xe55e meteor.meteor_phase,
     0xe560 meteor.meteor_color,

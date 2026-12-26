@@ -109,9 +109,7 @@ fn arg(word: &str) -> Res<Arg> {
         ("w", number) => Arg::Dialog(DialogId::new(number.parse()?)),
         ("f", name) => Arg::Function(name.into()),
         ("i", list) => Arg::Ints(list.split(',').map(str::parse).collect::<Result<_, _>>()?),
-        ("t", list) => {
-            Arg::Texts(list.split(',').map(|t| bytes(t).map(|t| &*t.leak())).collect::<Res<_>>()?)
-        }
+        ("t", list) => Arg::Texts(list.split(',').map(|t| bytes(t).map(|t| &*t.leak())).collect::<Res<_>>()?),
         _ => Arg::Int(word.parse()?),
     })
 }

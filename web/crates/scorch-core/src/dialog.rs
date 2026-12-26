@@ -602,6 +602,21 @@ pub fn dialog_run(g: &mut Game, w: DialogId, mode: bool) {
     }
 }
 
+/// The line under a title, which is widget `i`: many dialogs have it in `on_draw`.
+pub fn draw_title_line(g: &mut Game, w: DialogId, i: i16) {
+    let (x1, x2, y) = (g[w].x1 + 5, g[w].x2 - 5, g[w].y1 + g.widget(w, i).y2);
+    g.hline(x1, x2, y + 2, g.gfxvars.color_light_edge);
+    g.hline(x1, x2, y + 3, g.gfxvars.color_dark_edge);
+}
+
+/// `dialog_center` with the whole screen
+pub fn dialog_center_on_screen(g: &mut Game, w: DialogId) {
+    dialog_center(g, w, 0, 0, g.gfxvars.screen_right, g.gfxvars.screen_bottom);
+}
+
+/// `enabled` of a widget that always is
+pub const OK: Option<Enabled> = Some(dialog_ok);
+
 /// `dialog_ok` (4f19:17d0)
 pub fn dialog_ok(_: &mut Game) -> bool {
     true
@@ -1015,7 +1030,7 @@ pub fn choice_max_width(g: &Game, names: &[&[u8]]) -> i16 {
     names.iter().map(|n| text_width(g, n)).max().unwrap_or_default()
 }
 
-/// `dialog_add_choice` (4f19:34ff)
+/// `dialog_add_choice` (4f19:34ff): `names` may be longer than `count`, for a value out of the range
 pub fn dialog_add_choice(
     g: &mut Game,
     w: DialogId,
@@ -1028,7 +1043,6 @@ pub fn dialog_add_choice(
     names: &[&'static [u8]],
 ) {
     let text_x = after_label(g, label, x);
-    let names = &names[..index(count)];
     let widget = Widget {
         kind: Kind::Choice,
         hotkey: label_hotkey(g, label),
@@ -1038,7 +1052,7 @@ pub fn dialog_add_choice(
         names: names.to_vec(),
         x1: x,
         y1: y,
-        x2: choice_max_width(g, names) + text_x,
+        x2: choice_max_width(g, &names[..index(count)]) + text_x,
         y2: y + 11,
         text_x,
         label: label.to_vec(),
@@ -1081,7 +1095,7 @@ pub fn dialog_update_enabled(g: &mut Game, w: DialogId) {
 }
 
 /// The right edge of the widgets of some kinds
-fn right_edge(g: &Game, w: DialogId, kinds: &[Kind]) -> i16 {
+pub fn right_edge(g: &Game, w: DialogId, kinds: &[Kind]) -> i16 {
     widgets(g, w).filter(|b| kinds.contains(&b.kind)).fold(0, |right, b| right.max(b.x2))
 }
 
