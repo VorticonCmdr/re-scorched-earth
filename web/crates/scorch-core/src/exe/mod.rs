@@ -159,6 +159,12 @@ impl Exe {
         self.slice(DGROUP + usize::from(at.offset), at.count.into())
     }
 
+    /// A place with records of `int`, one number after the other.
+    #[must_use]
+    pub fn ints(&self, at: &At<Bytes>) -> Vec<i16> {
+        self.raw(at).chunks_exact(2).map(i16::read).collect()
+    }
+
     /// A text without the zero at its end.
     #[must_use]
     pub fn text(&self, at: &At<Text>) -> &[u8] {

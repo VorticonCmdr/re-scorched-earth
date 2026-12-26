@@ -3,7 +3,7 @@ use scorch_core::bigintio::{bigint_read, bigint_to_string, bigint_write};
 use scorch_core::guidance::{Barrel, KeepAngle, NoPower, Physics, Shooter, solve_power};
 use scorch_core::platform::crt::CrtRand;
 use scorch_core::platform::x87::X87;
-use scorch_core::projectiles::{Motion, StepRates, compute_step_rates};
+use scorch_core::projectiles::{Motion, StepRates};
 use scorch_core::random::Random;
 use scorch_core::walkline::{Walk, walk_line};
 use std::error::Error;
@@ -198,7 +198,7 @@ fn power(w: &mut Words) -> Res<(String, String)> {
 fn step_rates(w: &mut Words) -> Res<(String, String)> {
     let (delay, speed, shots, wind) = (w.int()?, w.int()?, w.int()?, w.int()?);
     let fast = w.int::<u8>()? == 1;
-    let r = compute_step_rates(delay, speed, shots, w.double()?, wind, fast);
+    let r = StepRates::new(StepRates::fineness(delay, speed, shots), w.double()?, wind, fast);
     let [gravity, wind, time] = w.doubles()?;
     Ok(pair(r, StepRates { gravity, wind, time }))
 }
@@ -211,6 +211,7 @@ fn motion(w: &mut Words) -> Res<Motion> {
 fn shot_step(w: &mut Words) -> Res<(String, String)> {
     let mut m = motion(w)?;
     let [gravity, wind, time, drag] = w.doubles()?;
+    m.limit_speed();
     m.advance(&StepRates { gravity, wind, time }, drag, w.int::<u8>()? == 1);
     Ok(pair(m, motion(w)?))
 }
@@ -220,6 +221,7 @@ fn flight(w: &mut Words) -> Res<(String, String)> {
     let [gravity, wind, time, drag] = w.doubles()?;
     let in_air = w.int::<u8>()? == 1;
     for _ in 0..w.int::<u32>()? {
+        m.limit_speed();
         m.advance(&StepRates { gravity, wind, time }, drag, in_air);
     }
     Ok(pair(m, motion(w)?))

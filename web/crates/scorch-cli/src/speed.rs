@@ -27,6 +27,7 @@ pub fn print() {
     let mut m = Motion { vx: 300.0, vy: 400.0, px: 100.0, py: 200.0 };
     time("shot step", |v| {
         m.vx = v;
+        m.limit_speed();
         m.advance(&rates, 1.0, true);
         m.vy = 400.0;
         m.px

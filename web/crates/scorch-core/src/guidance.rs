@@ -1,13 +1,15 @@
 //! guidance.cpp -- guided shots and the power solver of the computer players (2e50).
 
-#![expect(unused_variables, reason = "not ported yet")]
-
+use crate::dirtcolumns::mark_dirt_columns;
 use crate::exe::Exe;
-use crate::exe::addresses::guidance as at;
-use crate::platform::x87::X87;
+use crate::exe::addresses::{game::G_HEAT_RANGE, guidance as at};
+use crate::intdist::int_distance;
+use crate::platform::x87::{X87, x87};
+use crate::player::{PlayerId, Target};
+use crate::projectiles::{DEGREES, detonate_shot, erase_shot, free_projectile, move_shot_to};
+use crate::sky::draw_sky_pixel;
+use crate::speaker::beep;
 use crate::state::Game;
-
-const DEGREES: f64 = 0.017453293;
 
 /// The barrel of a tank, from its type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,8 +132,6 @@ pub fn solve_power(
     }
 }
 
-// --- not ported yet ---
-
 pub struct State {
     pub lazy_boy_steps: f64,
 }
@@ -145,25 +145,161 @@ impl State {
 
 /// `heat_find_target` (2e50:0001): the first living tank within the range
 pub fn heat_find_target(g: &mut Game, x: i16, y: i16) -> bool {
-    todo!()
+    let range = g.exe.get(&G_HEAT_RANGE);
+    for p in (0..g.game.cfg_maxplayers).map(PlayerId::new) {
+        let (tank_x, tank_y) = (g[p].x, g[p].y);
+        if g.shot().owner != p && g[p].alive && int_distance(g, x, y, tank_x, tank_y) < range {
+            let s = g.shot_mut();
+            s.target = Some(Target::Player(p));
+            (s.target_x, s.target_y) = (tank_x, tank_y);
+            return true;
+        }
+    }
+    false
 }
 
-/// `lazy_boy_step` (2e50:00cf): straight to the target, up over land, or through it
+/// Is a pixel of this colour part of the target? C compares the address `&g_players[color / 8]`. Dirt of the colours 50h
+/// to 57h gives the place behind the last player, and that is the address that stands for a target on the ground.
+fn is_target(g: &Game, color: i16) -> bool {
+    let target = match color / 8 {
+        10 => Target::Ground,
+        11.. => return false,
+        i => Target::Player(PlayerId::new(i)),
+    };
+    g.shot().target == Some(target)
+}
+
+/// Notes which tank has this colour. Returns `false` if it is the shield of the shooter.
+fn hits_tank(g: &mut Game, color: i16) -> bool {
+    let p = PlayerId::new(color / 8);
+    g.game.hit_player = Some(p);
+    if color % 8 == 5 {
+        g.game.hit_was_shield = true;
+    }
+    g.shot().owner != p || !g.game.hit_was_shield
+}
+
+fn detonate_here(g: &mut Game, x: i16, y: i16) -> bool {
+    detonate_shot(g, x, y);
+    free_projectile(g, g.game.projectile_index);
+    false
+}
+
+/// `lazy_boy_step` (2e50:00cf): straight to the target, up over land, or through it. Always `false`: the rest of
+/// `update_projectiles` is not for this shot.
 pub fn lazy_boy_step(g: &mut Game) -> bool {
-    todo!()
+    g.guidance.lazy_boy_steps = f64::from(x87(g.projectiles.step.time) * x87(500.0));
+    let s = *g.shot();
+    let (mut px, mut py) = (s.motion.px, s.motion.py);
+    let (mut x, mut y) = s.motion.pixel();
+    while g.guidance.lazy_boy_steps > 0.0 {
+        let mut dx = f64::from(x87(s.target_x) - x87(px));
+        let mut dy = f64::from(x87(s.target_y) - x87(py));
+        let longest = dx.abs().max(dy.abs());
+        if longest == 0.0 {
+            return false;
+        }
+        dx = f64::from(x87(dx) / x87(longest));
+        dy = f64::from(x87(dy) / x87(longest));
+        let next_x = (x87(px) + x87(dx)).trunc_to_i16();
+        let next_y = (x87(py) + x87(dy)).trunc_to_i16();
+        let mut ix = next_x - x87(px).trunc_to_i16();
+        let mut iy = next_y - x87(py).trunc_to_i16();
+        let moved = ix != 0 || iy != 0;
+        if moved {
+            let mut c = g.get_pixel(next_x, next_y);
+            if c < 0x69 && !is_target(g, c) {
+                let mut blocked = true;
+                if ix != 0 {
+                    if y == g.gfxvars.field_top {
+                        iy = 0;
+                        dy = 0.0;
+                    } else {
+                        (dx, dy) = (0.0, -1.0);
+                        (ix, iy) = (0, -1);
+                    }
+                    c = g.get_pixel(x + ix, y + iy);
+                    blocked = c <= 0x69 && !is_target(g, c);
+                }
+                if blocked {
+                    if c < 0x50 && hits_tank(g, c) {
+                        erase_shot(g);
+                        return detonate_here(g, x, y);
+                    }
+                    beep(g, 1000, 10);
+                    mark_dirt_columns(g, x + ix, x + ix);
+                    draw_sky_pixel(g, x + ix, y + iy);
+                }
+            }
+        }
+        px = f64::from(x87(px) + x87(dx));
+        py = f64::from(x87(py) + x87(dy));
+        if moved {
+            (x, y) = (x + ix, y + iy);
+            (g.game.shot_vx, g.game.shot_vy) = (ix.into(), iy.into());
+            let m = &mut g.shot_mut().motion;
+            (m.vx, m.vy) = (ix.into(), iy.into());
+            let c = g.get_pixel(x, y);
+            if c < 0x50 {
+                if hits_tank(g, c) {
+                    return detonate_here(g, x, y);
+                }
+                g.game.hit_player = None;
+                g.game.hit_was_shield = false;
+            }
+            if (s.target_x, s.target_y) == (x, y) {
+                return detonate_here(g, x, y);
+            }
+            move_shot_to(g, x, y);
+        }
+        g.guidance.lazy_boy_steps = f64::from(x87(g.guidance.lazy_boy_steps) - x87(1.0));
+    }
+    let s = g.shot_mut();
+    (s.x, s.y) = (x, y);
+    (s.motion.px, s.motion.py) = (px, py);
+    false
 }
 
 /// `homing_step` (2e50:099c): Heat and Vert Guidance
 pub fn homing_step(g: &mut Game) -> bool {
-    todo!()
+    pull_to_target(g, |time, root| x87(10000.0) * time / root)
 }
 
 /// `horz_guidance_step` (2e50:0c30)
 pub fn horz_guidance_step(g: &mut Game) -> bool {
-    todo!()
+    pull_to_target(g, |time, root| time / root * x87(15000.0))
+}
+
+/// Pulls the shot to its target until it has passed it. `strength` gets the time of a step and the root of the distance.
+fn pull_to_target(g: &mut Game, strength: fn(X87, X87) -> X87) -> bool {
+    let s = *g.shot();
+    let dx = f64::from(x87(s.target_x) - x87(s.motion.px));
+    let dy = f64::from(x87(s.motion.py) - x87(s.target_y));
+    let passed = (dx < 0.0 && s.side_x < 0)
+        || (dx > 0.0 && s.side_x > 0)
+        || (dy < 0.0 && s.side_y > 0)
+        || (dy > 0.0 && s.side_y < 0);
+    if passed {
+        if s.explode_on_pass {
+            erase_shot(g);
+            let (x, y) = s.motion.pixel();
+            return detonate_here(g, x, y);
+        }
+        g.shot_mut().step = None;
+        return true;
+    }
+    let square = f64::from(x87(dx) * x87(dx) + x87(dy) * x87(dy));
+    if square >= 0.001 {
+        let distance = f64::from(x87(square).sqrt());
+        let pull = f64::from(strength(x87(g.projectiles.step.time), x87(distance).sqrt()));
+        let m = &mut g.shot_mut().motion;
+        m.vx = f64::from(x87(m.vx) + x87(pull) * x87(dx));
+        m.vy = f64::from(x87(m.vy) + x87(pull) * x87(dy));
+    }
+    true
 }
 
 /// `is_guidance_item` (2e50:0ec1)
 pub fn is_guidance_item(g: &mut Game, item: i16) -> bool {
-    todo!()
+    g.game.item_no_guidance < item && item <= g.game.item_lazy_boy
 }
