@@ -54,11 +54,8 @@ extern Player *g_deflecting_player;     /* 0xdd54 */
 extern int  g_tanks_settling;           /* 0xdd5c */
 extern unsigned char g_shadow_palette[256][3]; /* 0xdd5e */
 extern char g_text_buffer[];            /* 0xe05e */
-extern int  g_status_power_x;           /* 0xe9d6 */
-extern int  g_status_angle_label_x;     /* 0xe9d8 */
-extern int  g_status_angle_x;           /* 0xe9da */
-extern int  g_status_name_x;            /* 0xe9dc */
-extern int  g_status_max_power_x;             /* 0xe9ea */
+extern int  g_status_x[];                /* 0xe9d4: columns of the first line */
+extern int  g_status2_x[];               /* 0xe9e8: columns of the second line */
 extern int  g_color_text;               /* 0xef22 */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  cfg_sound;                  /* 0xef46 */
@@ -321,10 +318,10 @@ void player_set_power(Player *p, int power)
             status_draw_power_bar(p);
         else if (g_turn_active != 0 && g_current_player == p) {
             sprintf(g_text_buffer, "%4d", p->power);
-            (*g_fill_rect)(g_status_power_x, g_status_y, g_status_angle_label_x - 1,
+            (*g_fill_rect)(g_status_x[1], g_status_y, g_status_x[2] - 1,
                            g_status_y + 11, g_color_panel);
             set_draw_color(g_color_text);
-            draw_text(g_status_power_x, g_status_y, g_text_buffer);
+            draw_text(g_status_x[1], g_status_y, g_text_buffer);
         }
     }
 }
@@ -358,10 +355,10 @@ void player_draw_max_power(Player *p)
 
             power = 1000 * p->health / p->max_health;
             sprintf(g_text_buffer, "%4ld", power < 0 ? 0L : power);
-            (*g_fill_rect)(g_status_power_x, g_status_y + 12, g_status_angle_label_x - 1,
+            (*g_fill_rect)(g_status_x[1], g_status_y + 12, g_status_x[2] - 1,
                            g_status_y + 23, g_color_panel);
             set_draw_color(g_color_text);
-            draw_text(g_status_max_power_x, g_status_y + 12, g_text_buffer);
+            draw_text(g_status2_x[1], g_status_y + 12, g_text_buffer);
         }
     }
     return;
@@ -509,10 +506,10 @@ void player_set_angle(Player *p, int facing, int angle)
             sound(20);
         if (cfg_play_mode != 1) {
             sprintf(buffer, "%2d", g_current_player->angle);
-            (*g_fill_rect)(g_status_angle_x, g_status_y, g_status_name_x - 1, g_status_y + 11,
+            (*g_fill_rect)(g_status_x[3], g_status_y, g_status_x[4] - 1, g_status_y + 11,
                            g_color_panel);
             set_draw_color(g_color_text);
-            draw_text(g_status_angle_x, g_status_y, buffer);
+            draw_text(g_status_x[3], g_status_y, buffer);
         }
     }
     if (update_barrel(p) != 0 && g_in_round != 0)
