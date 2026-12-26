@@ -32,12 +32,13 @@ extern int  cfg_maxplayers;             /* 0x50d4 */
 extern int  g_round;                    /* 0xe342 */
 extern int  cfg_maxrounds;                /* 0x5160 */
 extern int  g_leave_game;               /* 0x50f6 */
-extern char *g_save_signature;          /* 0x6120: 6 characters */
 extern char g_text_buffer[];            /* 0xe05e */
-extern int  g_file_answer;              /* 0xec54 */
-extern int  g_file_field;               /* 0xec56 */
-extern int  g_file_has_name;            /* 0xec58 */
-extern char g_file_name[];              /* 0xec5a */
+
+char *g_save_signature = "scorch";      /* 0x6120: 6 characters */
+int g_file_answer;                      /* 0xec54 */
+int g_file_field;                       /* 0xec56 */
+int g_file_has_name;                    /* 0xec58 */
+char g_file_name[18];                   /* 0xec5a */
 extern char *g_msg_cannot_open;      /* 0x239c */
 extern char *g_msg_file;                /* 0x23c8 */
 extern char *g_msg_ask_overwrite;       /* 0x23cc */
@@ -201,7 +202,7 @@ void save_game()
                 unlink(name);
         }
     } while (file_exists(name));
-    f = fopen(name, "wb");
+    f = fopen(name, "ab");
     if (f == 0) {
         beep(200, 40);
         show_error_message(g_msg_cannot_save, name);
