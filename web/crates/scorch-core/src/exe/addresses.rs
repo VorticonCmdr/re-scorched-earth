@@ -221,9 +221,13 @@ pub mod droptanks {
 }
 
 pub mod environment {
-    use crate::exe::At;
+    use crate::exe::{At, Bytes, Text};
 
-    pub const G_RANDOM_DIRT: At<i16> = At::new(0x5036, 59);
+    pub const G_RANDOM_DIRT: At<i16> = At::new(0x5036, 18);
+    pub const LIT_00: At<Text> = At::new(0x505a, 7);
+    pub const LIT_01: At<Text> = At::new(0x5061, 7);
+    pub const LIT_02: At<Text> = At::new(0x5068, 3);
+    pub const NUM_00: At<Bytes> = At::new(0x506c, 64);
 }
 
 pub mod exitquote {
@@ -681,9 +685,10 @@ pub mod laser {
 }
 
 pub mod leapfrog {
-    use crate::exe::At;
+    use crate::exe::{At, Bytes};
 
-    pub const G_LEAPFROG_RADIUS: At<i16> = At::new(0x50ca, 5);
+    pub const G_LEAPFROG_RADIUS: At<i16> = At::new(0x50ca, 3);
+    pub const NUM_00: At<Bytes> = At::new(0x50d0, 4);
 }
 
 pub mod lineoff {
@@ -704,7 +709,7 @@ pub mod liquid {
 }
 
 pub mod mainmenu {
-    use crate::exe::{At, FarPtr};
+    use crate::exe::{At, Bytes, FarPtr, Text};
 
     pub const G_NAMES_OFF_ON: At<FarPtr> = At::new(0x6280, 2);
     pub const G_NAMES_SCORING: At<FarPtr> = At::new(0x6288, 3);
@@ -719,7 +724,35 @@ pub mod mainmenu {
     pub const G_QUIET_SKY: At<i16> = At::new(0x6310, 1);
     pub const CFG_GRAPHICS_MODE_SAVED: At<i16> = At::new(0x6312, 1);
     pub const G_SETTINGS_UNSAVED: At<i16> = At::new(0x6314, 1);
-    pub const G_MENU_SPACING: At<i16> = At::new(0x6316, 172);
+    pub const G_MENU_SPACING: At<i16> = At::new(0x6316, 2);
+    pub const LIT_00: At<Text> = At::new(0x631a, 30);
+    pub const NUM_00: At<Bytes> = At::new(0x6338, 4);
+    pub const NUM_01: At<Bytes> = At::new(0x633c, 4);
+    pub const NUM_02: At<Bytes> = At::new(0x6340, 8);
+    pub const NUM_03: At<Bytes> = At::new(0x6348, 4);
+    pub const NUM_04: At<Bytes> = At::new(0x634c, 4);
+    pub const NUM_05: At<Bytes> = At::new(0x6350, 8);
+    pub const NUM_06: At<Bytes> = At::new(0x6358, 8);
+    pub const NUM_07: At<Bytes> = At::new(0x6360, 4);
+    pub const NUM_08: At<Bytes> = At::new(0x6364, 4);
+    pub const NUM_09: At<Bytes> = At::new(0x6368, 4);
+    pub const NUM_10: At<Bytes> = At::new(0x636c, 4);
+    pub const NUM_11: At<Bytes> = At::new(0x6370, 8);
+    pub const NUM_12: At<Bytes> = At::new(0x6378, 4);
+    pub const NUM_13: At<Bytes> = At::new(0x637c, 4);
+    pub const NUM_14: At<Bytes> = At::new(0x6380, 4);
+    pub const LIT_01: At<Text> = At::new(0x6384, 28);
+    pub const NUM_15: At<Bytes> = At::new(0x63a0, 4);
+    pub const LIT_02: At<Text> = At::new(0x63a4, 24);
+    pub const LIT_03: At<Text> = At::new(0x63bc, 1);
+    pub const LIT_04: At<Text> = At::new(0x63be, 39);
+    pub const LIT_05: At<Text> = At::new(0x63e5, 24);
+    pub const LIT_06: At<Text> = At::new(0x63fd, 24);
+    pub const LIT_07: At<Text> = At::new(0x6415, 39);
+    pub const LIT_08: At<Text> = At::new(0x643c, 24);
+    pub const LIT_09: At<Text> = At::new(0x6454, 15);
+    pub const LIT_10: At<Text> = At::new(0x6463, 6);
+    pub const LIT_11: At<Text> = At::new(0x6469, 5);
 }
 
 pub mod market {
@@ -1319,12 +1352,13 @@ pub mod messages {
 }
 
 pub mod mirvdmg {
-    use crate::exe::At;
+    use crate::exe::{At, Bytes};
 
     pub const G_MIRV_HITS: At<i16> = At::new(0x529c, 1);
     pub const G_MIRV_RADIUS: At<i16> = At::new(0x529e, 2);
     pub const G_MIRV_COUNT: At<i16> = At::new(0x52a2, 2);
-    pub const G_MIRV_SPREAD: At<i16> = At::new(0x52a6, 4);
+    pub const G_MIRV_SPREAD: At<i16> = At::new(0x52a6, 2);
+    pub const NUM_00: At<Bytes> = At::new(0x52aa, 4);
 }
 
 pub mod moronai {
@@ -1564,10 +1598,12 @@ pub mod retreat {
 }
 
 pub mod riotfire {
-    use crate::exe::At;
+    use crate::exe::{At, Bytes};
 
     pub const G_RIOT_RADIUS: At<i16> = At::new(0x60f8, 2);
-    pub const G_RIOT_HALF_ANGLE: At<i16> = At::new(0x60fc, 10);
+    pub const G_RIOT_HALF_ANGLE: At<i16> = At::new(0x60fc, 2);
+    pub const NUM_00: At<Bytes> = At::new(0x6100, 8);
+    pub const NUM_01: At<Bytes> = At::new(0x6108, 8);
 }
 
 pub mod roller {

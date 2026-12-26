@@ -37,8 +37,8 @@ choices! {
     /// `PLAY_MODE`
     PlayMode {
         Sequential = 0,
-        Synchronous = 1,
-        Simultaneous = 2,
+        Simultaneous = 1,
+        Synchronous = 2,
         /// `PLAY_MODE=None` in the file: the original compares one name too many, and the next one is "None" of the teams.
         None = 3,
     }
