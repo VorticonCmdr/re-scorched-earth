@@ -1,15 +1,35 @@
 """Sky, land, dirt, discs, meteors, lightning, screen wipes."""
 import struct
 
-from oracle_scenes import DS, FN, STUB, D, at, game, scene, signed
+from oracle_scenes import DS, FN, SCENES, STUB, D, P, at, far_ptr, fnv, game, scene, signed
 
-RANDOM_LAND, SCANNED_LAND = 0xD4BE, 0xD4CE
+RANDOM_LAND, SCANNED_LAND, PLAYERS = 0xD4BE, 0xD4CE, 0xD568
 SKIES = range(8)
 # just before the land of the first round: field and players are there
-def before_land():
-    m = game([1, 7], until="setup_round_environment")()
-    seg, off = FN["setup_round_environment"]; m.hooks[seg * 16 + off].pop()     # from now on it runs
-    return m
+def before(name, types, **settings):
+    """a game up to a function that runs when a scene calls it"""
+    def start():
+        m = game(types, until=name, **settings)()
+        seg, off = FN[name]; m.hooks[seg * 16 + off].pop()
+        return m
+    return start
+
+
+before_land = before("setup_round_environment", [1, 7])
+
+
+def first_turn(**settings):
+    """five tanks stand on the land"""
+    return before("computer_turn", [1, 7, 3, 5, 2], **settings)
+
+
+def tanks(s):
+    """place of each living tank"""
+    return [(i, *struct.unpack("<2h", s.m.rd(DS * 16 + PLAYERS + i * 0xCA + 0xE, 4))) for i in range(5) if s.m.g(PLAYERS + i * 0xCA + 0x18)]
+
+
+def dig(s, x, y, r):
+    s.call("walk_disc", x, y, r, *fn("draw_sky_pixel")); s.call("mark_dirt_radius", x, r)
 
 
 def fn(name):
@@ -138,3 +158,140 @@ def wipes(s):
         for a in ((10, 20, 300, 400), (5, 5, 17, 9), (0, 0, 359, 479), (100, 100, 100, 100), (50, 60, 203, 63)):
             s.call("x360_fill_box", 0, 0, 359, 479, 77); s.call(f, *a)
     s.call("screen_wipe", 300, 200, 20, 100)
+
+
+@scene
+def plasma(s):
+    m = s.m
+    for a in ((2, 2, 20), (3, 5, 30), (64, 64, 30), (1, 1, 5), (100, 37, 58), (361, 101, 100), (255, 257, 20), (400, 200, 9), (150, 1, 12)):
+        ax, dx = m.call("make_plasma_texture", "3h", *a)
+        s.line("plasma %d %d %d = %08x" % (*a, fnv(m.rd(dx * 16 + ax, a[0] * a[1])) if ax | dx else 0x811C9DC5))
+
+
+@scene(start=first_turn())
+def dirt_falls(s):
+    for sky in (0, 1, 5, 2):
+        for chance in (100, 0, 50):
+            s.set(cfg_sky=sky, g_sky_was_random=0, cfg_suspend_dirt_inv=chance, g_dirt_settling=0); s.call("setup_round_environment")
+            s.set(cfg_sound=sky & 1)
+            for x, y, r in ((60, 380, 30), (65, 430, 12), (180, 440, 25), (355, 400, 40), (8, 420, 30), (300, 200, 9)):
+                dig(s, x, y, r); s.call("settle_dirt")
+            s.call("earth_disrupter_hit", 100, 200)
+    s.set(g_wall_type=1, g_walls_wrap=1); dig(s, 5, 400, 40); s.call("drop_dirt")
+    s.call("mark_dirt_columns", 400, 500); s.call("mark_dirt_columns", -5, 2); s.call("mark_dirt_columns", 3, 2)
+
+
+@scene(start=first_turn(cfg_suspend_dirt_inv=100))
+def dirt_weapons(s):
+    for weapon in range(48):
+        if s.m.rd(DS * 16 + 0x11F6 + weapon * 0x34 + 0xA, 4) == struct.pack("<HH", *reversed(FN["dirt_ball_hit"])):
+            s.set(g_current_weapon=weapon); s.call("dirt_ball_hit", 60 * (weapon % 6) + 20, 200)
+    for wall, sound, extra in ((0, 0, 0), (1, 1, 0), (5, 0, 0), (5, 1, 1), (3, 0, 1)):
+        s.set(g_wall_type=wall, g_walls_wrap=wall == 1, cfg_sound=sound, cfg_extra_dirt=extra)
+        for x, y in ((180, 300), (4, 200), (355, 260), (100, 29), (2, 150), (357, 220), (90, 460)):
+            s.call("setup_round_environment") if x == 180 else None
+            s.call("dirt_charge_hit", x, y)
+    s.call("setup_round_environment")
+    for i, x, y in tanks(s):
+        s.m.wr(DS * 16 + at("g_dying_tank"), struct.pack("<HH", PLAYERS + i * 0xCA, DS)); s.stale = True
+        s.call("dirt_charge_hit", x, y)
+    s.m.wr(DS * 16 + at("g_dying_tank"), bytes(4)); s.stale = True; s.call("dirt_charge_hit", 180, 300)
+
+
+@scene(start=first_turn(cfg_suspend_dirt_inv=100))
+def tanks_fall(s):
+    m = s.m
+    for impact, wind, wall, delay in ((1, 0, 0, 0), (0, 150, 1, 5), (0, -90, 0, 0), (1, -200, 2, 20)):
+        for ready, threshold, stock in ((0, 0, 3), (1, 0, 3), (1, 8, 2), (1, 0, 0)):
+            for i, x, y in tanks(s):
+                a = DS * 16 + PLAYERS + i * 0xCA
+                m.wr(a + 0x28, struct.pack("<h", ready)); m.wr(a + 0x2C, struct.pack("<h", threshold)); m.wr(a + 0xA2, struct.pack("<l", 10000))
+                off, seg = struct.unpack("<HH", m.rd(a + 0xB2, 4)); m.wr(seg * 16 + off + 2 * m.g("g_item_parachute"), struct.pack("<h", stock))
+            s.set(cfg_damage_tanks_on_impact=impact, g_wind=wind, g_wall_type=wall, g_walls_wrap=wall == 1, cfg_falling_delay=delay)
+            for i, x, y in tanks(s):
+                s.call("predict_fall_damage", P(i)); dig(s, x + 3 * i - 6, y + 14, 12)
+                s.call("predict_fall_damage", P(i)); s.call("find_unsupported_tanks")
+                if ready:
+                    s.call("fall_step"); s.call("fall_step")
+                s.call("drop_tanks")
+    # one tank onto another
+    a, b = tanks(s)[:2]; m.wr(DS * 16 + PLAYERS + b[0] * 0xCA + 0xE, struct.pack("<2h", a[1] + 4, a[2] - 40)); s.stale = True
+    s.call("drop_tanks")
+
+
+@scene(start=first_turn())
+def free_ways(s):
+    m = s.m
+    for i, x, y in tanks(s):
+        for which in ("tanks", "enemies"):
+            left, right = 0xF000, 0xF002
+            r = m.call("count_%s_by_side" % which, "3I", far_ptr(PLAYERS + i * 0xCA), far_ptr(left), far_ptr(right))[0]
+            s.line("sides %s %d = %d %d %d" % (which, i, m.g(left), m.g(right), signed(r)))
+        for angle, power in ((45, 200), (0, 500), (86, 500), (20, 100), (60, 1000), (5, 400)):
+            a = DS * 16 + PLAYERS + i * 0xCA; m.wr(a + 0x92, struct.pack("<h", angle)); m.wr(a + 0x9E, struct.pack("<h", power)); s.stale = True
+            s.call("barrel_clear_distance", P(i))
+            r = m.call("barrel_is_clear", "2I", far_ptr(PLAYERS + i * 0xCA), far_ptr(0xF000))[0]
+            s.line("barrel %d = %s" % (i, m.g(0xF000) if r else "no"))
+        for to in ((3, 30), (400, 100), (180, 476), (x, 0), (x, y)):
+            s.call("clear_path_length", x, y - 12, *to)
+
+
+@scene(start=first_turn(cfg_sky=3, cfg_suspend_dirt_inv=100))
+def storm(s):
+    for hostile, sound, wall in ((0, 0, 0), (0, 1, 1), (1, 1, 0), (1, 0, 1)):
+        s.set(cfg_hostile_environment=hostile, cfg_sound=sound, g_wall_type=wall, g_walls_wrap=wall)
+        for i in range(12):
+            s.call("lightning_strike")
+        for i in range(12):
+            s.call("hostile_sky_event", 1 if i else 2)
+        for i in range(4):
+            s.call("thunder")
+    s.set(cfg_sky=0); s.call("thunder"); s.call("lightning_strike"); s.call("hostile_sky_event", 1)
+
+
+@scene(start=first_turn(cfg_sky=2, cfg_suspend_dirt_inv=100))
+def meteors(s):
+    for sound in (0, 1):
+        s.set(cfg_sound=sound)
+        for i in range(12):
+            s.call("meteor_strike")
+        for i in range(10):
+            s.call("hostile_sky_event", 1)
+        for i, x, y in tanks(s):
+            s.call("meteor_hit", x, y - 2)
+        s.call("meteor_hit", 100, 470); s.call("meteor_fly", 10, 31, 350, 60, 180, 35); s.call("meteor_fly", 100, 40, 110, 44, 103, 41)
+
+
+@scene(start=first_turn(cfg_suspend_dirt_inv=100))
+def static_ball(s):
+    for wall, sound in ((0, 0), (1, 1)):
+        s.set(g_wall_type=wall, g_walls_wrap=wall, cfg_sound=sound)
+        for i, x, y in tanks(s)[::2]:
+            s.call("death_static_ball", x, y)
+        s.call("death_static_ball", 5, 100)
+
+
+def deaths(name, **settings):
+    """each tank dies, in many games"""
+    @scene(start=first_turn(cfg_suspend_dirt_inv=100, **settings))
+    def f(s):
+        before = {a: s.m.rd(a, n) for a, n in ((DS * 16, 0x10000), (0xA0000, 0x40000))}; dac = bytes(s.m.dac)
+        for seed in range(12):
+            for a, b in before.items():
+                s.m.wr(a, b)
+            s.m.dac[:] = dac; s.m.call("random_init", "H", seed); s.stale = True
+            for i, x, y in tanks(s)[seed % 2:4]:
+                s.call("tank_dies", P(i))
+    f.__name__ = name
+    SCENES[name] = (f, *SCENES.pop("f")[1:])
+
+
+deaths("deaths")
+deaths("deaths_simultaneous", cfg_play_mode=1, cfg_status_bar=1, cfg_sound=1)
+deaths("deaths_in_cavern", cfg_sky=5, cfg_talking_tanks=2)
+
+
+@scene(start=first_turn(cfg_suspend_dirt_inv=100))
+def flying_apart(s):
+    for i, x, y in tanks(s):
+        s.set(g_walls_wrap=i & 1); s.call("tank_fly_apart", P(i))

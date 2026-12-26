@@ -155,7 +155,7 @@ pub fn setup_sky(g: &mut Game) {
             make_clouds(g);
         }
         Sky::Sunset => {
-            set_shadow_color(g, 0x78, 63, 63, 0, true);
+            set_shadow_color(g, 0x78, 63, 63, 0, 1);
             // from one colour to the next: yellow, red, blue, dark blue
             set_entries(g, 0, 10, |i| blend(i, [63, 63, 0], [63, 20, 20]));
             set_entries(g, 10, 10, |i| blend(i, [63, 20, 20], [29, 29, 63]));
@@ -179,7 +179,7 @@ pub fn setup_sky(g: &mut Game) {
         }
         Sky::Black => {
             for i in 0..30 {
-                set_shadow_color(g, i + 0x78, 63, 29 - i, 29 - i, false);
+                set_shadow_color(g, i + 0x78, 63, 29 - i, 29 - i, 0);
             }
             set_entries(g, 0, 30, |_| [0; 3]);
             palette_write(g, 0x78, 30);
@@ -247,10 +247,10 @@ fn make_clouds(g: &mut Game) {
     set_pixel_aspect(g, aspect);
 }
 
-/// `set_shadow_color` (42c2:0a26): the real colour while the sky is black, on the screen too if `now`
-pub fn set_shadow_color(g: &mut Game, i: i16, red: i16, green: i16, blue: i16, now: bool) {
+/// `set_shadow_color` (42c2:0a26): the real colour while the sky is black, on the screen too if `now` is not 0
+pub fn set_shadow_color(g: &mut Game, i: i16, red: i16, green: i16, blue: i16, now: i16) {
     g.game.shadow_palette[i] = [byte(red), byte(green), byte(blue)];
-    if now {
+    if now != 0 {
         set_vga_color(g, i, red, green, blue);
     }
 }

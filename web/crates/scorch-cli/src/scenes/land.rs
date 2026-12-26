@@ -1,7 +1,9 @@
 //! Functions of `tools/scenes/land.py`.
 
 use super::{Res, calls};
-use scorch_core::clearpath::{barrel_clear_distance, clear_path_length, count_enemies_by_side, count_tanks_by_side};
+use scorch_core::clearpath::{
+    barrel_clear_distance, barrel_is_clear, clear_path_length, count_enemies_by_side, count_tanks_by_side,
+};
 use scorch_core::dirt::{dirt_ball_hit, dirt_charge_hit};
 use scorch_core::dirtcolumns::{earth_disrupter_hit, mark_dirt_columns, mark_dirt_radius, settle_dirt};
 use scorch_core::disc::{distance_squared, draw_disc_ring, walk_disc, walk_disc_ring, walk_ring};
@@ -14,6 +16,7 @@ use scorch_core::hangdirt::drop_dirt;
 use scorch_core::lightning::{lightning_strike, thunder};
 use scorch_core::meteor::{meteor_fly, meteor_hit, meteor_strike};
 use scorch_core::plasma::make_plasma_texture;
+use scorch_core::player::PlayerId;
 use scorch_core::ranges::mountain_count;
 use scorch_core::screenwipe as wipe;
 use scorch_core::sineland::{SineLand, sine_land_choose_waves};
@@ -93,7 +96,6 @@ calls! { g;
     "predict_fall_damage" (p: Player) => predict_fall_damage(g, p);
     "clear_path_length" (x1: Int, y1: Int, x2: Int, y2: Int) => clear_path_length(g, x1, y1, x2, y2).unwrap_or(-1);
     "barrel_clear_distance" (p: Player) => barrel_clear_distance(g, p).unwrap_or(-1);
-    "make_plasma" (w: Int, h: Int, range: Int) => { let _ = make_plasma_texture(g, w, h, range); };
     "thunder" () => thunder(g);
     "lightning_strike" () => lightning_strike(g);
     "meteor_strike" () => meteor_strike(g);
@@ -126,8 +128,12 @@ pub fn check(g: &mut Game, words: &[&str], right: &str) -> Res<Option<Option<Str
             let step = |h: u32, b: &u8| h.wrapping_mul(16_777_619).wrapping_add(u32::from(*b));
             format!("{:08x}", texture.iter().fold(0x811c_9dc5, step))
         }
+        ["barrel", p] => {
+            let p = PlayerId::new(p.parse()?);
+            barrel_is_clear(g, p).map_or_else(|| "no".into(), |distance| distance.to_string())
+        }
         ["sides", which, p] => {
-            let p = scorch_core::player::PlayerId::new(p.parse()?);
+            let p = PlayerId::new(p.parse()?);
             let count = if *which == "tanks" { count_tanks_by_side } else { count_enemies_by_side };
             let (left, right, direction) = count(g, p);
             format!("{left} {right} {direction}")

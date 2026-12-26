@@ -181,14 +181,14 @@ impl LandGenerator for ScannedMountain {
                 (g.game.dirt_red, g.game.dirt_green, g.game.dirt_blue) = (red, green, blue);
             }
             if black {
-                set_shadow_color(g, i + 88, red >> 1, green >> 1, blue >> 1, false);
+                set_shadow_color(g, i + 88, red >> 1, green >> 1, blue >> 1, 0);
             } else {
                 set_vga_color(g, i + 88, red, green, blue);
             }
         }
         let (red, green, blue) = (g.game.dirt_red, g.game.dirt_green, g.game.dirt_blue);
         if black {
-            set_shadow_color(g, 80, red >> 1, green >> 1, blue >> 1, false);
+            set_shadow_color(g, 80, red >> 1, green >> 1, blue >> 1, 0);
         } else {
             set_vga_color(g, 80, red, green, blue);
         }
