@@ -1,7 +1,7 @@
 # Scorched Earth in the browser
 
 Scorched Earth 1.5 (Wendell Hicken, 1995), ported function by function from the DOS program to Rust and WebAssembly. The page reads the
-original files as they are; nothing from the game is stored in this folder. Online: https://vorticoncmdr.github.io/re-scorched-earth/
+original files as they are; nothing from the game is stored in this folder. Online: https://www.decompile.tools/re-scorched-earth/
 Plan and results: `../port-plan.md`. Rules for the code and what is proven: `PORTING.md`.
 
 ## Tools

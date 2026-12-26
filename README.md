@@ -1,6 +1,6 @@
 # Scorched Earth, rebuilt
 
-**Play it: https://vorticoncmdr.github.io/re-scorched-earth/**
+**Play it: https://www.decompile.tools/re-scorched-earth/**
 
 Scorched Earth 1.5 ("The Mother of All Games", Wendell Hicken, 1995), the DOS artillery game, taken apart and put together again:
 
