@@ -197,9 +197,14 @@ pub fn player_setup_draw(g: &mut Game, w: DialogId) {
 
 /// All tank types with the barrel at 45 degrees. The original draws a copy of the player; here the player gets the
 /// values of the copy, and its own back at the end.
+///
+/// `player_assign` does not copy the place of the tank and of its barrel, so the first `player_set_angle` removes a barrel
+/// at a place that the stack happens to hold. That place was outside the field each time, and then nothing is removed;
+/// without a barrel it is the same here.
 fn draw_tank_slider(g: &mut Game, w: DialogId, p: PlayerId) {
     let saved = g[p].clone();
     let in_round = std::mem::replace(&mut g.game.in_round, false);
+    (g[p].barrel_x, g[p].barrel_y) = (0, 0);
     player_set_angle(g, p, 1, 45);
     g.game.in_round = in_round;
     let slider = g.widget(w, g.playersetup.setup_tank);

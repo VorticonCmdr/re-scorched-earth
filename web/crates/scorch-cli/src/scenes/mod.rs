@@ -2,7 +2,10 @@
 //! and at the end all variables must be equal. Each area of the game has its list of functions in a file of its own.
 
 mod base;
+mod computers;
 mod economy;
+mod land;
+mod weapons;
 
 use crate::host::{Script, Tones, Waiting};
 use crate::pictures::game;
@@ -87,7 +90,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 2] = [base::call, economy::call];
+const AREAS: [Call; 5] = [base::call, computers::call, economy::call, land::call, weapons::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -180,8 +183,17 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
             }
             [] => {}
             [name, ..] => {
-                let check = if economy::CHECKS.contains(name) { economy::check } else { base::check };
-                if let Some(what) = check(g, &words, right)? {
+                let what = if computers::CHECKS.contains(name) {
+                    computers::check(g, &words, right)?
+                } else if economy::CHECKS.contains(name) {
+                    economy::check(g, &words, right)?
+                } else {
+                    match land::check(g, &words, right)? {
+                        Some(what) => what,
+                        None => base::check(g, &words, right)?,
+                    }
+                };
+                if let Some(what) = what {
                     return differs(&what);
                 }
             }

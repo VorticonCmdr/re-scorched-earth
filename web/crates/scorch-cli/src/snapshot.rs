@@ -4,23 +4,35 @@
 //! Not in the table, because their form in Rust is different or they lie on the heap (load them in the scene if needed):
 //! comments.attack_comments, comments.die_comments, computer.ai_types (only the names are loaded), config.config_name,
 //! config.config_file, controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
-//! dialog.menu_get_key, dialog.raw_key_fn, dialog.drag_saved, digger.tunnels, dirtcolumns.dirt_columns,
-//! environment.random_land, environment.scanned_land, environment.terrain, firewall.debug_file, flame.fractal,
-//! game.blast_texture, game.players, game.dying_tank, game.teams, keyboard.old_int9,
-//! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw, meteor.meteor_pixels,
+//! dialog.menu_get_key, dialog.raw_key_fn, dialog.drag_saved, firewall.debug_file,
+//! game.players, game.teams, keyboard.old_int9,
+//! keyboard.kb_hook, keyboard.kb_player_keys, mainmenu.icon_draw,
 //! plasma.plasma_texture, play.status_areas, playersetup.setup_dialogs, pointer.arrow, pointer.shape,
-//! pointer.saved, projectiles.step_hooks, projectiles.draw_shot_fn, projectiles.projectiles,
-//! rankings.rankings_dialogs, shield.shield_types (only the items are loaded and compared), shield.shield_skip, shop.max_cash, shop.max_interest,
-//! sky.star_factors, sky.sky_row_colors, sky.sky_bitmap, tankicon.barrel_pixels, tankicon.x, tankicon.y,
+//! pointer.saved,
+//! rankings.rankings_dialogs, shield.shield_types (only the items), shield.shield_skip,
+//! rankings.rankings_close_time (see `TIME_ZONE`), shop.max_cash, shop.max_interest,
+//! tankicon.barrel_pixels, tankicon.x, tankicon.y,
 //! tankicon.color, tankpanel.saved_area, videomodes.video_modes
+//!
+//! `load_land` and `compare_land` do the kinds of land, the tables of the sky and the columns of falling dirt.
 
 use scorch_core::bigint::BigInt;
 use scorch_core::choices::{
     BlastScale, BombIcon, FlySound, PlayMode, PlayOrder, Scoring, Sky, Talking, TeamMode, Walls,
 };
+use scorch_core::digger::Tunnel;
+use scorch_core::dirtcolumns::DirtColumns;
+use scorch_core::environment::{DefaultLand, Land, Terrain};
 use scorch_core::exe::FarPtr;
-use scorch_core::platform::num::int;
+use scorch_core::guidance::{homing_step, horz_guidance_step, lazy_boy_step};
+use scorch_core::liquid::Drop;
+use scorch_core::mirvdmg::mirv_split;
+use scorch_core::platform::num::{int, unsigned};
 use scorch_core::player::{Player, PlayerId, Target};
+use scorch_core::projectiles::{Bounce, Digging, Motion, Projectile, StepRates, draw_shot_big, draw_shot_small};
+use scorch_core::ranges::ScannedMountain;
+use scorch_core::roller::roller_step;
+use scorch_core::shotfall::is_shot_falling;
 use scorch_core::state::Game;
 use scorch_core::table::Table;
 use scorch_core::teams::Team;
@@ -44,6 +56,21 @@ const RAND_STATE: usize = 0xc2e6;
 const AI_TYPES: usize = 0x0272;
 const SHIELD_TYPES: usize = 0x616c;
 const PALETTE_BUFFER: usize = 0x6862;
+const BLAST_TEXTURE: usize = 0x5104;
+const STEP_HOOKS: usize = 0x1c80;
+const DRAW_SHOT_FN: usize = 0x1c8a;
+const PROJECTILES: usize = 0xceb8;
+const PROJECTILE_SIZE: usize = 0x6c;
+const RANKINGS_CLOSE_TIME: usize = 0xec40;
+/// `time` of Borland takes the clock of the computer for New York and adds these seconds in June; `Machine::time` does not.
+const TIME_ZONE: i32 = 4 * 3600;
+const RANDOM_LAND: usize = 0xd4be;
+const SCANNED_LAND: usize = 0xd4ce;
+const TERRAIN: usize = 0xd4dc;
+const STAR_FACTORS: usize = 0x623e;
+const SKY_ROW_COLORS: usize = 0x6242;
+const SKY_BITMAP: usize = 0x6246;
+const DIRT_COLUMNS: usize = 0xce18;
 
 pub struct Snapshot(Vec<u8>);
 
@@ -265,6 +292,102 @@ impl Cell for (i16, i16) {
     }
 }
 
+impl Cell for Option<Bounce> {
+    const SIZE: usize = 2;
+    fn take(b: &[u8]) -> Self {
+        match i16::take(b) {
+            1 => Some(Bounce::Wall),
+            2 => Some(Bounce::CeilingOrFloor),
+            3 => Some(Bounce::Shield),
+            _ => None,
+        }
+    }
+}
+
+impl Cell for StepRates {
+    const SIZE: usize = 24;
+    fn take(b: &[u8]) -> Self {
+        Self { gravity: f64::take(b), wind: f64::take(&b[8..]), time: f64::take(&b[16..]) }
+    }
+}
+
+impl Cell for Tunnel {
+    const SIZE: usize = 10;
+    fn take(b: &[u8]) -> Self {
+        let [x, y, next_x, next_y, dir] = <[i16; 5]>::take(b);
+        Self { x, y, next_x, next_y, dir }
+    }
+}
+
+impl Cell for Drop {
+    const SIZE: usize = 6;
+    fn take(b: &[u8]) -> Self {
+        let [x, y, next] = <[i16; 3]>::take(b);
+        Self { x, y, next }
+    }
+}
+
+/// A function that changes a shot before or after each step
+fn code(b: &[u8]) -> (u16, u16) {
+    (u16::take(&b[2..]), u16::take(b))
+}
+
+/// `struct Projectile` in `projectiles.cpp`. An unused place can hold anything.
+impl Cell for Projectile {
+    const SIZE: usize = PROJECTILE_SIZE;
+    fn take(b: &[u8]) -> Self {
+        let v = |o: usize| i16::take(&b[o..]);
+        let d = |o: usize| f64::take(&b[o..]);
+        let player = |o: usize| {
+            let linear = usize::from(u16::take(&b[o + 2..])) * 16 + usize::from(u16::take(&b[o..]));
+            linear
+                .checked_sub(DGROUP + PLAYERS)
+                .map(|d| d / PLAYER_SIZE)
+                .filter(|i| *i < 10)
+                .map(int)
+                .map(PlayerId::new)
+        };
+        let step: Option<fn(&mut Game) -> bool> = match code(&b[0x4c..]) {
+            (0x2e50, 0x00cf) => Some(lazy_boy_step),
+            (0x2e50, 0x099c) => Some(homing_step),
+            (0x2e50, 0x0c30) => Some(horz_guidance_step),
+            (0x3fbd, 0x027b) => Some(roller_step),
+            _ => None,
+        };
+        Self {
+            x: v(0),
+            y: v(2),
+            motion: Motion { vx: d(4), vy: d(0xc), px: d(0x14), py: d(0x1c) },
+            guidance: v(0x24),
+            weapon: v(0x26),
+            trace_color: v(0x28),
+            owner: player(0x2a).unwrap_or_default(),
+            has_trigger: v(0x2e) != 0,
+            bounces: v(0x30),
+            bounce_factor: d(0x32),
+            pooled: v(0x3a) & 1 != 0,
+            in_use: v(0x3c) == 1,
+            target: player(0x3e).map(Target::Player).or_else(|| (code(&b[0x3e..]) != (0, 0)).then_some(Target::Ground)),
+            target_x: v(0x44),
+            target_y: v(0x46),
+            drawn: v(0x48) != 0,
+            in_dirt: match v(0x4a) {
+                0 => Digging::Never,
+                1 => Digging::Inside,
+                _ => Digging::Outside,
+            },
+            step,
+            split: (code(&b[0x50..]) == (0x4bac, 0)).then_some(is_shot_falling),
+            leaps: v(0x54),
+            leap_power: d(0x56),
+            leap_angle: d(0x5e),
+            side_x: v(0x66),
+            side_y: v(0x68),
+            explode_on_pass: v(0x6a) == 1,
+        }
+    }
+}
+
 /// An array keeps the length that `State::new` has given it.
 impl<T: Cell> Cell for Table<T> {
     const SIZE: usize = 0;
@@ -336,6 +459,7 @@ variables! {
     0xf05a dialog.menu_text_buffer,
     0xf15a dialog.text_edit_buffer,
     0x0b16 digger.tunnel_idle_steps,
+    0xcd1e digger.tunnels,
     0xcde6 digger.tunnel_count,
     0xcde8 digger.tunnels_left,
     0xcdea digger.tunnel_xmin,
@@ -470,6 +594,7 @@ variables! {
     0xdd50 game.dirt_blue,
     0xdd52 game.shot_deflected,
     0xdd54 game.deflecting_player,
+    0xdd58 game.dying_tank,
     0xdd5c game.tanks_settling,
     0xdd5e game.shadow_palette,
     0xe05e game.text_buffer,
@@ -577,6 +702,7 @@ variables! {
     0x5680 liquid.flicker_blue,
     0xe702 liquid.liquid_color,
     0xe704 liquid.liquid_points,
+    0xe754 liquid.drops,
     0xe9b2 liquid.liquid_free,
     0xe9b4 liquid.drop_next,
     0xe9b6 liquid.drop_wrapped,
@@ -594,20 +720,10 @@ variables! {
     0xe522 meteor.meteor_tail,
     0xe55e meteor.meteor_phase,
     0xe560 meteor.meteor_color,
-    0xe566 meteor.meteor_pixel_count,
-    0xe568 meteor.meteor_cx,
-    0xe56a meteor.meteor_cy,
     0x529c mirvdmg.mirv_hits,
     0xe56c mirvdmg.mirv_landed,
-    0xcaaa oldshot.old_shot_stopped,
-    0xcaac oldshot.old_shot_bounce,
-    0xe9c4 plasma.pd_x0,
-    0xe9c6 plasma.pd_y0,
-    0xe9c8 plasma.pd_x1,
-    0xe9ca plasma.pd_y1,
     0xe9cc plasma.pd_w,
     0xe9ce plasma.pd_h,
-    0xe9d0 plasma.pd_color,
     0xe9d2 plasma.pd_range,
     0xe9bc plasmafx.plasma_box_x0,
     0xe9be plasmafx.plasma_box_y0,
@@ -650,20 +766,16 @@ variables! {
     0xce96 projectiles.shot_start_y,
     0xce98 projectiles.shot_ended,
     0xce9a projectiles.shot_bounce,
-    0xce9c projectiles.step_gravity,
-    0xcea4 projectiles.step_wind,
-    0xceac projectiles.step_time,
+    0xce9c projectiles.step,
     0xceb4 projectiles.ground_y_left,
-    0xceb4 projectiles.ground_y_right,
+    0xceb6 projectiles.ground_y_right,
     0xcebc projectiles.mirv_warheads_left,
     0xcebe projectiles.mips_a,
-    0xcebe projectiles.mips_b,
+    0xcec6 projectiles.mips_b,
     0x5f54 ranges.mountain_count,
-    0x5f56 ranges.mountain_name,
     0x6022 rankings.rankings_show_teams,
     0xec10 rankings.player_ranking,
     0xec24 rankings.team_ranking,
-    0xec40 rankings.rankings_close_time,
     0xec44 rankings.rankings_leader_color,
     0x60a6 reassign.type_width_known,
     0xec46 reassign.name_width,
@@ -735,7 +847,6 @@ variables! {
     0xd030 sineland.wave_phase,
     0x621a sky.setting_up_file_land,
     0x623c sky.sky_was_random,
-    0x624a sky.sky_bitmap_state,
     0x624c sky.stars_made,
     0xecb8 sky.sky_height,
     0xecba sky.sky_column_bytes,
@@ -772,19 +883,109 @@ impl Snapshot {
         i16::take(self.data(SHIELD_TYPES + i * 16 + 14))
     }
 
+    fn rankings_close_time(&self) -> i32 {
+        i32::take(self.data(RANKINGS_CLOSE_TIME)) - TIME_ZONE
+    }
+
     fn static_text(&self, g: &Game, offset: usize) -> &'static [u8] {
         let b = self.data(offset);
         g.exe.text_at(FarPtr { offset: u16::take(b), segment: u16::take(&b[2..]) })
     }
+
+    /// An array on the heap; empty if the pointer is null
+    fn array(&self, pointer: usize, length: i16) -> Table<i16> {
+        self.pointer(pointer).map_or_else(Table::default, |p| {
+            Table::from(
+                (0..usize::from(length.unsigned_abs())).map(|i| i16::take(&self.at(p)[2 * i..])).collect::<Vec<_>>(),
+            )
+        })
+    }
+
+    fn land(&self, offset: usize) -> Land {
+        let v = |o: usize| i16::take(&self.data(offset)[o..]);
+        Land { ceiling: v(2) != 0, bottom: v(4), top: v(6), direction: v(8) }
+    }
+
+    fn random_land(&self) -> DefaultLand {
+        let v = |o: usize| i16::take(&self.data(RANDOM_LAND)[o..]);
+        DefaultLand { land: self.land(RANDOM_LAND), bumpiness: v(0xa), steepness: v(0xc), flat: v(0xe) != 0 }
+    }
+
+    fn scanned_land(&self) -> ScannedMountain {
+        let name = self.pointer(DGROUP + SCANNED_LAND + 0xa).map(|p| self.text(p));
+        ScannedMountain { land: self.land(SCANNED_LAND), file_name: name }
+    }
+
+    fn terrain(&self) -> Terrain {
+        if self.pointer(DGROUP + TERRAIN) == Some(DGROUP + SCANNED_LAND) { Terrain::Scanned } else { Terrain::Random }
+    }
+
+    fn sky_bitmap(&self, g: &Game) -> Table<Vec<u8>> {
+        let bytes = usize::from(g.sky.sky_column_bytes.unsigned_abs());
+        let columns = self.pointer(DGROUP + SKY_BITMAP).into_iter().flat_map(|p| {
+            (0..=usize::from(g.gfxvars.screen_right.unsigned_abs()))
+                .map(move |x| self.pointer(p + 4 * x).unwrap_or_default())
+        });
+        Table::from(columns.map(|p| self.at(p)[..bytes].to_vec()).collect::<Vec<_>>())
+    }
+
+    fn load_land(&self, g: &mut Game) {
+        g.environment.random_land = self.random_land();
+        g.environment.scanned_land = self.scanned_land();
+        g.environment.terrain = self.terrain();
+        g.sky.star_factors = self.array(DGROUP + STAR_FACTORS, g.gfxvars.screen_bottom + 1);
+        g.sky.sky_row_colors = self.array(DGROUP + SKY_ROW_COLORS, g.gfxvars.screen_bottom + 1);
+        g.sky.sky_bitmap = self.sky_bitmap(g);
+        let columns = self.pointer(DGROUP + DIRT_COLUMNS);
+        let column = |i: usize| columns.map_or_else(Table::default, |p| self.array(p + 4 * i, g.gfxvars.screen_right));
+        g.dirtcolumns.dirt_columns = DirtColumns { top: column(0), gap: column(1), x: column(2) };
+    }
+
+    /// The tables of the sky only in the field, and only as far as the sky of now has filled them: the rest is what was on the
+    /// heap before.
+    fn compare_land(&self, g: &Game, out: &mut Vec<String>) {
+        let mut same = |what: &str, ours: String, theirs: String| {
+            if ours != theirs {
+                out.push(format!("{what} = {ours} instead of {theirs}"));
+            }
+        };
+        same("random_land", format!("{:?}", g.environment.random_land), format!("{:?}", self.random_land()));
+        same("scanned_land", format!("{:?}", g.environment.scanned_land), format!("{:?}", self.scanned_land()));
+        same("terrain", format!("{:?}", g.environment.terrain), format!("{:?}", self.terrain()));
+        let theirs = self.array(DGROUP + SKY_ROW_COLORS, g.gfxvars.screen_bottom + 1);
+        same("rows of the sky", g.sky.sky_row_colors.len().to_string(), theirs.len().to_string());
+        let sky = g.game.cfg_sky;
+        if theirs.is_empty() || matches!(sky, Sky::Plain | Sky::Random) {
+            return;
+        }
+        let rows = g.gfxvars.field_top..=g.gfxvars.field_bottom;
+        for y in rows.clone() {
+            same(&format!("sky_row_colors[{y}]"), g.sky.sky_row_colors[y].to_string(), theirs[y].to_string());
+        }
+        if sky == Sky::Stars {
+            let theirs = self.array(DGROUP + STAR_FACTORS, g.gfxvars.screen_bottom + 1);
+            for y in rows {
+                same(&format!("star_factors[{y}]"), g.sky.star_factors[y].to_string(), theirs[y].to_string());
+            }
+        }
+        if matches!(sky, Sky::Stars | Sky::Storm | Sky::Sunset) {
+            let theirs = self.sky_bitmap(g);
+            for x in g.gfxvars.field_left..=g.gfxvars.field_right {
+                same(&format!("sky_bitmap[{x}]"), format!("{:?}", g.sky.sky_bitmap[x]), format!("{:?}", theirs[x]));
+            }
+        }
+    }
 }
 
-/// The numbers of an item in `g_weapons`; the functions `split` and `at_split` are missing here.
+/// The numbers of an item in `g_weapons`, and the functions of the warheads
 fn load_item(s: &Snapshot, g: &mut Game, i: usize) {
     let b = s.data(WEAPONS + i * 0x34);
     let name = s.static_text(g, WEAPONS + i * 0x34);
     let w = &mut g.items.weapons[int(i)];
     w.name = name;
     w.blast_radius.load(&b[0xe..]);
+    w.split = (code(&b[0x10..]) == (0x4bac, 0)).then_some(is_shot_falling);
+    w.at_split = (code(&b[0x14..]) == (0x35d5, 0x041b)).then_some(mirv_split);
     w.scaled_radius.load(&b[0x18..]);
     w.price.load(&b[0x1a..]);
     w.sold.load(&b[0x1e..]);
@@ -814,9 +1015,46 @@ fn compare_item(s: &Snapshot, g: &Game, i: usize, out: &mut Vec<String>) {
 }
 
 impl Snapshot {
+    fn projectiles(&self) -> Table<Projectile> {
+        let mut out = Table::default();
+        if let Some(p) = self.pointer(DGROUP + PROJECTILES) {
+            out = Table::new(100);
+            out.load(self.at(p));
+        }
+        out
+    }
+
+    fn step_hooks(&self) -> Vec<PlayerId> {
+        let mut out = Vec::new();
+        let mut at = self.pointer(DGROUP + STEP_HOOKS);
+        while let Some(hook) = at {
+            out.push(PlayerId::take(self.at(hook)));
+            at = self.pointer(hook + 0xc);
+        }
+        out
+    }
+
+    fn compare_shots(&self, g: &Game, out: &mut Vec<String>) {
+        for (i, (ours, theirs)) in g.projectiles.projectiles.iter().zip(self.projectiles().iter()).enumerate() {
+            // the address of a function says nothing here
+            let text = |p: &Projectile| {
+                let functions = (p.step.is_some(), p.split.is_some());
+                let p = if p.in_use { Projectile { step: None, split: None, ..*p } } else { Projectile::default() };
+                format!("{functions:?}\n{p:#?}")
+            };
+            if ours.in_use || theirs.in_use {
+                different(&format!("shot {i}"), &text(ours), &text(theirs), out);
+            }
+        }
+        if g.projectiles.step_hooks != self.step_hooks() {
+            out.push(format!("step_hooks: {:?} instead of {:?}", g.projectiles.step_hooks, self.step_hooks()));
+        }
+    }
+
     /// Everything that the original knows, except for the list at the top of this file.
     pub fn load(&self, g: &mut Game) {
         load_variables(self, g);
+        self.load_land(g);
         (0..48).for_each(|i| load_item(self, g, i));
         for i in 0..7 {
             g.computer.ai_types[int(i)].name = self.static_text(g, AI_TYPES + i * 16);
@@ -826,6 +1064,7 @@ impl Snapshot {
         }
         g.game.players = Table::from((0..10).map(|i| self.player(i)).collect::<Vec<_>>());
         g.game.teams = Table::from((0..10).map(|i| self.team(i)).collect::<Vec<_>>());
+        g.rankings.rankings_close_time = self.rankings_close_time();
         g.shop.max_cash = self.big(DGROUP + MAX_CASH);
         g.shop.max_interest = self.big(DGROUP + MAX_INTEREST);
         g.random.table = <[u16; 250]>::take(self.data(RANDOM_TABLE));
@@ -839,12 +1078,22 @@ impl Snapshot {
             g.machine.vga.set_color(i, *rgb);
         }
         g.palette.buffer = <[[u8; 3]; 256]>::take(self.data(PALETTE_BUFFER));
+        g.projectiles.projectiles = self.projectiles();
+        g.projectiles.step_hooks = self.step_hooks();
+        let small = u16::take(self.data(DRAW_SHOT_FN)) == 0x1a3b;
+        g.projectiles.draw_shot_fn = if small { draw_shot_small } else { draw_shot_big };
+        let pixels = usize::from(unsigned(g.game.blast_texture_width.wrapping_mul(g.game.blast_texture_height)));
+        g.game.blast_texture = self.pointer(DGROUP + BLAST_TEXTURE).map_or_else(Table::default, |p| {
+            Table::from(self.at(p)[..pixels].iter().map(|b| Cell::take(&[*b])).collect::<Vec<_>>())
+        });
     }
 
     /// Everything that is different now.
     pub fn compare(&self, g: &Game) -> Vec<String> {
         let mut out = Vec::new();
         compare_variables(self, g, &mut out);
+        self.compare_shots(g, &mut out);
+        self.compare_land(g, &mut out);
         (0..48).for_each(|i| compare_item(self, g, i, &mut out));
         for (i, shield) in g.shield.shield_types.iter().enumerate() {
             if shield.item != self.shield_item(i) {
