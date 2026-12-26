@@ -3,11 +3,14 @@
 //! `scorch-cli pictures <folder> <game>`: the same for font and icons; checks all mountains.
 //! `scorch-cli scenes <folder> <game> [scene ...]`: makes the calls of `tools/oracle_scenes.py`.
 //! `scorch-cli gallery <game> <file>`: the picture of the test page as width, height and RGB from 0 to 63.
+//! `scorch-cli round <game> <seed> <types> [mode [folder]]`: a round between computer players, compared with the files of
+//! `tools/oracle_replay.py` in the folder.
 //! `scorch-cli speed`: how fast the 80-bit numbers are.
 #![forbid(unsafe_code)]
 
 mod host;
 mod pictures;
+mod round;
 mod scenes;
 mod snapshot;
 mod speed;
@@ -23,12 +26,15 @@ fn main() -> ExitCode {
         ["pictures", folder, game] => pictures::check(folder, game),
         ["scenes", folder, game, names @ ..] => scenes::check(folder, game, names),
         ["gallery", game, out] => pictures::gallery(game, out).map(|()| true),
+        ["round", game, seed, types] => round::play(game, seed, types, "0", None),
+        ["round", game, seed, types, mode] => round::play(game, seed, types, mode, None),
+        ["round", game, seed, types, mode, folder] => round::play(game, seed, types, mode, Some(folder)),
         ["speed"] => {
             speed::print();
             Ok(true)
         }
         _ => {
-            Err("usage: scorch-cli vectors <folder> | pictures <folder> <game> | scenes <folder> <game> [scene ...] | gallery <game> <file> | speed"
+            Err("usage: scorch-cli vectors <folder> | pictures <folder> <game> | scenes <folder> <game> [scene ...] | gallery <game> <file> | round <game> <seed> <types> [mode [folder]] | speed"
                 .into())
         }
     };

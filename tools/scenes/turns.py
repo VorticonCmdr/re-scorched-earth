@@ -285,7 +285,7 @@ def human(s):
             s.key(t, c | up); t += 200
         press(s, 1500, ENTER); s.call("human_turn"); pause(s, 3000)
     # the mouse on the status line
-    s.call("draw_player_status", P(0)); areas = [struct.unpack("<6h", s.m.rd(DG + at("g_status_areas") + 12 * i, 12)) for i in range(11)]
+    s.call("draw_player_status", P(0)); areas = [struct.unpack("<6h", s.m.rd(DG + 0x56AE + 12 * i, 12)) for i in range(11)]
     for buttons in (1, 2):
         for i, (x1, y1, x2, y2, _, _) in enumerate(areas):
             if i in (8, 9) and buttons == 1:
@@ -315,7 +315,7 @@ def talking(s):
 def round_scene(name, *args, types=(1, 7, 3), tanks=(0, 3, 5), **settings):
     """a whole round between computer players, compared at each shot"""
     def play(s):
-        change(s); files = []; line = len(s.lines) + 1   # behind the first `load`
+        change(s); s.patience = 600 * 10**9; files = []; line = len(s.lines) + 1   # behind the first `load`
         s.m.hook("fire_weapon", lambda m: files.append(s.dump()))
         s.load(); s.call(name, *args)
         s.lines.insert(line, "shots " + " ".join(files))

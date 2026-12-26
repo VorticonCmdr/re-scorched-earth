@@ -128,6 +128,7 @@ class Scene:
     def __init__(self, name, folder, m):
         self.m = m; self.name = name; self.folder = folder; self.lines = []; self.count = 0
         self.stale = True; self.dialogs = []; self.functions = {"dialog_ok": 0x4F1917D0}; self.free = 0xE1000; self.limit = 0
+        self.patience = 3 * 10**9                       # ns that a call may look for input after the last event
         # INT 16h with AH = 2, which every key in a dialog needs, is missing in oracle.py; and there the state of the shift
         # keys changes before the handler of the game runs, while the BIOS changes it afterwards
         m.int16 = lambda: m.ax(0x200 | m.shift)
@@ -232,7 +233,7 @@ class Scene:
                 val.append(x); fmt += "h"; out.append(str(x))
         if self.stale:
             self.load()
-        t = m.now(); self.limit = max([t] + [e[0] for e in m.events]) + 3 * 10**9
+        t = m.now(); self.limit = max([t] + [e[0] for e in m.events]) + self.patience
         r, high = m.call(name, f or fmt, *val)
         if name == "dialog_create":
             self.dialogs.append(high << 16 | r)
