@@ -167,6 +167,8 @@ int  bounce_off_shield(Player *p, int x, int y);
 void teleport_shot(Player *p, int i);
 void free_projectile(int i);
 
+void draw_shot_big(int x, int y, int erase);
+double g_unused_1c6e = 1.0;             /* 0x1c6e: no reference */
 int  g_shot_has_trigger = 0;            /* 0x1c76 */
 int  g_projectiles_active = 0;          /* 0x1c78 */
 int  g_shot_bounced_off_shield = 0;     /* 0x1c7a */
@@ -175,7 +177,7 @@ int  g_shot_in_dirt = 0;                /* 0x1c7e */
 StepHook *g_step_hooks = 0;             /* 0x1c80 */
 int  g_nofloat = 0;                     /* 0x1c84 */
 long g_machine_speed = 0;               /* 0x1c86 */
-void (*g_draw_shot_fn)(int x, int y, int erase) = draw_shot_small;      /* 0x1c8a */
+void (*g_draw_shot_fn)(int x, int y, int erase) = draw_shot_big;      /* 0x1c8a */
 
 int  g_detonation_count;                /* 0xce94 */
 int  g_shot_start_y;                    /* 0xce96 */
