@@ -210,7 +210,7 @@ def identify(s):
 
 
 @scene(start=ready())
-def targets(s):
+def target_choice(s):
     # a tank by its number (not the own one), a place in the air, a place on the ground, the tank next to a place
     for i in range(6):
         current(s, i); press(s, 200, "8", KEY["1"] + i, KEY["1"] + (i + 1) % 6); s.call("choose_target_dialog"); pause(s, 1000)
