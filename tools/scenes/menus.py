@@ -401,14 +401,14 @@ def menu_config(s):
 @scene
 def menu_main(s):
     s.set(g_mountains_available=0); callbacks(s); pointer_on(s)
-    s.press(60, *scans("prross"), ESC, *scans("s")); s.call("run_main_menu"); s.compare()
+    s.press(1500, *scans("prro")); s.press(1800, *scans("s"), ESC); s.press(2200, *scans("s")); s.call("run_main_menu"); s.compare()
     # with a land from a file, a settings menu, Save Changes; at the end no sound and an invisible bomb icon
     s.set(g_mountains_available=1, cfg_bomb_icon=2, cfg_sound=1, cfg_sky=7, g_settings_unsaved=0)
-    t = s.press(1500, *scans("pos")); s.press(t + 100, ESC, *scans("cs")); s.call("run_main_menu"); file(s, "SCORCH.CFG")
+    s.press(1500, *scans("po")); s.press(1800, *scans("s"), ESC); s.press(2200, *scans("c")); s.press(2600, *scans("s")); s.call("run_main_menu"); file(s, "SCORCH.CFG")
 
 
 @scene
 def menu_main_small(s):
     """the places on a screen with 200 lines; the drawing functions are those of 360x480"""
-    s.set(g_mountains_available=0, g_screen_bottom=199, g_screen_right=319, g_color_count=16); callbacks(s); pointer_on(s)
+    s.set(g_mountains_available=0, g_screen_bottom=199, g_screen_right=319, g_field_bottom=198, g_field_right=318, g_color_count=16); callbacks(s); pointer_on(s)
     s.press(1500, *scans("s")); s.call("run_main_menu")
