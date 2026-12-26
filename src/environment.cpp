@@ -48,15 +48,23 @@ extern int  text_width(char *s);                                /* 0x4589:0b87 *
 extern void walk_text_pixels(char *s, void (*pixel)(int x, int y));     /* 0x4589:0bd4 */
 extern void draw_raised_box(int x1, int y1, int x2, int y2, int color); /* 0x3dab:000b */
 
-LandGenerator *g_terrain;                   /* 0xd4dc */
-int  g_wind_text_x;                     /* 0xd4e0 */
-int  g_wind_text_y;                     /* 0xd4e2 */
-int  g_dirt_color_count;                /* 0xd4e4 */
-int  g_dirt_colors[16];                 /* 0xd4e6 */
-int  g_random_dirt[6][3] = {{0}};       /* 0x5036 */
 
-DefaultLand g_random_land;               /* 0xd4be */
-ScannedMountain g_scanned_land;             /* 0xd4ce */
+
+int g_random_dirt[6][3] = {             /* 0x5036 */
+    { 38, 25, 17 },
+    { 54, 36, 28 },
+    { 53, 53, 47 },
+    { 20, 62, 20 },
+    { 9, 35, 9 },
+    { 36, 54, 28 }
+};
+DefaultLand g_random_land;              /* 0xd4be */
+ScannedMountain g_scanned_land;         /* 0xd4ce */
+LandGenerator *g_terrain;               /* 0xd4dc */
+int g_wind_text_x;                      /* 0xd4e0 */
+int g_wind_text_y;                      /* 0xd4e2 */
+int g_dirt_color_count;                 /* 0xd4e4 */
+int g_dirt_colors[16];                  /* 0xd4e6 */
 
 void draw_dirt_pixel(int x, int y);
 void draw_field_frame();
