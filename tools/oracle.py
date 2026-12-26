@@ -28,7 +28,8 @@ mpmath.mp.prec = 200
 
 # Cost of the platform functions in nanoseconds. The same table is in web/crates/scorch-core/src/platform/clock.rs
 COST = dict(put=1700, get=1700, hline=2000, line_px=500, vline=2000, fill=2000, fill_px=350,
-            image=2000, image_px=600, key=9000, pointer=9000, tick=1500, dac=4000, fp50=28000)
+            image=2000, image_px=600, key=9000, pointer=9000, tick=1500, dac=4000, fp50=28000,
+            step=0)             # step: one round of update_projectiles, mostly floating point
 NAMES = list(COST)
 HALF = 163500                   # one pass of timer channel 0 (divisor 327, mode 3) in 1/1000 input clocks
 CLOCK = 1193182                 # input clocks per second
@@ -289,6 +290,7 @@ class Machine:
             H(L(off), lambda m, f=f: m.fret(f(M.mpf(m.args("d")[0]))))
         H(L(0x1421), lambda m: m.fret(M.atan2(*map(M.mpf, m.args("2d")))))
         # measure_mips: the floating point loop calls no platform function, so each round of it is charged
+        H("update_projectiles", lambda m: m.charge("step"))
         H((0x2A4A, 0x134), lambda m: m.charge("fp50"))
 
     def fret(self, v):

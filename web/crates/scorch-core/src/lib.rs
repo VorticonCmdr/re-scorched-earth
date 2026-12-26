@@ -4,6 +4,7 @@
 //! has the rules, `port-plan.md` the reasons.
 #![forbid(unsafe_code)]
 
+pub mod exe;
 pub mod guidance;
 pub mod platform;
 pub mod projectiles;
