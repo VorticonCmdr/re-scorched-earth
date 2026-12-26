@@ -38,6 +38,23 @@ def shot(m):
     dump(m, "shot_%d.bin" % len(shots)); shots.append(m.now())
 m.hook("fire_weapon", shot)
 
+# The window for the teams waits for its button "Ok": press O again and again until it must be gone. With four players in
+# 360x480, players 3 and 4 join players 1 and 2 before, with the mouse.
+if any(w.startswith("TEAM_MODE=") and not w.endswith("=None") for w in lines):
+    m.int16 = lambda: m.ax(0x200 | m.shift)             # the state of the shift keys, which a dialog wants
+    events = []                                         # time in ms, scan code; or time, buttons, dx, dy
+    if len(types) == 4 and args in ([], ["360x480"]):
+        for t, x, y in ((8000, 172, 251), (9000, 193, 266)):
+            events += [(t, 0, -900, -900), (t + 50, 0, round(x / 0.55), y), (t + 100, 1, 0, 0), (t + 200, 0, 0, 0)]
+    for i in range(4):                                  # all before the first shot
+        events += [(10000 + 250 * i, 0x18), (10100 + 250 * i, 0x98)]
+    for t, *e in events:
+        if len(e) == 1:                                 # the oracle looks for a key before it charges the poll, the port afterwards
+            m.key(t - COST["key"] / 1e6, *e)
+        else:
+            m.events.append((t * 1_000_000, "mouse", tuple(e)))
+    m.events.sort(key=lambda e: e[0])
+    open(os.path.join(folder, "input.txt"), "w").write("\n".join(" ".join(map(str, e)) for e in events))
 
 # shooter_aim reads places of its list `clear` (bp-0x3a) that it has not set, see UNSET in lineoff.rs. The port takes them as
 # "clear"; here they get that value too, so that the rest of the round can be compared. `unset` counts how often it mattered.
@@ -54,12 +71,23 @@ def fill_unset(m):
     unset[0] += len(read); unset[1] += sum(old[i] == 0 for i in read)
     m.wr(base, struct.pack("<10h", *[1] * 10))
 m.hook("shooter_aim", fill_unset)
+
+# chooser_after_shot calls through a null pointer if poolshark_aim left the work to shooter_aim (bug 42), and the program goes
+# astray. The port does nothing then, and so does this.
+no_method = [0]
+def skip_null(m):
+    off, seg = m.args("2H")
+    if m.rd(seg * 16 + off + 0x8E, 4) == bytes(4):
+        no_method[0] += 1; m.ret()
+m.hook("chooser_after_shot", skip_null)
 play_round(m, [int(c) for c in types], settings=dict(cfg_fast_computers=1, cfg_play_mode=mode))
 if not cut:
     dump(m, "over.bin")
 print("original: %d shots, %d ns%s" % (len(shots), m.now(), ", %d calls outside of the screen" % m.outside if m.outside else ""), flush=True)
 if unset[0]:
     print("shooter_aim: %d unset places read, %d of them were 0" % tuple(unset), flush=True)
+if no_method[0]:
+    print("chooser_after_shot: %d calls through a null pointer left out" % no_method[0], flush=True)
 code = subprocess.call([os.path.join(WEB, "target", "release", "scorch-cli"), "round", os.path.join(HERE, "..", "game"),
                         str(seed), types, str(mode), folder] + args)
 if code == 0:                                           # 2 MB for each shot

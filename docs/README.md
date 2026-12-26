@@ -28,6 +28,6 @@ Addresses are Ghidra addresses, `segment:offset`. The main data segment is `5f38
 | [Sound, hardware access and libraries](12-sound-and-hardware.md) | PC speaker, timer, memory, Fastgraph |
 | [The Borland runtime](13-borland-runtime.md) | The Borland library parts in the EXE |
 | [Program modules and small helpers](14-modules.md) | Map of all code segments, small helpers, death effects |
-| [Bugs in the original game](15-bugs.md) | 37 bugs in the original game |
+| [Bugs in the original game](15-bugs.md) | 43 bugs in the original game |
 | [Unused and hidden features](16-unused.md) | Hidden options, cut items, unused code, errors in the manual |
 | [Not known or not tested](17-open-questions.md) | What is not known or not tested |

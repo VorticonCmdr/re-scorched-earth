@@ -6,6 +6,7 @@ use crate::pictures::game;
 use crate::snapshot::Snapshot;
 use scorch_core::choices::PlayMode;
 use scorch_core::game::game_main;
+use scorch_core::platform::host::InputEvent;
 use scorch_core::platform::num::int;
 use scorch_core::player::player_set_name;
 use scorch_core::state::{Game, Place};
@@ -45,7 +46,29 @@ pub fn play(game_folder: &str, seed: &str, types: &str, mode: &str, folder: Opti
     if let Some(config) = folder.as_ref().and_then(|f| std::fs::read(f.join("SCORCH.CFG")).ok()) {
         files.insert("SCORCH.CFG", config);
     }
-    let mut g = Game::new(exe, files, Box::new(Script::default()));
+    let host = Script::default();
+    if let Some(input) = folder.as_ref().and_then(|f| std::fs::read_to_string(f.join("input.txt")).ok()) {
+        for line in input.lines() {
+            let numbers = line.split(' ').map(str::parse::<i32>).collect::<Result<Vec<_>, _>>()?;
+            let (time, events) = match numbers[..] {
+                [time, code] => {
+                    let code = u8::try_from(code)?;
+                    (time, vec![InputEvent::Key { scan: code & 0x7f, extended: false, pressed: code & 0x80 == 0 }])
+                }
+                [time, buttons, dx, dy] => (
+                    time,
+                    vec![
+                        InputEvent::PointerMoved { dx: dx.try_into()?, dy: dy.try_into()? },
+                        InputEvent::PointerButtons(buttons.try_into()?),
+                    ],
+                ),
+                _ => return Err(format!("input.txt: {line}").into()),
+            };
+            let time = u64::try_from(time)? * 1_000_000;
+            host.waiting().borrow_mut().extend(events.into_iter().map(|e| (time, e)));
+        }
+    }
+    let mut g = Game::new(exe, files, Box::new(host));
     g.machine.seed = Some(seed.parse()?);
     g.visitor = Some(Box::new(move |g, place| {
         match place {

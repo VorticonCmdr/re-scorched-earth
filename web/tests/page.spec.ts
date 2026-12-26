@@ -192,7 +192,7 @@ test('sound comes out', async ({ page, browserName }) => {
   await expect.poll(() => page.evaluate(() => (window as unknown as { loudest: number }).loudest), { timeout: 15_000 }).toBeGreaterThan(0.01);
 });
 
-test('60 pictures in a second', async ({ page }) => {
+test('60 pictures in a second @alone', async ({ page }) => {
   await start(page);
   await shows(page, native('9000 shot menu; +1 end')('menu'));
   await page.keyboard.press('s', { delay: 60 });                   // behind this window the colours move all the time
@@ -204,7 +204,7 @@ test('60 pictures in a second', async ({ page }) => {
     requestAnimationFrame(step);
   }));
   test.info().annotations.push({ type: 'pictures in a second', description: JSON.stringify(rate) });
-  expect(rate.game).toBeGreaterThan(Math.min(60, rate.browser) * 0.8);
+  expect(rate.game).toBeGreaterThan(Math.min(60, rate.browser) * 0.9);
 });
 
 test.describe('touch', () => {

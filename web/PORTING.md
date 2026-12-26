@@ -136,14 +136,21 @@ number of random numbers must be equal, and at the end all variables, players, t
 stop anywhere (`Machine.hook`) and play whole rounds (`tools/oracle_round.py`).
 
 **Traps of the oracle**
+- A scene must end with a call: what it sets after the last one does not get to the port.
 - Unicorn keeps translated code. `hook()` clears it; code that Python writes over old code needs its own address.
 - Call functions only after `boot()`: the start routine sets up the stack limit and rewrites FPU instructions.
 - `random_init` does not clear the second value that `random_gauss` keeps.
+- `oracle_scenes.py` without a name runs all scenes, in parallel, and writes `not_reached.lst`: the functions that no scene enters.
+- `oracle_replay.py` takes settings and a graphics mode, see its first lines. Ten computer players in simultaneous mode can take an
+  hour in the original, because they hardly shoot.
 - The program needs `TALK*.CFG` and `*.MTN` in its folder. Without them other random numbers are drawn.
 
 Before a commit: `cargo fmt`, `cargo clippy --all-targets`, `cargo test`, `python3 tools/gen_addresses.py --check`.
 
 ## State of the modules
+
+All scenes of all areas were equal on 2026-12-26 with everything merged, and so were whole rounds (`tools/oracle_replay.py`) in all nine
+graphics modes, all play and team modes, skies and walls. Remarks about a "trial merge" below are history.
 
 A module with `not ported yet` at its top is a skeleton: signatures and state, no code.
 
@@ -164,12 +171,73 @@ A module with `not ported yet` at its top is a skeleton: signatures and state, n
 | digits, keytables | all, equal in scene `numbers` |
 | scatter, dissolve, quote, exitquote | all, equal in scenes `scattering`, `dissolving`, `last_words` |
 | keyboard | all; own tests |
-| computer, aiplayer, aisolve, chooser, lineoff, moronai, poolaim, tanksbtw, tosser | all, equal in the scenes `aim_*`, `corrections`, `targets`, `lines`, `computers_buy`, `turns_*`, `round_walls_*`, `fault_*`, but only together with the modules of the other areas. `shooter_aim` reads unset places of the stack: the port takes them as "clear", as in all 3456 cases measured in 12 games; the scenes `aim_*` set them |
+| computer, aiplayer, aisolve, chooser, lineoff, moronai, poolaim, tanksbtw, tosser | all, equal in the scenes `aim_*`, `corrections`, `targets`, `lines`, `computers_buy`, `turns_*`, `round_walls_*`, `fault_*`, but only together with the modules of the other areas. `shooter_aim` reads unset places of the stack: the port takes them as "clear" (see `UNSET`); the scenes `aim_*` and the replays set them |
 | savearea, speaker, palette | all, equal in scenes `saved_areas`, `speaker`, `palette` |
 | dbgprintf, firewall, gfxvars, videomodes | all; follow the source |
 | player, teams, cash, award, items, market, config | all with a caller, equal in scenes `players`, `friends`, `money`, `goods`, `prices`, `settings_file`, `saved_players`, `status_line`; files byte for byte. `damage` (needs drawtank, statshld, tankicon) and `teams_dialog` (dialog, drawtank, tankicon) were equal in a trial merge. `load_config` and `save_config` have no scene of their own |
 | shop, sell, inventory, rankings, playersetup, reassign | all with a caller. The parts without a dialog are equal in scenes `buying`, `shop_parts`, `ranks`, `setup_parts`, `palettes`. The screens need dialog, drawicon, tankicon, drawtank and others; `shop_screen`, `shop_clicks`, `selling`, `inventory_window`, `inventory_clicks`, `rankings_screen`, `final_screen`, `player_setup`, `player_setup_keys`, `reassign` were equal in a trial merge with the branches that have them. Never run in the port: `inventory_descriptions` (needs itemdesc) |
-| drawtank, tankicon, statshld, shield, intdist, play, controlpanel, tankpanel, choosetarget, retreat, comments, game, syncround, simround | all with a caller, equal in the scenes `tanks`, `tank_shields`, `status_bar`, `tank_distances`, `placing`, `mass_kill`, `identify`, `target_choice`, `giving_up`, `driving`, `control_panel`, `human`, `menu_keys`, `talking` and in six whole rounds `round_*` (sequential, simultaneous, synchronous, also with a human). `tools/oracle_replay.py <seed> <types> [mode]` compares a round from the start of the program at each shot: equal in 15 rounds. The command line, the exit code and the last text of `quit_program` were compared once by hand. Not compared: other graphics modes than 360x480 (the oracle has only that one), F10, two humans in a simultaneous round |
+| drawtank, tankicon, statshld, shield, intdist, play, controlpanel, tankpanel, choosetarget, retreat, comments, game, syncround, simround | all with a caller, equal in the scenes `tanks`, `tank_shields`, `status_bar`, `tank_distances`, `placing`, `mass_kill`, `identify`, `target_choice`, `giving_up`, `driving`, `control_panel`, `human`, `menu_keys`, `talking` and in six whole rounds `round_*` (sequential, simultaneous, synchronous, also with a human). `tools/oracle_replay.py <seed> <types> [mode]` compares a round from the start of the program at each shot: equal in 15 rounds. The command line, the exit code and the last text of `quit_program` were compared once by hand. Not compared: F10, two humans in a simultaneous round |
 | fgdriver, x360mode, gfxpos, timer, strutil, messages | replaced by `platform/` and the methods of `Game`; strutil has `print` and `print_dollars`, which leave the text in `g_text_buffer` as the original does |
 
-`gallery.rs` is not part of the game. It goes away when the game itself starts.
+### Functions without a name here
+
+Each function of the original has the same name in the port, or a `//` comment that says why it is missing. The rest:
+
+| Functions | Why |
+|---|---|
+| `player_destruct`, `team_*`, `bigint_copy/free/assign/clone/*_assign/compare_digits`, `comment_list_*struct`, `mountain_destruct`, `construct_globals`, `destruct_globals`, `init_*`, `exit_*`, `shop_static_*` | constructors, destructors and operators of C++, and the code that calls them at start and end: `State::new`, `Drop`, traits of `BigInt` |
+| `*_sky_setup`, `*_sky_draw_pixel`, `random_land_*`, `scanned_land_*` | methods of classes: enum `Sky` in `sky.rs`, trait `LandGenerator` in `environment.rs` |
+| `dialog_run_after_action`, `dialog_run_exit`, `setup_sky_part_*`, `*_setup_part*`, `reassign_draw_tail`, `fuzzy_blast_death_part`, `spoiler_after_shot_part`, `load_game_*`, `award_round_win_*` | parts of the function around them (labels of the disassembly) |
+| `fg_driver_*`, `gfx_set_position`, `discard_screen_area` | the platform draws: methods of `Game` in `gfxvars.rs`; a saved area is freed by dropping it |
+| `x360_put_image_masked`, `ui_draw_disc_ring`, `ui_disc_ring_*`, `ui_walk_disc_ring` | nothing calls them |
+| `ui_disc_put_pixel` | a closure in `uidisc.rs` |
+
+### Where each known bug is tested
+
+The number is that of `docs/15-bugs.md`. The scenes run through the faulty code in the original, and the port must agree.
+
+| Bug | Scene |
+|---|---|
+| 1 | `aim_chooser_*`, `fault_poolshark` |
+| 2 | `fault_poolshark`, `corrections` |
+| 3 | `aim_chooser_*` |
+| 4 | `aim_cyborg_*` |
+| 5 | `weapon_06_mirv`, `weapon_07_deaths_head` |
+| 6 | `aim_*`, vectors `solve_power` |
+| 7 | `fault_moron`, `computers_buy` |
+| 8 | `round_simultaneous_*`, `round_synchronous_012`, `turns_slow` |
+| 9 | `aim_*` |
+| 10 | `fault_teams` |
+| 11 | `land_mountains`, `dirt_falls` |
+| 12 | `meteors` |
+| 13 | `menu_main`; `flight_options` for the flag |
+| 14 | `deaths`, `meteors` |
+| 15 | `menu_clear_traces` |
+| 16 | cannot happen: the port never reports a PS/2 mouse, and has no BIOS interrupt to lose |
+| 17 | `menu_config` |
+| 18 | `ballistic_guidance` |
+| 19 | `guidance`, `many_shots` |
+| 20 | `guidance` |
+| 21 | `flight_options`, `magnets` |
+| 22 | `cavern_top` |
+| 23 | `human` |
+| 24 | `rankings_screen`, `ranks` |
+| 25 | `target_choice` |
+| 26 | `giving_up` |
+| 27 | `status_bar` |
+| 28 | `inventory_descriptions` |
+| 29 | `dialog_mouse` |
+| 30 | time of every scene |
+| 31 | not visible in the game: the clock of DOS |
+| 32 | `drawn_shields`, `land_skies` |
+| 33 | `buying`, `damage` |
+| 34 | `land_pixels` |
+| 35 | `land_mountains`, `deaths` |
+| 36 | `buying`, `deaths` |
+| 37 | `death_by_melting` |
+| 38 | `selling_amount` |
+| 39 | intended difference, `README.md` |
+| 40 | intended difference |
+| 41 | intended difference |
+| 42 | intended difference; replay `51 6543 0 TEAM_MODE=Corporate ELASTIC=Erratic 640x480` |
+| 43 | none; same source |

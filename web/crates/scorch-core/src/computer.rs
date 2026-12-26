@@ -96,7 +96,8 @@ pub fn full_power(g: &Game, p: PlayerId) -> i16 {
     low_word(i64::from(g[p].health) * 10)
 }
 
-/// The functions of the type that `p` imitates (`ai_method`). There is always one when this is needed.
+/// The functions of the type that `p` imitates (`ai_method`). After a shot there may be none: the original
+/// then calls a wrong address (bug 42), the port nothing.
 fn method(g: &Game, p: PlayerId) -> Option<AiMethod> {
     g[p].ai_method.map(|i| g.computer.ai_types[i])
 }
@@ -261,7 +262,7 @@ pub fn ai_pick_weapon(g: &mut Game, p: PlayerId) {
     g[p].aim_weapon = weapon.unwrap_or(0);
 }
 
-/// `debug_check_ai_aim` (21b5:0b3b): a message for the developer if there is nobody on the side of the barrel. The count
+/// `debug_check_ai_aim` (21b5:0b3b): a message for the developer if nobody stands where the barrel points. The count
 /// may use up a random number.
 fn debug_check_ai_aim(g: &mut Game) {
     let p = g.game.current_player;

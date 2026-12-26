@@ -40,7 +40,9 @@ pub fn line_of_fire_clear(g: &mut Game, x1: i16, y1: i16, x2: i16, y2: i16) -> b
 }
 
 /// `shooter_aim` reads places of its list `clear` that it has not set, so the original finds what earlier calls left on the
-/// stack. In 12 whole games between computers it did that 3456 times and never found a 0, so such a place says "clear".
+/// stack. That is seldom a 0: never in 12 whole games (3456 cases), but in 6 of 19 cases with ten players in simultaneous
+/// mode. The port cannot know it, so such a place always says "clear". Where it was a 0, the original may choose another
+/// enemy.
 const UNSET: bool = true;
 
 /// `shooter_aim` (420d:007e): the nearest enemy that is not below, preferably one with a clear line. Without any, this
@@ -81,11 +83,11 @@ pub fn shooter_aim(g: &mut Game, p: PlayerId) {
     let dy = g[p].y - y + 2;
     g[p].aim_angle = (X87::atan2(dy.into(), (x - g[p].x).into()) * x87(57.29577951)).trunc_to_i16();
     // The power found here only shows that the angle is possible: the shot has full power. With a power of exactly 0
-    // the original would try the same angle forever.
+    // the original tries the same angle forever; here that is enough.
     loop {
-        let power = solve_power(g, p, x, y, KeepAngle::Yes);
+        let power = solve_power(g, p, x, y, KeepAngle::Yes).unwrap_or(-1);
         let angle = &mut g[p].aim_angle;
-        if power.is_err() {
+        if power < 0 {
             *angle += if *angle < 90 { 1 } else { -1 };
         }
         if *angle == 90 {
@@ -93,7 +95,7 @@ pub fn shooter_aim(g: &mut Game, p: PlayerId) {
             g[p].not_a_target[slot] = 1;
             return shooter_aim(g, p);
         }
-        if power.is_ok_and(|power| power > 0) {
+        if power >= 0 {
             break;
         }
     }

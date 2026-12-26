@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "test": "cargo test -q && node --test tests/*.test.mjs",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --grep-invert @alone && playwright test --grep @alone --workers=1",
     "test:oracle": "node scripts/oracle.mjs",
     "test:spike": "node spike/run.mjs"
   },

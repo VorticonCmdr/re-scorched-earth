@@ -56,3 +56,12 @@ All are visible in the machine code. **[live]** marks those that were also seen 
 35. **Stars without memory** (`42c2:03a1`). If there is no memory for the sky, this sky writes through an empty pointer. The others switch to Plain.
 36. **Key symbols are measured too narrow** (`5589:0b87`), so texts with `@` are not placed exactly.
 37. **The melting death effect clears dirt on the right only** (`352c:0092`).
+
+## Found while porting
+
+38. **The arrow keys do nothing in the Sell window** (`40f5:0303`). The window looks for the codes 48h and 50h, which are the letters H and P there. The arrows send 148h and 150h, and a dialog turns capital letters into small ones before it looks. So only the mouse and the letter of the field change the amount.
+39. **Shooter reads a list that it has not filled** (`420d:007e`). To choose between several enemies it looks up "is the line clear?" with the wrong number, and may find leftovers of the stack. A 0 there makes it skip an enemy.
+40. **Shooter can think forever** (`420d:007e`). If the calculated power is exactly 0, the loop tries the same angle again without end. Seen only with invented positions.
+41. **Simultaneous mode without computer players** (`4249:03d6`). When the last computer player dies while two humans live, the program goes on with the number in front of its list. Depending on that number it calls a wrong address (effect inferred).
+42. **Chooser can crash the game with erratic walls** (`2132:00f0`). While the walls bounce it plays as Poolshark, and keeps to that as long as its target lives. If the walls have changed by its next turn and no longer bounce, Poolshark hands over to Shooter. Shooter clears the field with the method in use (`420d:01ca`), but after the shot Chooser calls through that field without a check. The call goes to the address in interrupt vector 3. Seen in the emulated original in a round with erratic walls: the program ran into foreign memory. What DOS does after that is inferred.
+43. **Morons hardly shoot in simultaneous mode** (`4249:03d6`). A computer player chooses a new aim at each step until it has a target. A Moron never has one, so angle and power rarely reach what it wants. In the emulated original ten Morons did not fire once in 18 seconds.

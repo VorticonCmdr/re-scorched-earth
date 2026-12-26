@@ -15,6 +15,8 @@ const MIDDLE = 3;                     // the slot that nobody uses, plus FRESH
 const PAUSED = 4;                     // 1 while the page is hidden
 const NOW = 5;                        // time of the game in microseconds, 32 bits
 const TONE_WRITE = 6;                 // changes of the speaker
+const DRAWN = 7;                      // when the page last looked for a picture, in microseconds, 32 bits
+const PERIOD = 8;                     // microseconds between two such looks, about
 const FRESH = 4;
 
 export const createBuffer = () => {
@@ -25,6 +27,8 @@ export const createBuffer = () => {
 
 /** A size of 80 x 25 is the text screen: `pixels` are pairs of character and attribute. */
 export interface Picture { width: number; height: number; palette: Uint8Array; pixels: Uint8Array }
+/** Real time in microseconds, 32 bits, the same in the page and in the worker. */
+const realTime = () => ((performance.timeOrigin % 1e6 + performance.now()) * 1000) | 0;
 export const isText = (p: { width: number }) => p.width === 80;
 const bytes = (width: number, height: number) => width * height * (isText({ width }) ? 2 : 1);
 
@@ -71,6 +75,8 @@ export class PageSide {
   }
   /** The newest picture, or null if it is the one from the last call. */
   picture(): Picture | null {
+    const now = realTime(), passed = (now - Atomics.exchange(this.head, DRAWN, now)) | 0, period = Atomics.load(this.head, PERIOD);
+    if (passed > 0 && passed < 50_000) Atomics.store(this.head, PERIOD, period ? period + ((passed - period) >> 4) : passed);
     if (!(Atomics.load(this.head, MIDDLE) & FRESH)) return null;
     this.front = Atomics.exchange(this.head, MIDDLE, this.front) & 3;
     const [width = 0, height = 0] = this.slots.size(this.front);
@@ -82,6 +88,8 @@ export class PageSide {
 const AHEAD = 2;
 /** If it is further behind than this, it goes on from where it is instead of hurrying. */
 const BEHIND = 100;
+/** The time of the game moves by at most this much (ms) for each picture, to stay between two looks of the page. */
+const NUDGE = 0.2;
 
 export class WorkerSide {
   private readonly head: Int32Array;
@@ -98,6 +106,16 @@ export class WorkerSide {
     this.slots.palette(this.back).set(palette);
     this.slots.pixels(this.back, bytes(width, height)).set(pixels);
     this.back = Atomics.exchange(this.head, MIDDLE, this.back | FRESH) & 3;
+    this.meetPage();
+  }
+  /** Where the screen has about as many pictures in a second as the game, a picture that comes just when the page looks would
+   *  sometimes be too late and then be replaced by the next. So it should come in the middle between two looks. */
+  private meetPage() {
+    const period = Atomics.load(this.head, PERIOD);
+    const since = (realTime() - Atomics.load(this.head, DRAWN)) | 0;
+    if (period < 14_000 || period > 19_000 || since < 0 || since > period) return;
+    const late = (period / 2 - since) / 1000;
+    this.origin += Math.max(-NUDGE, Math.min(NUDGE, late / 10));
   }
   /** The next event, or null. */
   poll(): number | undefined {

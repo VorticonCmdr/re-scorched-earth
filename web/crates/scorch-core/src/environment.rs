@@ -53,7 +53,7 @@ impl Land {
     }
 }
 
-/// The virtual functions of the class `LandGenerator`. A land draws itself into a part of the screen; `land` is its frame there.
+/// The methods of the class `LandGenerator`. A land draws itself into a part of the screen; `land` is its frame there.
 pub trait LandGenerator {
     /// `is_file`: the land comes from a file.
     const IS_FILE: bool;

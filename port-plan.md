@@ -13,7 +13,7 @@ logic, compiled to WebAssembly. npm and Vite build and serve it.
 | Nothing pre-extracted | No game data in the repo, in the WASM file or in the JS bundle. The repo may hold *addresses* ("the font starts at DGROUP:70e4"), never the *content*. A test enforces this (section 11). |
 | Complete port | All 861 game functions, all 9 graphics modes, all play modes, menus, computer players, saved games, command-line words, PC speaker, mouse, joystick. |
 | Strict Rust | Safe, strongly typed Rust that lets the compiler find mistakes, not C written in Rust syntax (section 5.1). Where style and faithful behaviour conflict, behaviour wins. |
-| Faithful by default | The 37 bugs in `docs/15-bugs.md` stay. Fixes or comfort features may come later as options that are off by default. |
+| Faithful by default | The bugs in `docs/15-bugs.md` stay. Fixes or comfort features may come later as options that are off by default. |
 
 **Not a goal:** emulating a PC. The game is translated to Rust; x86 code from the EXE is never executed in
 the browser. (The test tools do execute it, see section 11.)
@@ -429,10 +429,19 @@ A test page places tanks and fires any weapon.
 
 **Done when** complete games run in all three play modes and four team modes, and the replay tests (11.3) pass.
 
+**Result of phases 3 to 5 (2026-12-26): done.** All functions with a caller are ported. 212 scenes and 9 vector files equal the original, and so
+do 40 whole rounds from the start of the program: all nine graphics modes, all play modes, team modes, skies and walls, two to ten computer
+players. The comparison covers memory, screen, clock and random numbers at each shot, up to 300 shots. In three rounds with ten computer
+players in simultaneous mode the emulated original was too slow to reach the end; the shots that it got to are equal (one had none).
+The replays found one real difference (Shooter reads an unset list, bug 39) and a crash of the original (bug 42).
+
 ### Phase 6: finish
 
 Browser tests, touch buttons, export/import, pause, error screens, accessibility of the page around the canvas, `web/README.md`, production build.
 **Done when** every line of section 12 is checked.
+
+**State (2026-12-26):** page, options, touch, gamepad, sound and 60 pictures in a second have browser tests in Chromium, Firefox and WebKit.
+Still open: section 12.
 
 ## 9. npm and Vite
 
@@ -499,7 +508,7 @@ Same seed, same machine speed (`g_machine_speed` at 1c86), same settings. After 
 ### 11.4 Matrix
 
 Every value of every setting at least once. All pairs of: graphics mode × sky × walls, play mode × team mode, weapon × (dirt, shield types, tunnelling).
-Every one of the 37 known bugs has a test that shows it is still there.
+Every known bug has a test that shows it is still there (table in `web/PORTING.md`).
 
 ### 11.5 "No game data" test
 
@@ -508,15 +517,15 @@ or the talk files. Trivial runs (one repeated byte) are ignored. It also compare
 
 ## 12. Finished means
 
-- [ ] No `unsafe` in the game code, no compiler or clippy warnings
-- [ ] The game starts from the unmodified original files, and nothing else holds game data (11.5)
-- [ ] 861 of 861 functions in the tracker are ported, or replaced by the platform layer with a reason
-- [ ] All function, format and replay tests pass; no unexplained difference
+- [x] No `unsafe` in the game code, no compiler or clippy warnings
+- [x] The game starts from the unmodified original files, and nothing else holds game data (11.5)
+- [x] All functions are ported, or `web/PORTING.md` says why not
+- [ ] All function, format and replay tests pass; no unexplained difference *(passes; missing: F10 picture, whole saved games in both directions, two humans in simultaneous mode)*
 - [ ] All 9 graphics modes, 3 play modes, 4 team modes, 8 computer types, 48 items, 7 skies plus Random, 8 wall settings work
 - [ ] Settings, prices and saved games survive a reload, and move to and from DOS
-- [ ] Mouse, keyboard, gamepad and sound work in current Chrome, Firefox and Safari
-- [ ] 60 frames per second and no stuck keys in a ten-player simultaneous game
-- [ ] Each intended difference from DOS is listed in `web/README.md`
+- [ ] Mouse, keyboard, gamepad and sound work in current Chrome, Firefox and Safari *(automatic tests pass, sound not in WebKit; nobody has listened or used a real gamepad yet)*
+- [ ] 60 frames per second and no stuck keys in a ten-player simultaneous game *(60 measured in a menu, not yet in such a game)*
+- [x] Each intended difference from DOS is listed in `web/README.md`
 
 ## 13. Risks
 
@@ -526,7 +535,7 @@ or the talk files. Trivial runs (one repeated byte) are ignored. It also compare
 | Tiny calculation differences | Shots diverge after some turns | D4, tests per function, replays report the *first* difference |
 | No cross-origin isolation on the host | Game does not start | Headers, service worker, clear message |
 | Rust borrowing vs. callbacks that change everything | Slow progress in dialog and projectiles | Rules in 5.1, tried in phase 0 with `walk_line` |
-| Strict types hide a quirk of the original | A bug of the original disappears | Named cases for odd values; tests for all 37 bugs (11.4) |
+| Strict types hide a quirk of the original | A bug of the original disappears | Named cases for odd values; tests for all known bugs (11.4) |
 | Original relies on foreign memory | Rare, strange differences | List from 5.4 before each module |
 | Very short colour flashes (`flash_player_colour` sets and resets a colour at once) | Fall between two frames and vanish | Measure the original in DOSBox first. If visible there, keep a log of palette changes per frame and draw by screen line |
 | Browser keeps a key for itself | A command is unreachable | Every such command also has a menu or F1 |

@@ -221,6 +221,15 @@ def target_choice(s):
         pause(s, 1000)
 
 
+@scene(start=ready(cfg_status_bar=1))
+def ballistic_guidance(s):
+    """moves the power the wrong way (bug 18): from below and from above the needed power, for both directions"""
+    bal = s.m.g("g_item_bal_guidance")
+    for i, j, power in ((0, 1, 300), (0, 1, 900), (5, 4, 300), (5, 4, 900), (2, 3, 500)):
+        current(s, i); player(s, i, guidance=bal, power=power, angle=60, facing=1 if i < j else -1); stock(s, i, bal_guidance=2)
+        press(s, 200, KEY["1"] + j); s.call("apply_guidance"); pause(s, 1000)
+
+
 @scene(start=ready(cfg_status_bar=1, cfg_sound=1))
 def giving_up(s):
     for i, wind in ((0, 5), (3, -5)):

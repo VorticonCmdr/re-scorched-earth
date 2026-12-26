@@ -12,6 +12,8 @@ const web = fileURLToPath(new URL('..', import.meta.url)), game = join(web, '../
 const RUN = 16;
 const DGROUP = 0x6a00 + 0x4f380;
 
+/** The numbers 1.0 and 2.0 next to each other: the compiler makes that too. */
+const ONE_TWO = Buffer.from(new Float64Array([1, 2]).buffer).toString('latin1');
 /** Every run of 16 bytes in the game's data, without trivial ones: fewer than 4 different bytes. */
 function runs() {
   const set = new Set();
@@ -25,7 +27,7 @@ function runs() {
 /** Words that both have without copying: the title, a technical term, and names of C variables (cfg_talk_probability). */
 const names = (file, s) => file.endsWith('exe/addresses.rs') ? s.replace(/pub const \w+/g, '#') : s.replace(/Scorched Earth|floating point|\bCFG_\w+|\b[A-Z]+_[A-Z_]+(?=[ :,.])/g, '#');
 function found(set, file) {
-  const s = names(file, readFileSync(file).toString('latin1'));
+  const s = names(file, readFileSync(file).toString('latin1')).replaceAll(ONE_TWO, '#');
   const hits = [];
   for (let i = 0; i + RUN <= s.length; i++) if (set.has(s.slice(i, i + RUN))) { hits.push(`${file} at ${i}: ${JSON.stringify(s.slice(i, i + RUN))}`); i += RUN; }
   return hits;

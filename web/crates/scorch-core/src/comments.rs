@@ -89,7 +89,7 @@ fn target_is_human(g: &Game, p: PlayerId) -> bool {
     }
 }
 
-/// `say_attack_comment` (2144:0361): in the shareware version sometimes a request to register
+/// `say_attack_comment` (2144:0361): sometimes a request to register, since this is shareware
 pub fn say_attack_comment(g: &mut Game, p: PlayerId) {
     const REGISTER_LINES: At<FarPtr> = At::new(at::NUM_00.offset, 10);
     load_once(g);

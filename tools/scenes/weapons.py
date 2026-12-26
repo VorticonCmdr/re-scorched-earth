@@ -121,6 +121,15 @@ def flight_options(s):
         s.call("projectile_apex_y", 200, 10 * n, 60 * n)
 
 
+@scene(start=arena(seed=44))
+def cavern_top(s):
+    """above the top row a shot explodes at each pixel of a step (bug 22), but only without walls that stop it"""
+    s.set(g_is_cavern=1)
+    for wall in (NONE, WRAP, RUBBER, CONCRETE):
+        for i, w, angle in ((0, 0, 88), (1, 1, 95), (2, 6, 80)):
+            aim(s, i, w); walls(s, wall); fire(s, i, 1000, angle)
+
+
 @scene(start=arena(seed=42))
 def guidance(s):
     g = lambda n: s.m.g(at(n))
