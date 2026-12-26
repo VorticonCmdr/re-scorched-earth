@@ -6,9 +6,15 @@ use scorch_core::cash::{
     pay_interest, player_add_cash, player_get_cash, player_get_interest, team_get_cash, team_get_interest,
 };
 use scorch_core::config::{config_close, config_create, config_free, config_get_value, config_open, config_open_file};
+use scorch_core::inventory;
 use scorch_core::items::{set_item_names, setup_items};
 use scorch_core::market::{load_market, save_market, update_market};
 use scorch_core::player;
+use scorch_core::playersetup as setup;
+use scorch_core::rankings;
+use scorch_core::reassign;
+use scorch_core::sell::{sell_item_dialog, sell_offer};
+use scorch_core::shop;
 use scorch_core::state::Game;
 use scorch_core::teams;
 
@@ -59,6 +65,42 @@ calls! { g;
     "config_close" () => config_close(g);
     "config_free" () => config_free(g);
     "config_open_file" (_mode: Text) => config_open_file(g, "rt");
+    "buy_item" (p: Player, item: Int) => shop::buy_item(g, p, item);
+    "human_shopping" (p: Player, again: Int) => shop::human_shopping(g, p, again != 0);
+    "shop_animate_palette" () => shop::shop_animate_palette(g);
+    "shop_build_list" (category: Int, p: Player) => shop::shop_build_list(g, category, p);
+    "shop_can_scroll" () => shop::shop_can_scroll(g);
+    "shop_draw_cash" () => shop::shop_draw_cash(g);
+    "shop_draw_cash_bar" (p: Player) => shop::shop_draw_cash_bar(g, p);
+    "shop_draw_interest_bar" (p: Player) => shop::shop_draw_interest_bar(g, p);
+    "shop_draw_cursor" (n: Int) => shop::shop_draw_cursor(g, n);
+    "shop_draw_status_bar" () => shop::shop_draw_status_bar(g);
+    "shop_erase_rows" (row: Int) => shop::shop_erase_rows(g, row);
+    "shop_init_header_columns" () => shop::shop_init_header_columns(g);
+    "shop_move_cursor" (from: Int, to: Int) => shop::shop_move_cursor(g, from, to);
+    "shop_update_cash_bars" (p: Player) => shop::shop_update_cash_bars(g, p);
+    "sell_item_dialog" (p: Player, item: Int) => sell_item_dialog(g, p, item);
+    "inventory_panel" (p: Player, mode: Int) => inventory::inventory_panel(g, p, mode != 0);
+    "any_computer_players" () => rankings::any_computer_players(g);
+    "final_players_shown" () => rankings::final_players_shown(g);
+    "final_rotate_palette" () => rankings::final_rotate_palette(g);
+    "rankings_timeout" () => rankings::rankings_timeout(g);
+    "show_rankings" () => rankings::show_rankings(g);
+    "key_has_glyph" (key: Int) => setup::key_has_glyph(g, key);
+    "is_unregistered" () => setup::is_unregistered(g);
+    "player_name_taken" (p: Player) => setup::player_name_taken(g, p);
+    "player_setup_done_enabled" () => setup::player_setup_done_enabled(g);
+    "player_setup_idle" () => setup::player_setup_idle(g);
+    "set_all_player_palettes" () => setup::set_all_player_palettes(g);
+    "set_player_palette" (p: Player) => setup::set_player_palette(g, p);
+    "set_setup_background_palette" (p: Player) => setup::set_setup_background_palette(g, p);
+    "setup_players" () => setup::setup_players(g);
+    "reassign_players_dialog" () => reassign::reassign_players_dialog(g);
+    "reassign_type_width" () => reassign::reassign_type_width(g);
+}
+
+fn list(n: &[i16]) -> String {
+    n.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")
 }
 
 fn hex(b: &[u8]) -> String {
@@ -104,6 +146,27 @@ pub fn check(g: &mut Game, words: &[&str], right: &str) -> Res<Option<String>> {
             }
             g.machine.fclose(f);
             return Ok(None);
+        }
+        ["order", "sort_players_by_rank", shuffle] => list(&rankings::sort_players_by_rank(g, *shuffle != "0")),
+        ["order", "sort_teams_by_rank", ..] => list(&rankings::sort_teams_by_rank(g)),
+        ["order", "shuffle_ints", count] => {
+            let mut numbers: Vec<i16> = (0..count.parse()?).collect();
+            rankings::shuffle_ints(g, &mut numbers);
+            list(&numbers)
+        }
+        ["pair", name] => {
+            let (a, b) = match *name {
+                "ranking_column_widths" => rankings::ranking_column_widths(g),
+                "reassign_measure_columns" => reassign::reassign_measure_columns(g),
+                _ => return Err(format!("unknown function: {name}").into()),
+            };
+            list(&[a, b])
+        }
+        ["long", "auto_defense_price"] => shop::auto_defense_price(g).to_string(),
+        ["long", "sell_offer"] => sell_offer(g).to_string(),
+        ["unaffordable", row] => {
+            let (count, first, new_row) = shop::shop_count_unaffordable(g, row.parse()?);
+            list(&[count, first, new_row])
         }
         ["config_open", name] => i16::from(config_open(g, &bytes(name.trim_start_matches('$'))?)).to_string(),
         ["config_get_value", key] => {

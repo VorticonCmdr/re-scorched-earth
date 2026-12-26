@@ -2,7 +2,7 @@
 import random
 import struct
 
-from oracle import LOAD
+from oracle import FN, LOAD
 from oracle_scenes import D, DATA, DG, L, P, T, far_ptr, game, scene
 
 FOPEN, FCLOSE, NEW = (LOAD, 0x45A2), (LOAD, 0x40D0), 0x9FF00
@@ -262,3 +262,243 @@ def damage(s):
         s.call("player_set_angle", P(0), *a); s.call("player_turn_barrel", P(0), 1); s.call("player_turn_barrel", P(0), -1)
     change(s, g_auto_defense_panel=0, cfg_status_bar=1); s.call("player_set_guidance", P(0), s.m.g("g_item_heat_guidance"))
     s.call("adjust_tank_contrast")
+
+
+# --- the screens. What needs dialogs, icons, the sky or the bars waits for those modules (see web/PORTING.md).
+SHOP_ROWS = 0xCAC6
+
+
+def let_run(s, name):
+    """`game` stops at this function; from here on it has to run"""
+    seg, o = FN[name]; s.m.hooks[seg * 16 + o].clear()
+
+
+def cash(s, i, amount):
+    s.call("player_add_cash", P(i), L(-2000000000)); s.call("player_add_cash", P(i), L(amount))
+
+
+def turn_of(s, i):
+    change(s); s.m.set("g_current_player", far_ptr(DATA["g_players"] + 0xCA * i), f="<I")
+
+
+def human(s, i, **settings):
+    """player i sits at the keyboard and has the turn"""
+    turn_of(s, i); set_p(s, i, 0x22, 0); change(s, **settings)
+
+
+def rows(s, n):
+    check(s)
+    for i in range(n):
+        s.m.wr(DG + SHOP_ROWS + 4 * i, struct.pack("<2h", 14, 40 + 20 * i))
+    change(s, g_shop_rows=n)
+
+
+def order(s, name, *a, count=None):
+    """a function that fills a list: `sort_players_by_rank`, `shuffle_ints`"""
+    m = s.m; s.line("order %s %s = " % (name, " ".join(map(str, a)))); at = (NEW >> 4) << 16
+    if name == "shuffle_ints":
+        m.wr(NEW, struct.pack("<%dh" % a[0], *range(a[0]))); m.call(name, "Ih", at, a[0]); n = a[0]
+    else:
+        n = m.g("cfg_maxplayers"); m.call(name, "Ih", at, *(a or (0,)))
+    s.lines[-1] += ",".join(map(str, struct.unpack("<%dh" % n, m.rd(NEW, 2 * n))))
+
+
+def long(s, name):
+    """a function that returns a long"""
+    s.line("long %s = " % name); ax, dx, *_ = s.m.call(name); s.lines[-1] += str(struct.unpack("<i", struct.pack("<HH", ax & 0xFFFF, dx & 0xFFFF))[0])
+
+
+def pair(s, name):
+    """a function that gives back two numbers"""
+    m = s.m; at = (NEW >> 4) << 16; s.line("pair %s = " % name); m.call(name, "II", at, at | 2)
+    s.lines[-1] += "%d,%d" % struct.unpack("<2h", m.rd(NEW, 4))
+
+
+@scene(start=game([1, 7, 3]))
+def buying(s):
+    r = random.Random(7); m = s.m
+    change(s, cfg_status_bar=0, cfg_arms=4); s.call("setup_items"); human(s, 0); change(s, cfg_maxrounds=10)
+    for rate in (0.0, 0.05, 0.3, 1.0):
+        for n in (0, 1, 5, 9, 12):
+            check(s); m.set("cfg_interest_rate", rate, f="<d"); change(s, g_round=n); long(s, "auto_defense_price")
+    s.set(g_shop_player=0); check(s); m.set("g_shop_player", far_ptr(DATA["g_players"]), f="<I")
+    s.call("shop_init_header_columns"); s.call("shop_init_header_columns"); s.call("shop_draw_cash")
+    for i in range(3):
+        cash(s, i, 1000000)
+    for k in range(250):
+        p = r.randrange(3); item = r.randrange(48)
+        if k % 5 == 0:
+            stock(s, p, item, r.choice((0, 90, 95, 98, 99)))
+        if k % 40 == 39:
+            cash(s, p, r.choice((0, 100, 5000, 1000000)))
+        s.call("buy_item", P(p), item)
+    s.call("update_market"); change(s, g_item_auto_defense=m.g("g_item_auto_defense"))
+    for free in (0, 1, 0):
+        for k in range(15):
+            change(s, cfg_free_market=free, g_sell_item=r.randrange(1, 48), g_sell_quantity=r.randrange(1, 100)); long(s, "sell_offer")
+
+
+@scene(start=game([1, 7, 3]))
+def shop_parts(s):
+    human(s, 0, cfg_status_bar=0, cfg_arms=4); s.call("setup_items"); rows(s, 20); m = s.m
+    s.call("shop_draw_cursor", 0); s.call("shop_draw_cursor", 19); s.call("shop_move_cursor", 0, 4); s.call("shop_move_cursor", 4, 4)
+    change(s, g_shop_first_item=0, g_shop_last_item=-1); s.call("shop_draw_cursor", -1)     # "up" in an empty list
+    change(s, g_shop_first_item=0, g_shop_last_item=300); s.call("shop_draw_cursor", -1)
+    s.call("shop_erase_rows", 4)
+    for i in range(210):
+        s.call("shop_animate_palette")
+    cash(s, 0, 0); s.call("shop_build_list", 0, P(0)); s.call("shop_build_list", 1, P(0)); s.call("shop_update_cash_bars", P(0))
+    s.call("shop_draw_status_bar"); s.call("shop_draw_cash_bar", P(0)); s.call("shop_draw_interest_bar", P(0))
+    cash(s, 0, 20000); check(s)
+    m.wr(DG + 0xCBAE, struct.pack("<48h", *range(48))); change(s, g_shop_item_count=48)
+    for n in (0, 1, 0):
+        stock(s, 0, m.g("g_item_auto_defense"), n)
+        for row in (0, 5, 20, 47):
+            at = (NEW >> 4) << 16; s.line("unaffordable %d = " % row); m.wr(NEW, struct.pack("<h", 0))
+            c = m.call("shop_count_unaffordable", "hII", row, at, at | 2)[0]
+            s.lines[-1] += "%d,%d,%d" % (c, *struct.unpack("<2h", m.rd(NEW, 4)))
+
+
+@scene(start=game([1, 7, 3, 2, 5]))
+def ranks(s):
+    r = random.Random(8); m = s.m
+    names = (b"Al", b"A much longer name", b"Bob", b"bob", b"Eve")
+    for i, n in enumerate(names):
+        s.call("player_set_name", P(i), n); s.call("player_name_taken", P(i))
+    for n in range(24):
+        change(s, cfg_team_mode=n % 4, cfg_scoring=n % 3, cfg_maxrounds=10, g_round=10 if n % 5 == 0 else 3, cfg_maxplayers=n % 4 + 2)
+        for i in range(5):
+            set_p(s, i, 0x30, r.randrange(min(3, n % 4 + 2))); set_p(s, i, 0xAC, r.randrange(3))
+            s.call("award_money", P(i), L(r.choice((0, 100, 500, -500, 70000))))
+            if n % 2:
+                s.call("team_set_name", T(i), names[r.randrange(5)])
+        s.call("count_team_members"); pair(s, "ranking_column_widths")
+        order(s, "sort_players_by_rank", 0); order(s, "sort_players_by_rank", 1); order(s, "sort_teams_by_rank")
+        order(s, "shuffle_ints", n % 10 + 1); s.call("any_computer_players")
+    for show in (0, 1):
+        change(s, g_rankings_show_teams=show); s.call("final_players_shown")
+    for t in (-2, 0, 2):
+        check(s); m.set("g_rankings_close_time", 0, f="<i"); s.call("rankings_timeout")
+        check(s); m.set("g_rankings_close_time", 2147483647, f="<i"); s.call("rankings_timeout")
+
+
+@scene(start=game([1, 7, 3]))
+def setup_parts(s):
+    s.set(cfg_sky=6)
+    for i in range(3):
+        s.call("set_setup_background_palette", P(i)); s.call("final_rotate_palette"); s.call("set_player_palette", P(i))
+    s.call("set_all_player_palettes")
+    for c in (0, 32, 65, 200, 255, 300):
+        s.call("key_has_glyph", c)
+    s.call("is_unregistered"); s.call("player_setup_done_enabled")
+    for i in range(103):
+        s.call("player_setup_idle")
+    change(s, g_use_joystick=1); s.call("player_setup_idle"); change(s, g_use_joystick=0)
+    pair(s, "reassign_measure_columns"); s.call("reassign_type_width"); s.call("player_set_name", P(1), b"A quite long name"); pair(s, "reassign_measure_columns")
+    change(s, cfg_team_mode=0)
+    s.call("shop_can_scroll")
+
+
+@scene(start=game([1, 7, 3]))
+def palettes(s):
+    """waits for sky"""
+    for sky in range(7):
+        change(s, cfg_sky=sky); s.call("set_all_player_palettes")
+
+
+def typed(s, *codes, start=300, step=150):
+    """each key goes down and up again"""
+    for i, c in enumerate(codes):
+        e = [0xE0] if c > 255 else []
+        s.key(start + step * i, *e, c & 255); s.key(start + step * i + 60, *e, c & 255 | 0x80)
+
+
+SPACE, ENTER, TAB, ESC = 0x39, 0x1C, 0x0F, 1
+UP, DOWN, LEFT, RIGHT, HOME, END, PGUP, PGDN = (0x100 | c for c in (0x48, 0x50, 0x4B, 0x4D, 0x47, 0x4F, 0x49, 0x51))
+
+
+@scene(start=game([1, 7, 3]))
+def shop_screen(s):
+    """waits for dialog, drawicon, simround"""
+    human(s, 0, cfg_status_bar=1, cfg_arms=4, cfg_maxrounds=10, g_round=2); s.call("setup_items")
+    for i, c in enumerate((60000, 1000, 250000)):
+        cash(s, i, c)
+    typed(s, SPACE, SPACE, DOWN, DOWN, SPACE, END, SPACE, HOME, UP, UP, PGDN, SPACE, PGUP, PGUP, TAB, SPACE, DOWN, SPACE, PGDN, TAB, UP, SPACE, ENTER, 0x20)
+    s.call("human_shopping", P(0), 0)
+    cash(s, 0, 300); typed(s, SPACE, UP, DOWN, UP, END, TAB, UP, SPACE, 0x20); s.call("human_shopping", P(0), 1)
+    cash(s, 0, 5000); typed(s, *[SPACE] * 30, 0x20); s.call("human_shopping", P(0), 0)
+
+
+@scene(start=game([1, 7, 3]))
+def selling(s):
+    """waits for dialog, drawicon, simround"""
+    human(s, 0, cfg_status_bar=1, cfg_arms=4, g_shop_header_new=1); s.call("setup_items"); check(s)
+    s.m.set("g_shop_player", far_ptr(DATA["g_players"]), f="<I"); s.call("shop_init_header_columns"); s.call("shop_draw_status_bar")
+    for item in (3, 20, s.m.g("g_item_parachute")):
+        stock(s, 0, item, 12); set_p(s, 0, 0x28, 1)
+        typed(s, UP, UP, UP, DOWN, 0x1E); s.call("sell_item_dialog", P(0), item)
+        typed(s, UP, 0x13); s.call("sell_item_dialog", P(0), item)
+    typed(s, *[UP] * 12, 0x1E); s.call("sell_item_dialog", P(0), item)
+
+
+@scene(start=game([1, 7, 3], until="fire_shot"))
+def inventory_window(s):
+    """waits for dialog, drawicon, play, shield, guidance, controlpanel"""
+    human(s, 0, cfg_status_bar=1, cfg_play_mode=0, g_turn_active=1)
+    for count in (10, 20, 30, 45):
+        for i in range(48):
+            stock(s, 0, i, 7 if i < count else 0)
+        typed(s, RIGHT, DOWN, LEFT, LEFT, UP, UP, END, HOME, PGDN, PGUP, RIGHT, SPACE, ESC); s.call("inventory_panel", P(0), 0)
+    for item in ("g_item_battery", "g_item_parachute", "g_item_shield", "g_item_heat_guidance", "g_item_contact_trigger"):
+        for i in range(1, 48):
+            stock(s, 0, i, 3 if i == s.m.g(item) else 0)
+        set_p(s, 0, 0xA2, 60, "<i"); typed(s, RIGHT, SPACE, ESC); s.call("inventory_panel", P(0), 0)
+
+
+@scene(start=game([1, 7, 3]))
+def rankings_screen(s):
+    """waits for dialog, drawicon, sky, environment, screenwipe, computer"""
+    let_run(s, "show_rankings")
+    for n in range(8):
+        change(s, cfg_team_mode=n % 4, cfg_maxrounds=10, g_round=9 if n == 1 else 3, g_mass_kill=n == 2, cfg_computers_buy=n % 2)
+        for i in range(3):
+            set_p(s, i, 0x30, i % 2); set_p(s, i, 0x22, 0 if n % 2 and i == 0 else i + 1); cash(s, i, 100 if n % 2 else 50000)
+        s.call("count_team_members"); typed(s, *([TAB, TAB, TAB, SPACE] if n % 4 else [SPACE]), 0x20) if n % 2 else None
+        s.call("show_rankings")
+
+
+@scene(start=game([1, 7, 3]))
+def final_screen(s):
+    """waits for dialog, sky"""
+    let_run(s, "show_rankings")
+    for n in range(4):
+        change(s, cfg_team_mode=n % 4, cfg_maxrounds=3, g_round=3, g_rankings_show_teams=0)
+        for i in range(3):
+            set_p(s, i, 0x30, i % 2)
+        s.call("count_team_members")
+        typed(s, *([0x15, 0x31, 0x14, 0x19, 0x10] if n else [0x14, 0x31, 0x10])); s.call("show_rankings")
+
+
+def setup_scene(s, mode):
+    change(s, cfg_play_mode=mode, cfg_maxplayers=2, cfg_team_mode=0, g_leave_game=0, g_setup_first_page=1, g_setup_last_page=1)
+    keys = [0x1F, 2, 3, 4, 5, 6, 7] if mode == 1 else []
+    typed(s, 0x30, 0x18, 0x30, ENTER, *keys, 0x17, 0x17, 0x20, TAB, 0x21, ENTER, ENTER, 0x20); s.call("setup_players")
+
+
+@scene
+def player_setup(s):
+    """waits for dialog, drawicon, tankicon, drawtank, sky, aiplayer, screenwipe"""
+    setup_scene(s, 0)
+
+
+@scene
+def player_setup_keys(s):
+    """waits for the same"""
+    setup_scene(s, 1)
+
+
+@scene(start=game([1, 7, 3], until="fire_shot"))
+def reassign(s):
+    """waits for the same"""
+    change(s, cfg_status_bar=1); turn_of(s, 1)
+    typed(s, 2, 0x17, 0x20, 3, TAB, 0x31, 0x2D, 0x2D, ENTER, 0x20, ESC, step=400); s.call("reassign_players_dialog")
