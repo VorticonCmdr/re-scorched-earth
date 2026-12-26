@@ -60,6 +60,14 @@ pub fn play(game_folder: &str, seed: &str, types: &str, mode: &str, folder: Opti
                 player_set_name(g, p, format!("Player {}", i + 1).as_bytes());
             }
             Place::Shot => {
+                // a round that never ends: the original has stopped here
+                if let Some(folder) = folder.as_ref().filter(|f| !f.join("over.bin").exists())
+                    && shots > 0
+                    && !folder.join(format!("shot_{shots}.bin")).exists()
+                {
+                    println!("port: {shots} shots, not the end of the round, equal");
+                    std::process::exit(0);
+                }
                 compare(g, folder.as_ref(), &format!("shot_{shots}.bin"));
                 shots += 1;
             }

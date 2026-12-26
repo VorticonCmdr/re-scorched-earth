@@ -312,12 +312,14 @@ def talking(s):
     change(s, g_fast_mode=1); s.call("say_die_comment", P(1)); change(s, g_fast_mode=0, cfg_talking_tanks=0); s.call("say_die_comment", P(1))
 
 
-def round_scene(name, *args, types=(1, 7, 3), tanks=(0, 3, 5), **settings):
-    """a whole round between computer players, compared at each shot"""
+def round_scene(name, *args, types=(1, 7, 3), tanks=(0, 3, 5), keys=None, **settings):
+    """a whole round, compared at each shot; `keys` presses the keys of the human players"""
     def play(s):
         change(s); s.patience = 600 * 10**9; files = []; line = len(s.lines) + 1   # behind the first `load`
         s.m.hook("fire_weapon", lambda m: files.append(s.dump()))
-        s.load(); s.call(name, *args)
+        if keys:
+            keys(s)
+        s.load(); line = len(s.lines); s.call(name, *args)
         s.lines.insert(line, "shots " + " ".join(files))
         print("    %d shots" % len(files))
     play.__name__ = "round_" + "_".join([name.split("_")[-1 if name.startswith("play") else 0]] + ["".join(map(str, types))])
@@ -328,3 +330,26 @@ round_scene("sequential_round_loop", types=(1, 1), tanks=(0, 1))
 round_scene("sequential_round_loop")
 round_scene("play_round_synchronous", 0, cfg_play_mode=2)
 round_scene("play_round_simultaneous", cfg_play_mode=1)
+
+
+def held_keys(s):
+    """the keys of a player for a simultaneous round; each is held for some time"""
+    m = s.m; codes = (LEFT, RIGHT, UP, DOWN, ENTER, TAB); m.wr(DG + at("g_player_keys"), bytes(codes))
+    stock(s, 0, w1=9, w3=5, w5=5)
+    # in the oracle keys come only when the game asks for one; here the interrupt puts them into the table that is read next
+    m.hook("simultaneous_poll_players", lambda m: m.poll_keys() if m.events and m.events[0][0] <= m.now() else None)
+    t = 50
+    for n in range(48):
+        for k, hold in ((codes[n % 4], 40 + 23 * (n % 5)), (codes[5], 30), (codes[4], 30)):
+            s.key(t, k); s.key(t + hold, k | 0x80); t += hold + 20
+
+
+def one_human(s):
+    """aims, takes another weapon and is ready, again and again"""
+    stock(s, 0, w1=9, w3=5); t = 200
+    for n in range(12):
+        t = press(s, t, *([UP, LEFT, LEFT][: 1 + n % 3]), TAB, ENTER, gap=100) + 2500
+
+
+round_scene("play_round_simultaneous", types=(0, 1, 7), tanks=(0, 3, 5), keys=held_keys, cfg_play_mode=1)
+round_scene("play_round_synchronous", 0, types=(0, 1, 2), tanks=(0, 3, 5), keys=one_human, cfg_play_mode=2)
