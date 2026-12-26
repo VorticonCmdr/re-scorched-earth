@@ -720,7 +720,6 @@ variables! {
     0x6218 simround.simul_computer_turn,
     0xec8c simround.simul_computers,
     0xeca0 simround.simul_computer_count,
-    0xeca2 simround.held_keys,
     0x322c sineland.wave_count,
     0xcf90 sineland.wave_frequency,
     0xcfe0 sineland.wave_height,

@@ -3,6 +3,7 @@
 use crate::dbgprintf::debug_printf;
 use crate::exe::addresses::firewall as at;
 use crate::exe::{At, Exe, Text};
+use crate::game::exit_program;
 use crate::platform::files::File;
 use crate::platform::printf::format;
 use crate::state::Game;
@@ -37,7 +38,7 @@ pub fn firewall_count(g: &mut Game) {
         if g.machine.getenv("FIREWALL_FATAL").is_some() {
             g.machine.set_text_mode();
             g.machine.print(g.exe.text(&ABORT));
-            g.machine.exit(3);
+            exit_program(g, 3);
         }
         g.firewall.firewall_flag = false;
     }
