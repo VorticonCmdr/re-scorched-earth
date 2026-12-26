@@ -79,6 +79,7 @@ pub struct State {
     pub dirt_max_x: i16,
     pub air_drag: f64,
     pub cfg_air_viscosity: i16,
+    /// `PlayerId::NOBODY` between the turns
     pub current_player: PlayerId,
     pub cfg_play_mode: PlayMode,
     pub cfg_arms: i16,
@@ -207,7 +208,7 @@ impl State {
             dirt_max_x: exe.get(&at::G_DIRT_MAX_X),
             air_drag: exe.get(&at::G_AIR_DRAG),
             cfg_air_viscosity: exe.get(&at::CFG_AIR_VISCOSITY),
-            current_player: PlayerId::new(0),
+            current_player: PlayerId::NOBODY,
             cfg_play_mode: PlayMode::from_int(exe.get(&at::CFG_PLAY_MODE)),
             cfg_arms: exe.get(&at::CFG_ARMS),
             cfg_interest_rate: exe.get(&at::CFG_INTEREST_RATE),

@@ -1,4 +1,4 @@
-use scorch_core::drawicon::{draw_item_icon, draw_item_icon_shaded, draw_small_icon, erase_item_icon};
+use scorch_core::drawicon::{Icon, Paint, SHADES, draw_icon};
 use scorch_core::exe::Exe;
 use scorch_core::font::Glyph;
 use scorch_core::gallery::{View, draw};
@@ -32,12 +32,13 @@ pub fn check(folder: &str, game_folder: &str) -> Res<bool> {
         for (x, y) in (0..32).flat_map(|y| (0..32).map(move |x| (x, y))) {
             vga.put_pixel(x, y, 1);
         }
+        let mut icon = |icon, paint| draw_icon(&exe, icon, 8, 8, paint, |x, y, c| vga.put_pixel(x, y, c));
         match name {
             "glyph" => Glyph::new(&exe, number).draw(&mut vga, 8, 8, color),
-            "item" => draw_item_icon(&mut vga, &exe, 8, 8, number.into(), color),
-            "shaded" => draw_item_icon_shaded(&mut vga, &exe, 8, 8, number.into()),
-            "erase" => erase_item_icon(&mut vga, &exe, 8, 8, number.into(), color),
-            "small" => draw_small_icon(&mut vga, &exe, 8, 8, number.into(), color),
+            "item" => icon(Icon::Item(number.into()), Paint::Flat(color)),
+            "shaded" => icon(Icon::Item(number.into()), Paint::Shades(SHADES)),
+            "erase" => icon(Icon::Item(number.into()), Paint::Erase { background: color }),
+            "small" => icon(Icon::Small(number.into()), Paint::Flat(color)),
             _ => return Err(format!("unknown function {name}").into()),
         }
         let ours: String = (4..28)

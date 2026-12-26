@@ -1,7 +1,7 @@
 //! Shows that everything is read from the original files: the font, the icons and a mountain. Not part of the game;
 //! it goes away when the game itself starts.
 
-use crate::drawicon::{ITEMS, SMALL_ICONS, draw_item_icon_shaded, draw_small_icon};
+use crate::drawicon::{ITEMS, Icon, Paint, SHADES, SMALL_ICONS, draw_icon};
 use crate::exe::Exe;
 use crate::font::Glyph;
 use crate::platform::files::Files;
@@ -13,8 +13,6 @@ const TEXT: u8 = 1;
 const DIM: u8 = 2;
 /// first colour of the mountain, as in the game
 const LAND: u8 = 88;
-/// first of the shades that the icons use
-const SHADES: u8 = 169;
 /// height of the part with the mountain
 const LAND_LINES: usize = 230;
 
@@ -58,10 +56,10 @@ pub fn draw(exe: &Exe, files: &Files, view: View) -> Frame {
     write(&mut vga, exe, 4, y, "Icons", DIM);
     let mut place = (0_i16..).map(|n| (4 + n % 25 * 14, y + 14 + n / 25 * 14));
     for (item, (x, y)) in (0..ITEMS).zip(&mut place) {
-        draw_item_icon_shaded(&mut vga, exe, x, y, item);
+        draw_icon(exe, Icon::Item(item), x, y, Paint::Shades(SHADES), |x, y, c| vga.put_pixel(x, y, c));
     }
     for (icon, (x, y)) in (0..SMALL_ICONS).zip(&mut place) {
-        draw_small_icon(&mut vga, exe, x, y, icon, TEXT);
+        draw_icon(exe, Icon::Small(icon), x, y, Paint::Flat(TEXT), |x, y, c| vga.put_pixel(x, y, c));
     }
     let names = valid_files(exe, files);
     let name = names.get(view.mountain).copied();

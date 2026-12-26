@@ -14,6 +14,9 @@ use crate::table::Table;
 pub struct PlayerId(i16);
 
 impl PlayerId {
+    /// C: a null pointer in `g_current_player`, between the turns. As an index it stops the program.
+    pub const NOBODY: Self = Self(-1);
+
     #[must_use]
     pub const fn new(i: i16) -> Self {
         Self(i)

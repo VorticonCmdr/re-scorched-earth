@@ -10,9 +10,11 @@
 //! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw, meteor.meteor_pixels,
 //! plasma.plasma_texture, play.status_areas, playersetup.setup_dialogs, pointer.arrow, pointer.shape,
 //! pointer.saved, projectiles.step_hooks, projectiles.draw_shot_fn, projectiles.projectiles,
-//! rankings.rankings_dialogs, shield.shield_types, shield.shield_skip, shop.max_cash, shop.max_interest,
-//! sky.star_factors, sky.sky_row_colors, sky.sky_bitmap, tankicon.barrel_pixels, tankicon.x, tankicon.y,
-//! tankicon.color, tankpanel.saved_area, videomodes.video_modes
+//! rankings.rankings_dialogs, shield.shield_types, shop.max_cash, shop.max_interest,
+//! sky.star_factors, sky.sky_row_colors, sky.sky_bitmap, tankpanel.saved_area, videomodes.video_modes
+//!
+//! Without a counterpart in Rust, because closures hold them there: all variables of drawtank.cpp and tankicon.cpp, and
+//! g_shield_skip, g_shield_color, g_recolor_... of shield.cpp.
 
 use scorch_core::bigint::BigInt;
 use scorch_core::choices::{
@@ -246,7 +248,7 @@ impl Cell for Option<PlayerId> {
 impl Cell for PlayerId {
     const SIZE: usize = 4;
     fn take(b: &[u8]) -> Self {
-        <Option<Self> as Cell>::take(b).unwrap_or_default()
+        <Option<Self> as Cell>::take(b).unwrap_or(Self::NOBODY)
     }
 }
 
@@ -349,12 +351,6 @@ variables! {
     0xee86 disc.disc_center_x,
     0xee88 disc.disc_center_y,
     0xee8a disc.disc_color,
-    0xee48 drawtank.shield_ring_color,
-    0xee4a drawtank.barrel_x,
-    0xee4a drawtank.barrel_y,
-    0xee4e drawtank.barrel_old_color,
-    0xee50 drawtank.barrel_color,
-    0xee56 drawtank.mag_shield_player,
     0x1c68 droptanks.fall_ticks,
     0xce58 droptanks.unsupported,
     0xce6c droptanks.has_fallen,
@@ -695,10 +691,6 @@ variables! {
     0xec74 sell.sell_price_ctrl,
     0xec76 sell.sell_item,
     0xec78 sell.sell_player,
-    0xec80 shield.shield_color,
-    0xec82 shield.recolor_top,
-    0xec84 shield.recolor_from,
-    0xec86 shield.recolor_to,
     0x00e2 shop.shop_redraw_arrows,
     0x00ec shop.shop_animation,
     0x00ee shop.shop_header_new,
@@ -743,7 +735,6 @@ variables! {
     0xecbe sky.cloud_step,
     0x648e sysmenu.saved_fly_sound,
     0xee46 sysmenu.yes_no_answer,
-    0xee5e tankicon.barrel_pixel_count,
     0x539e tankpanel.move_dirty,
     0xe6fc tankpanel.panel_x,
     0xee64 teams.grid_x,

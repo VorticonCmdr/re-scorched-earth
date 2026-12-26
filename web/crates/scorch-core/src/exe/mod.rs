@@ -174,8 +174,14 @@ impl Exe {
     /// The text that a pointer in the data points to.
     #[must_use]
     pub fn text_at(&self, p: FarPtr) -> &[u8] {
+        until_zero(self.bytes_at(p))
+    }
+
+    /// Everything from the place that a pointer in the data points to.
+    #[must_use]
+    pub fn bytes_at(&self, p: FarPtr) -> &[u8] {
         let at = usize::from(p.segment.wrapping_sub(BASE)) * 16 + usize::from(p.offset);
-        until_zero(self.image.get(at..).unwrap_or_default())
+        self.image.get(at..).unwrap_or_default()
     }
 }
 
