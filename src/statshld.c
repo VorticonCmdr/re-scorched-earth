@@ -53,10 +53,7 @@ extern int  g_color_black;      /* 0xef2c */
 extern int  g_color_disabled;   /* 0xef24 */
 extern int  g_color_text;       /* 0xef22 */
 extern int  g_status_y;         /* 0x518e */
-extern int  g_shield_x_num;     /* 0xe9f4 */
-extern int  g_shield_x_icon;    /* 0xe9f6 */
-extern int  g_shield_x_pct;     /* 0xe9f8 */
-extern int  g_shield_x_right;   /* 0xe9fa */
+extern int  g_status2_x[];               /* 0xe9e8: columns of the second line */
 extern char g_text_buffer[];    /* 0xe05e */
 
 extern void draw_small_icon();      /* 0x2f71:0210 */
@@ -69,23 +66,23 @@ extern int  sprintf();              /* 0:5754 */
 status_draw_shield(p)
 struct player far *p;
 {
-    (*g_fill_rect)(g_shield_x_num, g_status_y + 0xc, g_shield_x_right - 1,
+    (*g_fill_rect)(g_status2_x[6], g_status_y + 0xc, g_status2_x[9] - 1,
                    g_status_y + 0x17, g_color_panel);
 
     if (g_current_shield->sel < 0) {
         if (p->shield_energy > 0)
-            draw_small_icon(g_shield_x_icon, g_status_y + 0xc, 3, g_color_black);
+            draw_small_icon(g_status2_x[7], g_status_y + 0xc, 3, g_color_black);
         else
-            draw_small_icon(g_shield_x_icon, g_status_y + 0xc, 0xa, g_color_disabled);
+            draw_small_icon(g_status2_x[7], g_status_y + 0xc, 0xa, g_color_disabled);
     } else {
         set_draw_color(g_color_text);
-        draw_text(g_shield_x_num, g_status_y + 0xc, "%d",
+        draw_text(g_status2_x[6], g_status_y + 0xc, "%d",
                   p->shield_counts[g_current_shield->sel]);
         if (p->shield_energy > 0 && p->active_shield == g_current_shield)
-            draw_item_icon(g_shield_x_icon, g_status_y + 0xc,
+            draw_item_icon(g_status2_x[7], g_status_y + 0xc,
                            g_current_shield->sel, p->color + 5);
         else
-            draw_item_icon(g_shield_x_icon, g_status_y + 0xc,
+            draw_item_icon(g_status2_x[7], g_status_y + 0xc,
                            g_current_shield->sel, g_color_text);
     }
 
@@ -94,7 +91,7 @@ struct player far *p;
     else
         set_draw_color(g_color_text);
     sprintf(g_text_buffer, "%d%%", player_shield_percent(p));
-    return draw_text(g_shield_x_pct, g_status_y + 0xc, g_text_buffer);
+    return draw_text(g_status2_x[8], g_status_y + 0xc, g_text_buffer);
 }
 
 extern int  g_item_no_guidance;     /* 0xd548 */
@@ -104,14 +101,6 @@ extern int  g_item_parachute;       /* 0xd554 */
 extern int  g_item_battery;         /* 0xd556 */
 extern int  g_draw_color;           /* 0x6e2a */
 extern int  cfg_status_bar;         /* 0x5142 */
-extern int  g_status_battery_num_x;        /* 0xe9ec */
-extern int  g_status_battery_x;       /* 0xe9ee */
-extern int  g_parachute_x;          /* 0xe9f2 */
-extern int  g_guidance_x_icon;      /* 0xe9fc */
-extern int  g_guidance_x_right;     /* 0xe9fe */
-extern int  g_trigger_x;            /* 0xea00 */
-extern int  g_fuel_x_num;           /* 0xea02: 0 on screens 320 wide */
-extern int  g_fuel_x_icon;          /* 0xea04 */
 extern int  player_fuel();          /* 0x2a16:06e9 */
 extern int  tank_can_move();        /* 0x2a16:06be */
 
@@ -119,15 +108,15 @@ extern int  tank_can_move();        /* 0x2a16:06be */
 void status_draw_guidance(p)
 struct player far *p;
 {
-    (*g_fill_rect)(g_shield_x_right, g_status_y + 0xc, g_guidance_x_right - 1,
+    (*g_fill_rect)(g_status2_x[9], g_status_y + 0xc, g_status2_x[11] - 1,
                    g_status_y + 0x17, g_color_panel);
     if (p->guidance != g_item_no_guidance) {
         set_draw_color(g_color_text);
         sprintf(g_text_buffer, "%d", p->shield_counts[p->guidance]);
-        draw_text(g_shield_x_right, g_status_y + 0xc, g_text_buffer);
-        draw_item_icon(g_guidance_x_icon, g_status_y + 0xc, p->guidance, g_color_text);
+        draw_text(g_status2_x[9], g_status_y + 0xc, g_text_buffer);
+        draw_item_icon(g_status2_x[10], g_status_y + 0xc, p->guidance, g_color_text);
     } else
-        draw_small_icon(g_guidance_x_icon, g_status_y + 0xc, 0xa, g_color_text);
+        draw_small_icon(g_status2_x[10], g_status_y + 0xc, 0xa, g_color_text);
     return;
 }
 
@@ -135,7 +124,7 @@ struct player far *p;
 void status_draw_trigger(p)
 struct player far *p;
 {
-    draw_item_icon(g_trigger_x, g_status_y + 0xc, g_item_contact_trigger,
+    draw_item_icon(g_status2_x[12], g_status_y + 0xc, g_item_contact_trigger,
                    p->contact_trigger == 0 ? g_color_disabled : g_color_text);
     return;
 }
@@ -148,15 +137,15 @@ int erase;
     register int color;
 
     color = (player_fuel(p) == 0 || tank_can_move(p) == 0) ? g_color_disabled : g_color_text;
-    if (g_fuel_x_num == 0)
+    if (g_status2_x[13] == 0)
         return;
     if (erase != 0)
-        (*g_fill_rect)(g_fuel_x_num, g_status_y + 0xc, g_fuel_x_icon - 1,
+        (*g_fill_rect)(g_status2_x[13], g_status_y + 0xc, g_status2_x[14] - 1,
                        g_status_y + 0x17, g_color_panel);
     set_draw_color(color);
     sprintf(g_text_buffer, "%3d", player_fuel(p));
-    draw_text(g_fuel_x_num, g_status_y + 0xc, g_text_buffer);
-    draw_item_icon(g_fuel_x_icon, g_status_y + 0xc, g_item_fuel_tank, color);
+    draw_text(g_status2_x[13], g_status_y + 0xc, g_text_buffer);
+    draw_item_icon(g_status2_x[14], g_status_y + 0xc, g_item_fuel_tank, color);
     return;
 }
 
@@ -165,9 +154,9 @@ void status_draw_parachute(p)
 struct player far *p;
 {
     if (p->parachute > 0)
-        draw_item_icon(g_parachute_x, g_status_y + 0xc, g_item_parachute, g_color_text);
+        draw_item_icon(g_status2_x[5], g_status_y + 0xc, g_item_parachute, g_color_text);
     else
-        draw_item_icon(g_parachute_x, g_status_y + 0xc, g_item_parachute, g_color_disabled);
+        draw_item_icon(g_status2_x[5], g_status_y + 0xc, g_item_parachute, g_color_disabled);
     return;
 }
 
@@ -177,14 +166,14 @@ struct player far *p;
 {
     if (cfg_status_bar == 0)
         return;
-    (*g_fill_rect)(g_status_battery_num_x, g_status_y + 0xc, g_status_battery_x - 1,
+    (*g_fill_rect)(g_status2_x[2], g_status_y + 0xc, g_status2_x[3] - 1,
                    g_status_y + 0x17, g_color_panel);
     if (p->shield_counts[g_item_battery] > 0)
         set_draw_color(g_color_text);
     else
         set_draw_color(g_color_disabled);
     sprintf(g_text_buffer, "%2d", p->shield_counts[g_item_battery]);
-    draw_text(g_status_battery_num_x, g_status_y + 0xc, g_text_buffer);
-    draw_item_icon(g_status_battery_x, g_status_y + 0xc, g_item_battery, g_draw_color);
+    draw_text(g_status2_x[2], g_status_y + 0xc, g_text_buffer);
+    draw_item_icon(g_status2_x[3], g_status_y + 0xc, g_item_battery, g_draw_color);
     return;
 }
