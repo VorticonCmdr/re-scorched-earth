@@ -410,8 +410,8 @@ Section 6 complete, then the base modules.
 **Done when** `init_graphics`, text, boxes, pointer and keyboard work in all 9 modes, and wave 1 passes its function tests.
 
 **Result (2026-12-26): done, with two limits.** The drawing, text, pointer, number and random-order functions of wave 1 equal the original
-in result, picture and virtual time, call by call (`tools/oracle_scenes.py`, mode 360x480). Keyboard, palette rotation, saved areas and
-speaker have no comparison with the original yet; see the tracker. A test draws in all 9 modes. State and signatures of all modules
+in result, picture and virtual time, call by call (`tools/oracle_scenes.py`, mode 360x480). The keyboard module
+has only tests of its own. A test draws in all 9 modes. State and signatures of all modules
 exist and compile, so later waves can be done in parallel. The page has code for text screen, mouse, gamepad, sound, pause and
 saved files, but browsers have only tested keys and pictures; the rest needs the running game.
 

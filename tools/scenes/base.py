@@ -86,3 +86,32 @@ def last_words(s):
 @scene(start=game([1, 7]))
 def after_a_round(s):
     s.call("set_draw_color", 3); s.call("ui_draw_disc", 200, 200, 40, 200); s.call("pointer_hide")
+
+
+@scene(start=game([1, 7]))
+def palette(s):
+    for a in ((0, 16), (200, 5), (250, 6), (80, 120), (0, 0)):
+        s.call("palette_read", *a)
+        if a[1]:                                        # with 0 the original overwrites its data segment; nobody does that
+            s.call("palette_rotate", *a)
+        s.call("palette_buffer_set", 3, 70, 5, 63); s.call("palette_write", *a)
+
+
+@scene(start=game([1, 7]))
+def saved_areas(s):
+    m = s.m; s.load()
+    for x1, y1, x2, y2 in ((10, 300, 100, 420), (0, 0, 359, 100), (7, 7, 7, 7), (33, 100, 36, 200)):
+        ax, dx = m.call("save_screen_area", "4h", x1, y1, x2, y2); s.line("save %d %d %d %d" % (x1, y1, x2, y2))
+        s.call("x360_fill_box", 0, 90, 300, 450, 5)
+        m.call("restore_screen_area", "I", dx << 16 | ax); s.line("restore"); s.call("set_draw_color", 1)
+
+
+@scene
+def speaker(s):
+    m = s.m; s.set(cfg_sound=1); s.load(); m.speaker.clear()
+    for a in ((200, 40), (19, 1), (18, 5), (12000, 0), (440, 300)):
+        s.call("beep", *a)
+    for hz in (5, 19, 1000, 30000):
+        s.call("speaker_tone_on", hz); s.call("speaker_off")
+    s.set(cfg_sound=0); s.call("beep", 100, 10)
+    s.line("tones " + " ".join("%d,%d" % t for t in m.speaker))
