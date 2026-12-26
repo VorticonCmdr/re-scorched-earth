@@ -1,35 +1,71 @@
-//! `shotfall.c`.
-
-#![expect(unused_variables, reason = "not ported yet")]
+//! Small questions about shots in flight (`shotfall.c`, segment 4bac).
 
 use crate::state::Game;
 
-/// `is_shot_falling` (4bac:0000): true once the shot's vertical velocity is negative (now descending).
+/// `is_shot_falling` (4bac:0000): the moment for warheads to split
 pub fn is_shot_falling(g: &mut Game, i: i16) -> bool {
-    todo!()
+    g.projectiles.projectiles[i].motion.vy < 0.0
 }
 
-/// `is_shot_near_tank` (4bac:003d): true when shot i is within 15 pixels in both x and y of some other living tank.
-/// Unused.
-pub fn is_shot_near_tank(g: &mut Game, i: i16) {
-    todo!()
+// is_shot_near_tank (4bac:003d) is not ported: nothing calls it.
+
+/// `is_path_clear` (4bac:010c): looks along a row for the first pixel that is not sky. Dirt blocks, a tank does not.
+fn is_path_clear(g: &mut Game, x: i16, target: i16, y: i16, dir: i16) -> bool {
+    let (left, right) = (g.gfxvars.field_left, g.gfxvars.field_right);
+    let behind = if dir == 1 { target < x } else { target > x };
+    if behind && !g.game.walls_wrap {
+        return false;
+    }
+    let step = if dir == 1 { 1 } else { -1 };
+    let mut at = x + step;
+    while at != target {
+        // at the edge it goes on at the other one, even if the walls do not wrap
+        if step == 1 && at > right {
+            at = left;
+        } else if step == -1 && at < left {
+            at = right;
+        }
+        let c = g.get_pixel(at, y);
+        if c < 0x69 {
+            return c < 0x50;
+        }
+        at += step;
+    }
+    true
 }
 
-/// `is_path_clear` (4bac:010c): scan a row from x toward target in one direction; dirt (0x50..0x68) blocks, a tank
-/// pixel (>=0x69) counts as clear and the scan continues, sky (<0x50) is clear.
-pub fn is_path_clear(g: &mut Game, x: i16, target: i16, y: i16, dir: i16) -> bool {
-    todo!()
+/// `choose_horz_direction` (4bac:01b7): which way is shorter from a to b, 1 or -1. With walls that wrap the sign is
+/// reversed.
+fn choose_horz_direction(g: &Game, a: i16, b: i16) -> i16 {
+    let sign = |right: bool| if right { 1 } else { -1 };
+    if !g.game.walls_wrap {
+        return sign(a >= b);
+    }
+    let (left, right) = (g.gfxvars.field_left, g.gfxvars.field_right);
+    let d = a - b;
+    if d < 0 { sign((right - b) + (a - left) >= -d) } else { sign((right - a) + (b - left) < d) }
 }
 
-/// `choose_horz_direction` (4bac:01b7): which way (+1/-1) is shorter from a to b; with wrap-around walls the sign
-/// is reversed (a known game bug).
-pub fn choose_horz_direction(g: &mut Game, a: i16, b: i16) -> i16 {
-    todo!()
-}
-
-/// `horz_guidance_start` (4bac:01b7): horz_guidance_start (4bac:022c, last): decide which way a guided shot should
-/// steer. A descending shot aims toward its target column (reversing around wrap walls when the direct path is
-/// blocked); otherwise it uses the sign of its offset, giving up (0) when the path stays blocked.
-pub fn horz_guidance_start(g: &mut Game, i: i16, a: i16, b: i16) -> i16 {
-    todo!()
+/// `horz_guidance_start` (4bac:022c): the direction in which Horz Guidance starts to pull at (x, y), or 0 if land is in the
+/// way. A falling shot starts in any case.
+pub fn horz_guidance_start(g: &mut Game, i: i16, x: i16, y: i16) -> i16 {
+    let from = g.projectiles.projectiles[i].x;
+    let falling = is_shot_falling(g, i);
+    if !falling && x == from {
+        return 1;
+    }
+    let dir = if falling || g.game.walls_wrap {
+        choose_horz_direction(g, x, from)
+    } else if x < from {
+        -1
+    } else {
+        1
+    };
+    if (falling && !g.game.walls_wrap) || is_path_clear(g, x, from, y, dir) {
+        return dir;
+    }
+    if g.game.walls_wrap && is_path_clear(g, x, from, y, -dir) {
+        return -dir;
+    }
+    if falling { dir } else { 0 }
 }
