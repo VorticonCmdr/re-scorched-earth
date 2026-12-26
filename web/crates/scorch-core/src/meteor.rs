@@ -160,4 +160,3 @@ pub fn meteor_erase_tail(g: &mut Game) {
         }
     }
 }
-

@@ -163,8 +163,7 @@ pub fn setup_sky(g: &mut Game) {
             palette_write(g, 0x79, 29);
             set_row_colors(g, |up| up * 28 / height + 0x79);
             clear_bitmap(g);
-            let (x, y, radius) =
-                (g.gfxvars.screen_right >> 1, g.gfxvars.field_bottom - 5, g.gfxvars.screen_right / 3);
+            let (x, y, radius) = (g.gfxvars.screen_right >> 1, g.gfxvars.field_bottom - 5, g.gfxvars.screen_right / 3);
             walk_disc(g, x, y, radius, sky_mark_pixel);
         }
         Sky::Cavern => {

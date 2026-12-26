@@ -43,8 +43,7 @@ struct Ground {
 
 impl Ground {
     fn below(g: &mut Game, x: i16, y: i16, half_width: i16) -> Self {
-        let mut ground =
-            Self { solid: Table::new(index(half_width * 2 + 1)), half_width, count: 0, tank: None };
+        let mut ground = Self { solid: Table::new(index(half_width * 2 + 1)), half_width, count: 0, tank: None };
         for i in -half_width..=half_width {
             let c = g.get_pixel(x + i, y + 1);
             if c < 0x69 {

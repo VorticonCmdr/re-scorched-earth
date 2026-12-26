@@ -7,8 +7,8 @@ use scorch_core::dirtcolumns::{earth_disrupter_hit, mark_dirt_columns, mark_dirt
 use scorch_core::disc::{distance_squared, draw_disc_ring, walk_disc, walk_disc_ring, walk_ring};
 use scorch_core::droptanks::{drop_tanks, fall_step, find_unsupported_tanks, predict_fall_damage};
 use scorch_core::environment::{
-    Land, LandGenerator, draw_dirt_pixel, draw_field_frame, draw_wind, pick_dirt_color, set_dirt_color_mask, set_wall_color,
-    setup_play_field, setup_round_environment,
+    Land, LandGenerator, draw_dirt_pixel, draw_field_frame, draw_wind, pick_dirt_color, set_dirt_color_mask,
+    set_wall_color, setup_play_field, setup_round_environment,
 };
 use scorch_core::hangdirt::drop_dirt;
 use scorch_core::lightning::{lightning_strike, thunder};
@@ -116,7 +116,8 @@ calls! { g;
 pub fn check(g: &mut Game, words: &[&str], right: &str) -> Res<Option<Option<String>>> {
     let ours = match words {
         ["distance", x1, y1, x2, y2] => {
-            let (mantissa, exponent) = distance_squared(g, x1.parse()?, y1.parse()?, x2.parse()?, y2.parse()?).to_bits();
+            let (mantissa, exponent) =
+                distance_squared(g, x1.parse()?, y1.parse()?, x2.parse()?, y2.parse()?).to_bits();
             g.disc.distance_wrapped = false;
             format!("{mantissa:016x} {exponent:04x}")
         }

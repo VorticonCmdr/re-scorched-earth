@@ -1,12 +1,15 @@
 """Sky, land, dirt, discs, meteors, lightning, screen wipes."""
 import struct
 
-from oracle_scenes import DS, FN, STUB, D, game, scene, signed
+from oracle_scenes import DS, FN, STUB, D, at, game, scene, signed
 
 RANDOM_LAND, SCANNED_LAND = 0xD4BE, 0xD4CE
 SKIES = range(8)
 # just before the land of the first round: field and players are there
-before_land = game([1, 7], until="setup_round_environment")
+def before_land():
+    m = game([1, 7], until="setup_round_environment")()
+    seg, off = FN["setup_round_environment"]; m.hooks[seg * 16 + off].pop()     # from now on it runs
+    return m
 
 
 def fn(name):
@@ -92,7 +95,7 @@ def land_pixels(s):
         s.call("set_dirt_color_mask", mask)
         for i in range(12):
             s.call("draw_dirt_pixel", 20 + i, 100)
-    s.call("free_sky"); s.set(cfg_sky=4); s.call("setup_sky")
+    s.call("free_sky")
 
 
 @scene(start=before_land)
@@ -126,7 +129,7 @@ def distances(s):
                     s.m.wr(STUB * 16 + 0x310, push + struct.pack("<BHH", 0x9A, off, seg) + bytes.fromhex("83c4082edb3e2000cb"))
                     s.m.call((STUB, 0x310)); r = struct.unpack("<QH", s.m.rd(STUB * 16 + 0x20, 10))
                     s.line("distance %d %d %d %d = %016x %04x" % (*a, *b, *r))
-                s.set(g_distance_wrapped=0)
+                    s.m.set(at("g_distance_wrapped"), 0)     # the port does this too after each line
 
 
 @scene

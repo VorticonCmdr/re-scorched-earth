@@ -103,9 +103,7 @@ pub fn dirt_charge_hit(g: &mut Game, x: i16, y: i16) {
     let c = &g.gfxvars;
     let (tip, first, last, step) = match wedge {
         Wedge::Upright => (x, y, if dir == 1 { c.field_bottom } else { c.field_top }, aspect),
-        Wedge::Sideways => {
-            (y, x, if dir == 1 { field_right } else { field_left }, f64::from(x87(1.0) / x87(aspect)))
-        }
+        Wedge::Sideways => (y, x, if dir == 1 { field_right } else { field_left }, f64::from(x87(1.0) / x87(aspect))),
     };
     let wrap = g.game.walls_wrap && wedge == Wedge::Upright;
     let (mut left_step, mut right_step) = (step, step);

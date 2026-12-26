@@ -772,7 +772,9 @@ impl Snapshot {
     /// An array on the heap; empty if the pointer is null
     fn array(&self, pointer: usize, length: i16) -> Table<i16> {
         self.pointer(pointer).map_or_else(Table::default, |p| {
-            Table::from((0..usize::from(length.unsigned_abs())).map(|i| i16::take(&self.at(p)[2 * i..])).collect::<Vec<_>>())
+            Table::from(
+                (0..usize::from(length.unsigned_abs())).map(|i| i16::take(&self.at(p)[2 * i..])).collect::<Vec<_>>(),
+            )
         })
     }
 
@@ -798,7 +800,8 @@ impl Snapshot {
     fn sky_bitmap(&self, g: &Game) -> Table<Vec<u8>> {
         let bytes = usize::from(g.sky.sky_column_bytes.unsigned_abs());
         let columns = self.pointer(DGROUP + SKY_BITMAP).into_iter().flat_map(|p| {
-            (0..=usize::from(g.gfxvars.screen_right.unsigned_abs())).map(move |x| self.pointer(p + 4 * x).unwrap_or_default())
+            (0..=usize::from(g.gfxvars.screen_right.unsigned_abs()))
+                .map(move |x| self.pointer(p + 4 * x).unwrap_or_default())
         });
         Table::from(columns.map(|p| self.at(p)[..bytes].to_vec()).collect::<Vec<_>>())
     }
