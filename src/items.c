@@ -15,21 +15,90 @@
  */
 
 struct weapon {
-    char *name;          /* +0x00: far pointer to the item's name            */
-    char  _pad0[4];      /* +0x04 .. +0x07                                   */
-    int   price;         /* +0x08                                            */
-    char *ptr_a;         /* +0x0a: non-null for a weapon, null for accessory */
-    char  _pad1[2];      /* +0x0e .. +0x0f                                   */
+    char *name;          /* +0x00: set by set_item_names                     */
+    unsigned base_price; /* +0x04                                            */
+    int   bundle_size;   /* +0x06                                            */
+    int   arms_level;    /* +0x08                                            */
+    void (*fire)();      /* +0x0a: non-null for a weapon, null for accessory */
+    int   blast_radius;  /* +0x0e                                            */
     void (*fn1)();       /* +0x10: far function pointer                      */
     void (*fn2)();       /* +0x14: far function pointer                      */
-    char  _pad2[8];      /* +0x18 .. +0x1f                                   */
+    int   scaled_radius; /* +0x18                                            */
+    long  price;         /* +0x1a                                            */
+    int   sold;          /* +0x1e                                            */
     int   available;     /* +0x20: cleared to disable the item               */
     char  _pad3[0x12];   /* +0x22 .. +0x33  (entry is 0x34 bytes)            */
 };
 
-extern struct weapon g_weapons[];   /* 0x11f6 */
-extern int g_item_count;            /* 0x1bb6 */
-extern int g_items_dirty;           /* 0x1bb8 */
+
+extern int missile_hit();
+extern int leapfrog_hit();
+extern int funky_bomb_hit();
+extern int mirv_hit();
+extern int napalm_hit();
+extern int tracer_hit();
+extern int roller_hit();
+extern int riot_charge_fire();
+extern int riot_bomb_hit();
+extern int digger_hit();
+extern int dirt_ball_hit();
+extern int dirt_charge_hit();
+extern int earth_disrupter_hit();
+extern int plasma_fire();
+extern int laser_stub();
+
+struct weapon g_weapons[48] = {         /* 0x11f6 */
+    { 0, 400, 10, 0, missile_hit, 10, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 1875, 5, 0, missile_hit, 20, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 3, 0, missile_hit, 40, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 12000, 1, 1, missile_hit, 75, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 2, 3, leapfrog_hit, 3, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 7000, 2, 4, funky_bomb_hit, 80, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 3, 2, mirv_hit, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 20000, 1, 4, mirv_hit, 1, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 10, 2, napalm_hit, 15, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 20000, 2, 4, napalm_hit, 20, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10, 20, 0, tracer_hit, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 500, 10, 0, tracer_hit, 1, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 10, 2, roller_hit, 10, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 6000, 5, 2, roller_hit, 20, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 6750, 2, 3, roller_hit, 45, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 2000, 10, 2, riot_charge_fire, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 5, 3, riot_charge_fire, 1, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 5, 3, riot_bomb_hit, 30, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 4750, 2, 3, riot_bomb_hit, 45, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 3000, 10, 0, digger_hit, -10, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 2500, 5, 0, digger_hit, -20, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 6750, 2, 1, digger_hit, -35, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 10, 0, digger_hit, 10, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 16750, 5, 0, digger_hit, 20, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 25000, 2, 1, digger_hit, 35, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 10, 0, dirt_ball_hit, 20, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 5, 0, dirt_ball_hit, 35, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 6750, 2, 1, dirt_ball_hit, 70, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 5, 2, napalm_hit, -20, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 10, 1, dirt_charge_hit, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 10, 0, earth_disrupter_hit, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 9000, 5, 3, plasma_fire, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 5, 2, laser_stub, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 6, 2, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 15000, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 20000, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 20000, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 8, 2, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 5000, 10, 2, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 20000, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 25000, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 30000, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 40000, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 1500, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 10000, 10, 3, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } },
+    { 0, 1000, 25, 3, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } }
+};
+int g_item_count = 48;                  /* 0x1bb6 */
+int g_items_dirty = 1;                  /* 0x1bb8 */
 extern int g_weapon_count;          /* 0xe4f0 */
 extern int g_accessory_count;       /* 0xe4f2 */
 
@@ -140,7 +209,7 @@ int find_item(char *name)
         if (strcmp(g_weapons[i].name, name) == 0)
             return i;
 
-    assert_failed_msg("item", 0x37, 0, "find_item");
+    assert_failed_msg("equip.cpp", 0x37, 0, "Failed to identify item");
     return -1;
 }
 
@@ -155,7 +224,7 @@ void setup_items(void)
         g_items_dirty = 0;
 
         for (i = 0; i < g_item_count; i++)
-            if (g_weapons[i].ptr_a == 0)
+            if (g_weapons[i].fire == 0)
                 break;
         g_weapon_count = i;
         g_accessory_count = g_item_count - g_weapon_count;
@@ -195,7 +264,7 @@ void setup_items(void)
     }
 
     for (i = 0; i < g_item_count; i++)
-        if (g_weapons[i].price > cfg_arms)
+        if (g_weapons[i].arms_level > cfg_arms)
             g_weapons[i].available = 0;
         else
             g_weapons[i].available = 1;
