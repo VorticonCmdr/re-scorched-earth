@@ -9,8 +9,10 @@
 
 extern int (*g_get_pixel)(...);            /* 0xeef8 (signed int here: jl/jge) */
 extern int (*g_put_pixel)(...);            /* 0xeef4 */
-extern int g_flame_color;               /* 0xcf5e */
 extern "C" int random_below(...);              /* 0x2bf9:048b */
+
+int g_flame_color;                      /* 0xcf5e */
+double *g_fractal;                      /* 0xcf60 */
 
 void flame_pixel(int x, int y)
 {
@@ -138,7 +140,7 @@ void death_flames(int tx, int ty)
 
 #include "land.h"
 
-extern double *g_fractal;               /* 0xcf60 */
+
 extern "C" double pow(...);                    /* 0:1077 */
 extern "C" double random_unit(...);            /* 0x2bf9:00f7 */
 extern void set_new_handler(void (*fn)());      /* 0:1c2c */
