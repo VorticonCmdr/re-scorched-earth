@@ -1,9 +1,13 @@
+use crate::host::Script;
 use scorch_core::drawicon::{Icon, Paint, SHADES, draw_icon};
 use scorch_core::exe::Exe;
+use scorch_core::fgdriver::fg_makepcx;
 use scorch_core::font::Glyph;
 use scorch_core::platform::files::Files;
-use scorch_core::platform::vga::Vga;
+use scorch_core::platform::vga::{Mode, Vga};
+use scorch_core::play::PICTURE;
 use scorch_core::ranges::{Mountain, valid_files};
+use scorch_core::state::Game;
 use std::error::Error;
 use std::path::Path;
 
@@ -54,5 +58,35 @@ pub fn check(folder: &str, game_folder: &str) -> Res<bool> {
     let names = valid_files(&exe, &files);
     let good = names.iter().filter(|n| files.get(n).and_then(Mountain::decode).is_some_and(|m| m.rest == 0)).count();
     println!("mountains    {:6} found,    {good:5} decoded to the last byte", names.len());
-    Ok(wrong == 0 && count > 0 && good == 10)
+    let mut same = true;
+    for (name, number, height) in
+        [("320x200", 0x13, 200), ("320x240", 0x16, 240), ("320x400", 0x15, 400), ("320x480", 0x17, 480)]
+    {
+        let data = std::fs::read(Path::new(folder).join(format!("pcx_{name}.bin")))?;
+        let equal = picture_file(game_folder, number, (320, height), &data)?;
+        println!("scorch.pcx   {name} {}", if equal { "equal" } else { "differs" });
+        same &= equal;
+    }
+    Ok(wrong == 0 && count > 0 && good == 10 && same)
+}
+
+/// Whether F10 writes the same file as the original. `data` has the pixels, the colours and that file.
+fn picture_file(game_folder: &str, mode: i16, (width, height): (u16, u16), data: &[u8]) -> Res<bool> {
+    let (exe, files) = game(game_folder)?;
+    let mut g = Game::new(exe, files, Box::new(Script::default()));
+    let vga = &mut g.machine.vga;
+    vga.set_mode(Mode::fastgraph(mode).ok_or("no such mode")?);
+    let (pixels, rest) =
+        data.split_at_checked(usize::from(width) * usize::from(height)).ok_or("the file is too short")?;
+    let (colors, theirs) = rest.split_at_checked(768).ok_or("the file is too short")?;
+    for (row, y) in pixels.chunks(width.into()).zip(0..) {
+        for (color, x) in row.iter().zip(0..) {
+            vga.put_pixel(x, y, *color);
+        }
+    }
+    for (color, i) in colors.as_chunks().0.iter().zip(0..=255) {
+        vga.set_color(i, *color);
+    }
+    fg_makepcx(&mut g, &PICTURE);
+    Ok(g.machine.files.get("SCORCH.PCX") == Some(theirs))
 }

@@ -429,7 +429,7 @@ A test page places tanks and fires any weapon.
 
 **Done when** complete games run in all three play modes and four team modes, and the replay tests (11.3) pass.
 
-**Result of phases 3 to 5 (2026-12-26): done.** All functions with a caller are ported. 212 scenes and 9 vector files equal the original, and so
+**Result of phases 3 to 5 (2026-12-26): done.** All functions with a caller are ported. 213 scenes and 9 vector files equal the original, and so
 do 40 whole rounds from the start of the program: all nine graphics modes, all play modes, team modes, skies and walls, two to ten computer
 players. The comparison covers memory, screen, clock and random numbers at each shot, up to 300 shots. In three rounds with ten computer
 players in simultaneous mode the emulated original was too slow to reach the end; the shots that it got to are equal (one had none).
@@ -520,11 +520,11 @@ or the talk files. Trivial runs (one repeated byte) are ignored. It also compare
 - [x] No `unsafe` in the game code, no compiler or clippy warnings
 - [x] The game starts from the unmodified original files, and nothing else holds game data (11.5)
 - [x] All functions are ported, or `web/PORTING.md` says why not
-- [ ] All function, format and replay tests pass; no unexplained difference *(passes; missing: F10 picture, whole saved games in both directions, two humans in simultaneous mode)*
-- [ ] All 9 graphics modes, 3 play modes, 4 team modes, 8 computer types, 48 items, 7 skies plus Random, 8 wall settings work
-- [ ] Settings, prices and saved games survive a reload, and move to and from DOS
+- [x] All function, format and replay tests pass; no unexplained difference *(all pass; F10 not compared in the modes from 640x400 up, keys through the BIOS and a joystick in dialogs not compared)*
+- [x] All 9 graphics modes, 3 play modes, 4 team modes, 8 computer types, 48 items, 7 skies plus Random, 8 wall settings work
+- [x] Settings, prices and saved games survive a reload, and move to and from DOS
 - [ ] Mouse, keyboard, gamepad and sound work in current Chrome, Firefox and Safari *(automatic tests pass, sound not in WebKit; nobody has listened or used a real gamepad yet)*
-- [ ] 60 frames per second and no stuck keys in a ten-player simultaneous game *(60 measured in a menu, not yet in such a game)*
+- [ ] 60 frames per second and no stuck keys in a ten-player simultaneous game *(speed measured with ten computer players in all three browsers: game time within 0.3% of real time; keys not yet tried by people)*
 - [x] Each intended difference from DOS is listed in `web/README.md`
 
 ## 13. Risks

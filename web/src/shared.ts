@@ -73,6 +73,8 @@ export class PageSide {
     Atomics.add(this.head, WAKE, 1);
     Atomics.notify(this.head, WAKE);
   }
+  /** Time of the game in microseconds, 32 bits */
+  time() { return Atomics.load(this.head, NOW); }
   /** The newest picture, or null if it is the one from the last call. */
   picture(): Picture | null {
     const now = realTime(), passed = (now - Atomics.exchange(this.head, DRAWN, now)) | 0, period = Atomics.load(this.head, PERIOD);

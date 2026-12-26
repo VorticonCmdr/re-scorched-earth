@@ -176,7 +176,7 @@ A module with `not ported yet` at its top is a skeleton: signatures and state, n
 | dbgprintf, firewall, gfxvars, videomodes | all; follow the source |
 | player, teams, cash, award, items, market, config | all with a caller, equal in scenes `players`, `friends`, `money`, `goods`, `prices`, `settings_file`, `saved_players`, `status_line`; files byte for byte. `damage` (needs drawtank, statshld, tankicon) and `teams_dialog` (dialog, drawtank, tankicon) were equal in a trial merge. `load_config` and `save_config` have no scene of their own |
 | shop, sell, inventory, rankings, playersetup, reassign | all with a caller. The parts without a dialog are equal in scenes `buying`, `shop_parts`, `ranks`, `setup_parts`, `palettes`. The screens need dialog, drawicon, tankicon, drawtank and others; `shop_screen`, `shop_clicks`, `selling`, `inventory_window`, `inventory_clicks`, `rankings_screen`, `final_screen`, `player_setup`, `player_setup_keys`, `reassign` were equal in a trial merge with the branches that have them. Never run in the port: `inventory_descriptions` (needs itemdesc) |
-| drawtank, tankicon, statshld, shield, intdist, play, controlpanel, tankpanel, choosetarget, retreat, comments, game, syncround, simround | all with a caller, equal in the scenes `tanks`, `tank_shields`, `status_bar`, `tank_distances`, `placing`, `mass_kill`, `identify`, `target_choice`, `giving_up`, `driving`, `control_panel`, `human`, `menu_keys`, `talking` and in six whole rounds `round_*` (sequential, simultaneous, synchronous, also with a human). `tools/oracle_replay.py <seed> <types> [mode]` compares a round from the start of the program at each shot: equal in 15 rounds. The command line, the exit code and the last text of `quit_program` were compared once by hand. Not compared: F10, two humans in a simultaneous round |
+| drawtank, tankicon, statshld, shield, intdist, play, controlpanel, tankpanel, choosetarget, retreat, comments, game, syncround, simround | all with a caller, equal in the scenes `tanks`, `tank_shields`, `status_bar`, `tank_distances`, `placing`, `mass_kill`, `identify`, `target_choice`, `giving_up`, `driving`, `control_panel`, `human`, `menu_keys`, `talking` and in six whole rounds `round_*` (sequential, simultaneous, synchronous, also with a human). `tools/oracle_replay.py <seed> <types> [mode]` compares a round from the start of the program at each shot: equal in 15 rounds. The command line, the exit code and the last text of `quit_program` were compared once by hand. The file of F10 equals the original's in the four modes with 320 columns (`scorch-cli pictures`); in the larger ones it is not compared |
 | fgdriver, x360mode, gfxpos, timer, strutil, messages | replaced by `platform/` and the methods of `Game`; strutil has `print` and `print_dollars`, which leave the text in `g_text_buffer` as the original does |
 
 ### Functions without a name here
@@ -238,6 +238,6 @@ The number is that of `docs/15-bugs.md`. The scenes run through the faulty code 
 | 38 | `selling_amount` |
 | 39 | intended difference, `README.md` |
 | 40 | intended difference |
-| 41 | intended difference |
+| 41 | intended difference; `round_simultaneous_007` leaves the crash out |
 | 42 | intended difference; replay `51 6543 0 TEAM_MODE=Corporate ELASTIC=Erratic 640x480` |
 | 43 | none; same source |

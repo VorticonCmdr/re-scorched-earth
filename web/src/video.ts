@@ -10,6 +10,7 @@ export function showPictures(canvas: HTMLCanvasElement, side: PageSide, words: H
   const draw = () => {
     if (signal.aborted) return;
     requestAnimationFrame(draw);
+    canvas.dataset.time = String(side.time());                      // this and `frames` are for the tests
     const p = side.picture();
     if (!p) return;
     canvas.dataset.frames = String(Number(canvas.dataset.frames ?? 0) + 1);

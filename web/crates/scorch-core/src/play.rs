@@ -52,7 +52,7 @@ const fn text(offset: u16, length: u16) -> At<Text> {
 }
 const FILE: At<Text> = text(0, 9);
 const NO_AMMUNITION: At<Text> = text(9, 33);
-const PICTURE: At<Text> = text(42, 11);
+pub const PICTURE: At<Text> = text(42, 11);
 const COLON: At<Text> = text(53, 2);
 const COLON_SPACE: At<Text> = text(55, 3);
 const LABEL: At<Text> = text(58, 4);

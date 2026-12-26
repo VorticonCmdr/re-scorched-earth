@@ -372,4 +372,32 @@ def one_human(s):
 
 
 round_scene("play_round_simultaneous", types=(0, 1, 7), tanks=(0, 3, 5), keys=held_keys, cfg_play_mode=1)
+
+
+def two_keyboards(s):
+    """two players, each with six keys of their own, at the same time"""
+    m = s.m; sets = ((LEFT, RIGHT, UP, DOWN, ENTER, TAB), tuple(KEY[c] for c in "adwsqe"))
+    for i, codes in enumerate(sets):
+        m.wr(DG + at("g_player_keys") + 12 * i, bytes(codes)); stock(s, i, w1=9, w3=5)
+    m.hook("simultaneous_poll_players", lambda m: m.poll_keys() if m.events and m.events[0][0] <= m.now() else None)
+    events = []
+    for i, codes in enumerate(sets):
+        t = 50 + 37 * i
+        for n in range(48):
+            for k, hold in ((codes[(n + i) % 4], 40 + 23 * ((n + 2 * i) % 5)), (codes[5], 30), (codes[4], 30)):
+                events += [(t, k), (t + hold, k | 0x80)]; t += hold + 25
+    # in the end Mass Kill, because two players who do nothing play for ever
+    end = max(events)[0] + 500
+    events += [(end + 700 * i + up, k | (0x80 if up else 0)) for i, k in enumerate((0x3B, KEY["m"], KEY["y"])) for up in (0, 100)]
+    for t, k in sorted(events):
+        s.key(t, k)
+    # When the last computer player is dead, the original goes on with number -1 of its list and crashes (bug 41). Leave that out.
+    def no_computer(m):
+        i = m.g("g_simul_computers")
+        if m.g("g_simul_computer_count") == 1 and not struct.unpack("<h", m.rd(DG + DATA["g_players"] + 0xCA * i + OFFSETS["alive"], 2))[0]:
+            m.set("g_simul_computer_count", 0); m.set("g_simul_computer_turn", 0); m.ret()
+    m.hook("simultaneous_computer_step", no_computer)
+
+
+round_scene("play_round_simultaneous", types=(0, 0, 7), tanks=(0, 3, 5), keys=two_keyboards, cfg_play_mode=1)
 round_scene("play_round_synchronous", 0, types=(0, 1, 2), tanks=(0, 3, 5), keys=one_human, cfg_play_mode=2)

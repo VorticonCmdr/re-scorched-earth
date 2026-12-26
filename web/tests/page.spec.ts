@@ -207,6 +207,30 @@ test('60 pictures in a second @alone', async ({ page }) => {
   expect(rate.game).toBeGreaterThan(Math.min(60, rate.browser) * 0.9);
 });
 
+test('ten players at the same time keep the pace @alone', async ({ page }) => {
+  await startWith(page, 'MAXPLAYERS=10\nPLAY_MODE=Simultaneous\nMAXROUNDS=1\n');
+  await page.keyboard.press('s', { delay: 60 });
+  await page.waitForTimeout(2500);
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.mouse.click(box.x + 128 / 360 * box.width, box.y + 285 / 480 * box.height, { delay: 60 });   // computer players
+  await page.waitForTimeout(700);
+  for (let i = 0; i < 10; i++) { await page.keyboard.press('d', { delay: 60 }); await page.waitForTimeout(850); }
+  await page.waitForTimeout(2000);
+  const pace = await page.evaluate(() => new Promise<{ game: number; browser: number; pictures: number; longest: number }>((done) => {
+    const c = document.querySelector('canvas')!, time = () => Number(c.dataset.time), from = performance.now(), game = time(), first = Number(c.dataset.frames);
+    let n = 0, last = from, longest = 0;
+    const step = () => {
+      const now = performance.now(), passed = now - from; n++; longest = Math.max(longest, now - last); last = now;
+      if (passed < 8000) requestAnimationFrame(step);
+      else done({ game: ((time() - game) | 0) / 1000 / passed, browser: n / passed * 1000, pictures: (Number(c.dataset.frames) - first) / passed * 1000, longest });
+    };
+    requestAnimationFrame(step);
+  }));
+  test.info().annotations.push({ type: 'pace', description: JSON.stringify(pace) });
+  expect(pace.game).toBeGreaterThan(0.98); expect(pace.game).toBeLessThan(1.02);
+  expect(pace.browser).toBeGreaterThan(54);
+});
+
 test.describe('touch', () => {
   test.use({ hasTouch: true, viewport: { width: 900, height: 420 } });
   test('taps and the text field', async ({ page }) => {

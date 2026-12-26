@@ -42,7 +42,7 @@ pub fn fg_makepcx(g: &mut Game, name: &At<Text>) {
     out.extend([width, 1, width, height].into_iter().flat_map(u16::to_le_bytes));
     out.resize(HEADER, 0);
     let vga = &g.machine.vga;
-    for row in vga.memory().chunks_exact(width.into()).take(height.into()) {
+    for row in vga.pixels().chunks_exact(width.into()) {
         for run in row.chunk_by(|a, b| a == b).flat_map(|run| run.chunks(LONGEST)) {
             let color = run[0];
             if run.len() > 1 || color >= RUN {

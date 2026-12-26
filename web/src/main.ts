@@ -125,6 +125,7 @@ function play() {
   void withSaved(original).then((files) => { worker.postMessage({ buffer, files, ...options() } satisfies StartMessage); });
   start.hidden = true; game.hidden = false; again.hidden = true; copy.hidden = true; status.textContent = 'Ready.';
   delete screen.dataset.frames;
+  delete screen.dataset.time;
   screen.focus();
   sendKeys(screen, side, letters.checked, signal);
   sendTouchKeys(document.querySelectorAll<HTMLElement>('[data-key]'), element('typing', HTMLInputElement), side, signal);

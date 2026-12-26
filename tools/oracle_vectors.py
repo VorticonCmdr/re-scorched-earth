@@ -210,3 +210,35 @@ for seed in range(1, 7):
     play_round(m, [1, 1, 1, 1], settings=dict(cfg_fast_computers=seed & 1))
     for f in run.values(): done(f)
 write("flights", L)
+
+# --- the picture file of F10, by Fastgraph's own code: size, pixels, colours, file
+class RealVga(Machine):
+    """with a graphics card that Fastgraph finds; in 320x200 its memory is a plain array"""
+    next_block = 0x9000
+    def _vga_write(self, *a):
+        if self.mode != 0x13: super()._vga_write(*a)
+    def _vga_read(self, *a):
+        if self.mode != 0x13: super()._vga_read(*a)
+    def int10(self):
+        ax = self.reg(UC_X86_REG_AX)
+        if ax == 0x1A00: self.ax(0x1A1A); self.u.reg_write(UC_X86_REG_BX, 8)
+        elif ax >> 8 == 0x4F: self.ax(0)                # no VESA
+        else: super().int10()
+    def int21(self):
+        ah = self.reg(UC_X86_REG_AX) >> 8
+        if ah == 0x48: self.ax(self.next_block)         # Fastgraph asks how much there is
+        elif ah != 0x49: return super().int21()
+        self.carry(False)
+for name in ("320x200", "320x240", "320x400", "320x480"):
+    m = RealVga(name, seed=1, real_vga=True).boot(); w, h = map(int, name.split("x")); px = bytearray()
+    while len(px) < w * h:
+        px += bytes([rnd.choice([rnd.randrange(256), rnd.randrange(190, 256), 0])]) * rnd.choice([1, 1, 2, 3, 62, 63, 64, 65, 130, 700])
+    px = bytes(px[:w * h]); m.dac[:] = bytes(rnd.randrange(64) for _ in range(768))
+    if m.mode == 0x13 and name == "320x200":
+        m.wr(0xA0000, px)
+    else:
+        m.mode = 0
+        for i in range(4): m.planes[i][:w * h // 4] = px[i::4]
+    m.wr(0x9F800, b"T.PCX\0"); m.call("lib_fg_makepcx", "4hI", 0, w - 1, 0, h - 1, 0x9F800000)
+    f = bytes(m.files["T.PCX"]); print("pcx", name, len(f))
+    open(os.path.join(out, "pcx_" + name + ".bin"), "wb").write(px + bytes(m.dac) + f)
