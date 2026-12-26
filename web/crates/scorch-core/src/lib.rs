@@ -4,6 +4,8 @@
 //! has the rules, `port-plan.md` the reasons.
 #![forbid(unsafe_code)]
 
+pub mod bigint;
+pub mod bigintio;
 pub mod drawicon;
 pub mod exe;
 pub mod font;

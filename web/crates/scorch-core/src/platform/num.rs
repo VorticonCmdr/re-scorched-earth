@@ -32,6 +32,24 @@ pub const fn low_byte(v: u16) -> u8 {
     v as u8
 }
 
+/// The upper 16 bits.
+#[must_use]
+pub const fn high_word(v: u32) -> u16 {
+    (v >> 16) as u16
+}
+
+/// C: `(unsigned long)` of a `long`: the same bits.
+#[must_use]
+pub const fn unsigned_long(v: i32) -> u32 {
+    v as u32
+}
+
+/// C: `(long)` of an `unsigned long`: the same bits.
+#[must_use]
+pub const fn long_bits(v: u32) -> i32 {
+    v as i32
+}
+
 pub(super) const fn high64(v: u128) -> u64 {
     (v >> 64) as u64
 }

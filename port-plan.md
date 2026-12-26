@@ -233,6 +233,8 @@ analysis over `src/`, plus reading. Known so far:
 | `game.cpp` start | `strcmp(s, "ragnarok")` with a null pointer if `ASGARD` is not set |
 | `comments.cpp:171` | `p->target->computer_type` with a target that may be null or the ground marker |
 | `deathmelt.c` | `freq` is not set if the sound is off (harmless) |
+| `bigint.cpp` division | A divisor whose highest word is FFFFh (65535, for example) ends the original with "Divide error": `dy[0] + 1` wraps to 0. The port calculates the right result instead |
+| `bigint.cpp` division | If the highest word of the divisor is 8000h or more, the original copies too few words and reads one behind the divisor. Those words are 0 here |
 | `sky.cpp` | Stars without memory (bug 35): cannot happen here, memory is always enough |
 
 Each case gets a defined result that equals the DOS result, and an entry in a list.

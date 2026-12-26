@@ -117,6 +117,8 @@ Phases 0 and 1 have ported single functions; their modules are not complete.
 | Module | Functions done |
 |---|---|
 | random | all 8, equal to the original (`normalize_weights`, `pick_weighted`, `random_direction` not compared yet) |
+| bigint | all, equal to the original in 6,000 pairs of numbers, faults included; `bigint_debug_print` is not needed |
+| bigintio | all; `bigint_to_string` compared, `bigint_write` and `bigint_read` follow the source |
 | walkline | `walk_line` |
 | guidance | `solve_power` |
 | projectiles | `compute_step_rates`; the first part of `update_projectiles` |

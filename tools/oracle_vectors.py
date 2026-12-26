@@ -61,6 +61,46 @@ def pictures():
     write("pictures", L)
 pictures()
 
+# --- big numbers: words in hex, highest first
+def bigint():
+    m = Machine(seed=1).boot(); L = []; SEG = 0x9E00
+    def make(k, w):                                     # an arbint at SEG:k*64 -> BigDigits -> words
+        o = k * 64; m.wr(SEG * 16 + o, struct.pack("<HHHHHH", o + 4, SEG, o + 16, SEG, len(w), 1))
+        m.wr(SEG * 16 + o + 16, struct.pack("<%dH" % len(w), *w)); return SEG << 16 | o
+    def read(p):
+        o, s = struct.unpack("<HH", m.rd((p >> 16) * 16 + (p & 0xFFFF), 4)); o, s, n = struct.unpack("<HHh", m.rd(s * 16 + o, 6))
+        return struct.unpack("<%dH" % n, m.rd(s * 16 + o, 2 * n))
+    text = lambda w: "".join("%04x" % x for x in w)
+    def rand():
+        n = rnd.choice([1, 1, 2, 2, 3, 4]); w = [rnd.choice([0, 1, 5, 0x7FFF, 0x8000, 0xFFFF, rnd.randrange(65536), rnd.randrange(65536)]) for i in range(n)]
+        while len(w) > 1 and ((w[0] == 0 and not w[1] & 0x8000) or (w[0] == 0xFFFF and w[1] & 0x8000)): w = w[1:]
+        return w
+    def strip(w):
+        v = 0
+        for x in w: v = v << 16 | x
+        if w[0] & 0x8000: v = (1 << 16 * len(w)) - v
+        return max(1, (v.bit_length() + 15) // 16), v
+    def undefined(a, b):                                # a crash of the original, or a result that depends on foreign memory
+        (nx, x), (ny, y) = strip(a), strip(b)
+        if y < 0x8000 or x <= y or y >> 16 * (ny - 1) < 0x8000: return False
+        return y >> 16 * (ny - 1) == 0xFFFF or ny == 1 or (nx - ny) * ny < nx
+    skipped = 0
+    for i in range(N):
+        a, b = rand(), rand(); r = [text(a), text(b)]; ret = SEG << 16 | 0x200
+        for f in ("bigint_add", "bigint_sub", "bigint_mul", "bigint_div", "bigint_mod"):
+            if f in ("bigint_div", "bigint_mod") and undefined(a, b): r.append("-"); skipped += 1; continue
+            m.call(f, "III", ret, make(0, a), make(1, b)); r.append(text(read(ret)))
+            m.call("bigint_free", "IH", ret, 0)
+        m.call("bigint_negate", "II", ret, make(0, a)); r.append(text(read(ret))); m.call("bigint_free", "IH", ret, 0)
+        r += [str(m.call(f, "II", make(0, a), make(1, b))[0]) for f in ("bigint_less", "bigint_greater")]
+        r.append(str(signed(m.call("bigint_to_int", "I", make(0, a))[0]))); lo, hi = m.call("bigint_to_long", "I", make(0, a))
+        r.append(str(struct.unpack("<i", struct.pack("<HH", lo, hi))[0]))
+        lo, hi = m.call("bigint_to_string", "I", make(0, a)); r.append(m.cstr(hi * 16 + lo).decode("latin1"))
+        L.append(" ".join(r))
+    print("bigint: %d of %d divisions left out: undefined in the original" % (skipped, 2 * N))
+    write("bigint", L)
+bigint()
+
 m = Machine(seed=1).boot()
 heap = 0x9000                   # free memory for records
 

@@ -1,3 +1,5 @@
+use scorch_core::bigint::BigInt;
+use scorch_core::bigintio::{bigint_read, bigint_to_string, bigint_write};
 use scorch_core::guidance::{Barrel, KeepAngle, NoPower, Physics, Shooter, solve_power};
 use scorch_core::platform::crt::CrtRand;
 use scorch_core::platform::x87::X87;
@@ -85,6 +87,7 @@ pub fn check(folder: &str) -> Res<bool> {
         file(folder, "arith", arith)?,
         file(folder, "functions", functions)?,
         file(folder, "random", random)?,
+        file(folder, "bigint", bigint)?,
         file(folder, "walk_line", walk)?,
         file(folder, "solve_power", power)?,
         file(folder, "step_rates", step_rates)?,
@@ -133,6 +136,31 @@ fn random(w: &mut Words) -> Res<(String, String)> {
             ("g", _) => format!("g{:?}", ext(r.random_gauss())),
             _ => return Err("unknown entry".into()),
         });
+    }
+    Ok((ours.join(" "), theirs.join(" ")))
+}
+
+fn bigint(w: &mut Words) -> Res<(String, String)> {
+    let hex = |b: &BigInt| b.words().iter().map(|d| format!("{d:04x}")).collect::<String>();
+    let mut number = || -> Res<BigInt> {
+        let text = w.0.next().ok_or("too short")?;
+        let words = (0..text.len()).step_by(4).map(|i| u16::from_str_radix(&text[i..i + 4], 16));
+        Ok(BigInt::from_words(words.collect::<Result<_, _>>()?))
+    };
+    let (a, b) = (number()?, number()?);
+    let theirs: Vec<&str> = w.0.by_ref().collect();
+    let mut ours = vec![hex(&(&a + &b)), hex(&(&a - &b)), hex(&(&a * &b)), hex(&(&a / &b)), hex(&(&a % &b)), hex(&-&a)];
+    ours.extend([u8::from(a < b), u8::from(a > b)].map(|v| v.to_string()));
+    ours.extend([a.to_int().to_string(), a.to_long().to_string(), bigint_to_string(&a)]);
+    let mut saved = Vec::new();
+    bigint_write(&a, &mut saved);
+    if bigint_read(&mut &saved[..]) != Some(BigInt::from_digits(a.words().to_vec())) {
+        return Err("a saved number is read back wrongly".into());
+    }
+    for (o, t) in ours.iter_mut().zip(&theirs) {
+        if *t == "-" {
+            "-".clone_into(o); // undefined in the original
+        }
     }
     Ok((ours.join(" "), theirs.join(" ")))
 }
