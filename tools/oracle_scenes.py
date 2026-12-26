@@ -35,6 +35,7 @@ TEXT = 0x9F800                  # free memory for texts and results
 def scene(f=None, start=None):
     if f is None:
         return lambda f: scene(f, start)
+    assert f.__name__ not in SCENES, "two scenes with the name " + f.__name__
     SCENES[f.__name__] = (f, start or menu, f.__module__)
     return f
 

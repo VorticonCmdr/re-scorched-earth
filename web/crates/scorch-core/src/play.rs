@@ -35,7 +35,7 @@ use crate::retreat::retreat_dialog;
 use crate::shield::shield_activate;
 use crate::simround::{status_draw_health_bar, status_draw_power_bar, status_draw_shield_bar};
 use crate::speaker::beep;
-use crate::state::Game;
+use crate::state::{Game, Place};
 use crate::statshld::{
     status_draw_battery, status_draw_fuel, status_draw_guidance, status_draw_parachute, status_draw_shield,
     status_draw_trigger, status_y,
@@ -490,6 +490,7 @@ pub fn apply_guidance(g: &mut Game) {
 
 /// `fire_weapon` (38b5:1102)
 pub fn fire_weapon(g: &mut Game) {
+    g.visit(Place::Shot);
     let p = g.game.current_player;
     if g.game.cfg_talking_tanks == Talking::All || g[p].computer_type != 0 {
         say_attack_comment(g, p);

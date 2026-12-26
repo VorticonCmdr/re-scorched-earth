@@ -17,6 +17,7 @@ def ready(until="sequential_round_loop", types=TYPES, tanks=(0, 1, 2, 3, 4, 5), 
     def start():
         m = game(types, until=until, tanks=tanks, **settings)()
         seg, off = FN[until]; m.hooks[seg * 16 + off].pop()
+        m.set(at("g_last_scan"), 0x9C)                  # as after the menus: somebody has pressed Enter and released it
         return m
     return start
 
@@ -85,7 +86,7 @@ def tanks(s):
 
 
 @scene(start=ready(cfg_status_bar=1))
-def shields(s):
+def tank_shields(s):
     change(s, cfg_play_mode=0, cfg_status_bar=1); current(s, 0)
     for k in range(6):
         i = k % 6
@@ -138,7 +139,7 @@ def status_bar(s):
 
 
 @scene(start=ready())
-def distances(s):
+def tank_distances(s):
     current(s, 3)
     r = random.Random(1)
     for a in ((0, 0, 0, 0), (0, 0, 3, 4), (-5, 7, 300, 400), (0, 0, 1, 1)):
@@ -187,12 +188,14 @@ def press(s, ms, *keys, gap=100, hold=60):
     """keys one after the other: characters, or scan codes; the first after `ms`"""
     for k in keys:
         k = KEY.get(k, k); s.key(ms, k); s.key(ms + hold, k | 0x80); ms += gap + hold
+        if k == KEY["e"]:
+            ms += 1100                                  # a shield starts, and nobody looks at the keys
     return ms
 
 
 def pause(s, ms):
     """nothing happens for some time"""
-    change(s); s.m.wait_until(s.m.now() + ms * 1000000); s.stale = True
+    change(s); s.m.wait_until(s.m.now() + ms * 1000000); s.load()
 
 
 @scene(start=ready(cfg_status_bar=1))
@@ -202,7 +205,7 @@ def identify(s):
         for i in range(6):
             player(s, i, team=i // 2)
             x, y = (s.m.g(DATA["g_players"] + 0xCA * i + o) for o in (0xE, 0x10))
-            press(s, 2500, ESC); s.call("identify_tank", x + 3, y - 2)
+            press(s, 200, ESC); s.call("identify_tank", x + 3, y - 2)
     s.call("identify_tank", 5, 60)
 
 
@@ -210,35 +213,36 @@ def identify(s):
 def targets(s):
     # a tank by its number (not the own one), a place in the air, a place on the ground, the tank next to a place
     for i in range(6):
-        current(s, i); press(s, 1500, "8", KEY["1"] + i, KEY["1"] + (i + 1) % 6); s.call("choose_target_dialog")
+        current(s, i); press(s, 200, "8", KEY["1"] + i, KEY["1"] + (i + 1) % 6); s.call("choose_target_dialog"); pause(s, 1000)
     current(s, 0)
     for dy, buttons in ((-200, 1), (150, 1), (-10, 2)):
-        s.call("pointer_set_pos", 180, 300); s.mouse(1500, 0, 20, dy); s.mouse(1700, buttons); s.mouse(1800, 0)
-        press(s, 2500, "2" if buttons == 2 else "0"); s.call("choose_target_dialog")
-        press(s, 1, "0"); pause(s, 2000)
+        s.call("pointer_set_pos", 180, 300); s.mouse(200, 0, 20, dy); s.mouse(300, buttons); s.mouse(400, 0)
+        press(s, 600, "2" if buttons == 2 else "0"); s.call("choose_target_dialog")
+        pause(s, 1000)
 
 
 @scene(start=ready(cfg_status_bar=1, cfg_sound=1))
 def giving_up(s):
     for i, wind in ((0, 5), (3, -5)):
         change(s, g_wind=wind); player(s, i, facing=1 - i // 2 * 2, angle=70); current(s, i)
-        press(s, 2000, "n"); s.call("retreat_dialog"); pause(s, 1000)
-        press(s, 2000, "y"); s.call("retreat_dialog")
+        press(s, 300, "n"); s.call("retreat_dialog"); pause(s, 1000)
+        press(s, 300, "y"); s.call("retreat_dialog")
     change(s, cfg_play_mode=1); s.call("layout_status_simultaneous"); s.call("draw_status_simultaneous"); s.call("pointer_show")
     s.call("player_retreat", P(2)); s.call("draw_status_simultaneous"); s.call("player_retreat", P(1))
 
 
 @scene(start=ready(cfg_status_bar=1))
 def driving(s):
+    """only some kinds of tanks can move"""
     for i in range(6):
-        stock(s, i, fuel_tank=1 + i % 2); current(s, i); s.call("draw_player_status", P(i))
-        press(s, 1500, *([LEFT, RIGHT, RIGHT][i % 3],) * (12 + 25 * (i & 1)), "x", ESC if i < 3 else "d", gap=40); s.call("tank_move_panel")
+        player(s, i, tank_type=3 + i % 3); stock(s, i, fuel_tank=1 + i % 2); current(s, i); s.call("draw_player_status", P(i))
+        press(s, 200, *([LEFT, RIGHT, RIGHT][i % 3],) * (12 + 25 * (i & 1)), "x", ESC if i < 3 else "d", gap=40); s.call("tank_move_panel")
         pause(s, 3000)
-    current(s, 0); stock(s, 0, fuel_tank=0); player(s, 0); s.call("tank_move_panel")
+    stock(s, 0, fuel_tank=0); current(s, 0); s.call("tank_move_panel"); player(s, 0, tank_type=0); s.call("tank_move_panel")
     # with the mouse: fuel for one step, and the wall
     for i in (1, 2):
         stock(s, i, fuel_tank=2); current(s, i); s.call("pointer_set_pos", 133, 30)
-        t = 1500
+        t = 200
         for n in range(6):
             s.mouse(t, 1, 0, 0); s.mouse(t + 50, 0); t += 100
         s.mouse(t, 0, 95, 0)
@@ -255,12 +259,12 @@ def control_panel(s):
                   shield=i & 1, super_mag=2)
         player(s, i, health=100 - 15 * i, parachute_ready=i & 1); current(s, i); s.call("draw_player_status", P(i))
         keys = ["g", "g", "s", "e", "t", "p", "b", "v", BACKSPACE, BACKSPACE, "7", ENTER, "s", "s", "e", "e", "p", "t", "g"]
-        press(s, 3000, *keys[i:], ESC, gap=1500); s.call("tank_control_panel"); pause(s, 40000)
-    stock(s, 4, fuel_tank=2); current(s, 4); press(s, 3000, "f", LEFT, LEFT, ESC, gap=1000); s.call("tank_control_panel"); pause(s, 9000)
+        press(s, 300, *keys[i:], ESC, gap=100); s.call("tank_control_panel"); pause(s, 40000)
+    stock(s, 4, fuel_tank=2); current(s, 4); press(s, 300, "f", LEFT, LEFT, ESC, gap=200); s.call("tank_control_panel"); pause(s, 9000)
     for i in range(6):
         stock(s, i, auto_defense=i & 1, force_shield=1); player(s, i, computer_type=0)
     for k in range(3):
-        press(s, 3000 + 14000 * k, "s", "s", "e", "p", ESC, gap=2500)
+        press(s, 300 + 6500 * k, "s", "s", "e", "p", ESC, gap=700)
     s.call("auto_defense_setup"); pause(s, 9000)
 
 
@@ -272,22 +276,22 @@ def human(s):
     player(s, 0, shield_energy=0)
     for keys in ((LEFT, LEFT, RIGHT, UP, UP, DOWN, 0x49, 0x51, ",", ".", ","), (TAB, TAB, TAB, "2", ESC, "8", ESC),
                  ("b", "p", "p", "-", "s", "s", "e", "g", "g"), ("t", ESC, "f", LEFT, LEFT, ESC, "r", "n", "x")):
-        current(s, 0); s.call("draw_player_status", P(0)); t = press(s, 1000, *keys, gap=2500)
+        current(s, 0); s.call("draw_player_status", P(0)); t = press(s, 200, *keys, gap=300)
         press(s, t + 500, ENTER); s.call("human_turn"); pause(s, 5000)
     # a held key repeats; with Shift slower; with Alt not at all
     for with_, k in ((None, LEFT), (SHIFT, UP), (0x38, RIGHT), (SHIFT, TAB)):
-        t = 1000
+        t = 200
         for c, up in (((with_, 0),) if with_ else ()) + ((k, 0), (k, 0x80)) + (((with_, 0x80),) if with_ else ()):
             s.key(t, c | up); t += 200
-        press(s, 2500, ENTER); s.call("human_turn"); pause(s, 3000)
+        press(s, 1500, ENTER); s.call("human_turn"); pause(s, 3000)
     # the mouse on the status line
     s.call("draw_player_status", P(0)); areas = [struct.unpack("<6h", s.m.rd(DG + at("g_status_areas") + 12 * i, 12)) for i in range(11)]
     for buttons in (1, 2):
         for i, (x1, y1, x2, y2, _, _) in enumerate(areas):
             if i in (8, 9) and buttons == 1:
                 continue                                # the panel of the fuel waits for keys
-            s.call("pointer_set_pos", (x1 + x2) // 2, (y1 + y2) // 2); s.mouse(500, buttons); s.mouse(560, 0)
-            press(s, 8000, ESC, ENTER, gap=1000); s.call("human_turn"); pause(s, 3000)
+            s.call("pointer_set_pos", (x1 + x2) // 2, (y1 + y2) // 2); s.mouse(200, buttons); s.mouse(260, 0)
+            press(s, 1500, ESC, ENTER, gap=300); s.call("human_turn"); pause(s, 3000)
     s.call("pointer_set_pos", 100, 200); s.mouse(500, 3); s.mouse(600, 0); s.call("human_turn")
 
 
@@ -306,3 +310,21 @@ def talking(s):
     for n in range(150):
         s.call("say_attack_comment", P(n % 2 * 4 + 1))
     change(s, g_fast_mode=1); s.call("say_die_comment", P(1)); change(s, g_fast_mode=0, cfg_talking_tanks=0); s.call("say_die_comment", P(1))
+
+
+def round_scene(name, *args, types=(1, 7, 3), tanks=(0, 3, 5), **settings):
+    """a whole round between computer players, compared at each shot"""
+    def play(s):
+        change(s); files = []; line = len(s.lines) + 1   # behind the first `load`
+        s.m.hook("fire_weapon", lambda m: files.append(s.dump()))
+        s.load(); s.call(name, *args)
+        s.lines.insert(line, "shots " + " ".join(files))
+        print("    %d shots" % len(files))
+    play.__name__ = "round_" + "_".join([name.split("_")[-1 if name.startswith("play") else 0]] + ["".join(map(str, types))])
+    scene(start=ready(name, types=list(types), tanks=tanks, **settings))(play)
+
+
+round_scene("sequential_round_loop", types=(1, 1), tanks=(0, 1))
+round_scene("sequential_round_loop")
+round_scene("play_round_synchronous", 0, cfg_play_mode=2)
+round_scene("play_round_simultaneous", cfg_play_mode=1)

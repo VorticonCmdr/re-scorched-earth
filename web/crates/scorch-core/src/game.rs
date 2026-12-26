@@ -43,7 +43,7 @@ use crate::settings::load_config;
 use crate::shop::run_first_shopping;
 use crate::simround::play_round_simultaneous;
 use crate::sky::{black_sky_show, draw_sky_pixel, free_sky, hostile_sky_event};
-use crate::state::Game;
+use crate::state::{Game, Place};
 use crate::syncround::play_round_synchronous;
 use crate::sysmenu::system_menu;
 use crate::table::Table;
@@ -440,7 +440,9 @@ fn play_game(g: &mut Game) {
     (c.field_left, c.field_top, c.field_right, c.field_bottom) = (0, 0, right, bottom);
     if g.game.leave_game != 2 {
         g.game.leave_game = 0;
-        run_main_menu(g);
+        if !g.visit(Place::MainMenu) {
+            run_main_menu(g);
+        }
         g.game.game_running = true;
         let text = g.exe.pointed(&messages::G_MSG_INITIALIZING);
         let width = text_width(g, text);
@@ -523,6 +525,7 @@ pub fn play_all_rounds(g: &mut Game) {
         g.game.traces_on_screen = false;
         g.game.in_round = false;
         g.game.round += 1;
+        g.visit(Place::RoundOver);
         show_rankings(g);
         if g.game.leave_game != 0 {
             break;

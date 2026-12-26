@@ -16,7 +16,7 @@ use scorch_core::platform::host::InputEvent;
 use scorch_core::platform::num::low16;
 use scorch_core::player::PlayerId;
 use scorch_core::savearea::{restore_screen_area, save_screen_area};
-use scorch_core::state::Game;
+use scorch_core::state::{Game, Place};
 use scorch_core::teams::TeamId;
 use std::error::Error;
 use std::path::Path;
@@ -183,6 +183,20 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                 }
             }
             ["mouse", x, y] => g.machine.pointer.moved = (x.parse()?, y.parse()?),
+            // the memory at each shot of the call that follows
+            ["shots", files @ ..] => {
+                let mut files: std::collections::VecDeque<_> = files.iter().map(|f| folder.join(f)).collect();
+                g.visitor = Some(Box::new(move |g, place| {
+                    if place == Place::Shot {
+                        let difference = shot_difference(g, files.pop_front());
+                        if let Some(what) = difference {
+                            println!("    shot, {} left: {what}", files.len());
+                            std::process::exit(1);
+                        }
+                    }
+                    false
+                }));
+            }
             ["call", name, args @ ..] => {
                 let args = args.iter().map(|w| arg(w)).collect::<Res<Vec<_>>>()?;
                 let [ax, time, picture] = right.split(' ').collect::<Vec<_>>()[..] else {
@@ -221,6 +235,16 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
         }
     }
     Ok(None)
+}
+
+/// What is different from the original at a shot, whose memory is in this file. `None`: the original does not shoot again.
+fn shot_difference(g: &Game, file: Option<std::path::PathBuf>) -> Option<String> {
+    let Some(file) = file else { return Some("one more than in the original".into()) };
+    let list = match std::fs::read(file) {
+        Ok(bytes) => Snapshot::new(bytes).compare(g),
+        Err(e) => vec![e.to_string()],
+    };
+    (!list.is_empty()).then(|| list.join("\n    "))
 }
 
 /// All scenes of a folder, or only those with the given names.

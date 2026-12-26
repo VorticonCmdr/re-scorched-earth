@@ -6,11 +6,28 @@ use crate::platform::host::Host;
 use crate::platform::machine::Machine;
 use crate::random::Random;
 
+/// Where a visitor of the game is called
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// instead of the main menu
+    MainMenu,
+    /// instead of the dialog for the player whose turn it is
+    PlayerSetup,
+    /// before each shot
+    Shot,
+    /// before the rankings
+    RoundOver,
+}
+
+/// For tools that play without a human: it looks at the game, and returns true if it has done the work of the place.
+pub type Visitor = Box<dyn FnMut(&mut Game, Place) -> bool>;
+
 /// Each function that needs more than its own values takes `g: &mut Game`. A global variable `g_x` of `src/m.c` is
 /// `g.m.x`; players, teams, dialogs and widgets are reached with their number, as in `g[p].cash`.
 pub struct Game {
     pub exe: &'static Exe,
     pub machine: Machine,
+    pub visitor: Option<Visitor>,
     pub random: Random,
     pub palette: crate::palette::State,
     pub uidisc: crate::uidisc::State,
@@ -86,6 +103,7 @@ impl Game {
         Self {
             exe,
             machine: Machine::new(files, host),
+            visitor: None,
             random: Random::default(),
             palette: crate::palette::State::default(),
             uidisc: crate::uidisc::State::default(),
@@ -152,6 +170,14 @@ impl Game {
             videomodes: crate::videomodes::State::new(exe),
             walkline: crate::walkline::State::new(exe),
         }
+    }
+
+    /// True if a visitor has done the work of this place. Without a visitor nothing happens.
+    pub fn visit(&mut self, place: Place) -> bool {
+        let Some(mut visitor) = self.visitor.take() else { return false };
+        let done = visitor(self, place);
+        self.visitor = Some(visitor);
+        done
     }
 }
 

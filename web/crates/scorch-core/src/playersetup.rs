@@ -25,7 +25,7 @@ use crate::player::{HIDDEN, Player, PlayerId, next_player, player_init, player_s
 use crate::screenwipe::screen_wipe;
 use crate::sky::set_shadow_color;
 use crate::speaker::beep;
-use crate::state::Game;
+use crate::state::{Game, Place};
 use crate::strutil::print;
 use crate::table::Table;
 use crate::tankicon::{TankType, draw_tank_icon, tank_type, tank_type_count};
@@ -142,7 +142,9 @@ pub fn setup_players(g: &mut Game) {
         if g[p].tank_type == tank_type_count(g.exe) - 1 {
             g[p].tank_type = 3;
         }
-        player_setup_run(g);
+        if !g.visit(Place::PlayerSetup) {
+            player_setup_run(g);
+        }
         if g.game.leave_game != 0 {
             return;
         }

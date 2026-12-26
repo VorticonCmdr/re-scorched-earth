@@ -13,6 +13,7 @@ use scorch_core::shield;
 use scorch_core::simround;
 use scorch_core::state::Game;
 use scorch_core::statshld;
+use scorch_core::syncround;
 use scorch_core::tankicon;
 use scorch_core::tankpanel::tank_move_panel;
 
@@ -65,6 +66,9 @@ calls! { g;
     "player_retreat" (p: Player) => player_retreat(g, p);
     "say_die_comment" (p: Player) => say_die_comment(g, p);
     "say_attack_comment" (p: Player) => say_attack_comment(g, p);
+    "sequential_round_loop" () => game::sequential_round_loop(g);
+    "play_round_simultaneous" () => simround::play_round_simultaneous(g);
+    "play_round_synchronous" (start: Int) => syncround::play_round_synchronous(g, start);
     "place_tanks" () => game::place_tanks(g);
     "round_is_over" () => game::round_is_over(g);
     "human_is_alive" () => game::human_is_alive(g);
