@@ -34,10 +34,11 @@ struct dialog {
     struct font *title_font;                /* +0x20 */
 };
 
-extern struct Player *g_identified_player;  /* 0xd080 */
 extern int  cfg_team_mode;                  /* 0x50ea */
-extern int  g_id_win_x;                     /* 0x4fc8: -1 = centre */
-extern int  g_id_win_y;                     /* 0xd084 */
+
+int g_id_win_x = -1;                    /* 0x4fc8: -1 = centre */
+struct Player *g_identified_player;     /* 0xd080 */
+int g_id_win_y;                         /* 0xd084 */
 extern int  g_screen_right;                 /* 0xef3e */
 extern int  g_screen_bottom;                /* 0xef3a */
 extern int  g_color_light_edge;             /* 0xef2e */
