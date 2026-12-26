@@ -4,7 +4,7 @@
 
         .MODEL  LARGE, C
         .DATA
-        EXTRN   g_palette_buf:BYTE      ; 6862: 256 * 3 bytes
+        EXTRN   g_palette_buffer:BYTE      ; 6862: 256 * 3 bytes
 
         .CODE
         PUBLIC  palette_read, palette_rotate, palette_buffer_set, palette_write
@@ -27,9 +27,9 @@ palette_read PROC FAR USES si di, start:WORD, count:WORD
         mov     dx, 3c7h
         mov     al, BYTE PTR start
         out     dx, al
-        mov     di, SEG g_palette_buf
+        mov     di, SEG g_palette_buffer
         mov     es, di
-        mov     di, OFFSET g_palette_buf
+        mov     di, OFFSET g_palette_buffer
         mov     dx, 3c9h
         sub     ch, ch
         mov     cl, BYTE PTR count
@@ -51,10 +51,10 @@ palette_rotate PROC FAR USES si di, start:WORD, count:WORD
         add     cx, ax
         add     cx, ax
         add     cx, ax
-        push    WORD PTR g_palette_buf
-        push    WORD PTR g_palette_buf+2
-        mov     si, OFFSET g_palette_buf+3
-        mov     di, OFFSET g_palette_buf
+        push    WORD PTR g_palette_buffer
+        push    WORD PTR g_palette_buffer+2
+        mov     si, OFFSET g_palette_buffer+3
+        mov     di, OFFSET g_palette_buffer
         mov     ax, ds
         mov     es, ax
         sub     cx, 3
@@ -76,7 +76,7 @@ ro1:    pop     bx
         mov     dx, 3c8h
         mov     al, BYTE PTR start
         out     dx, al
-        mov     si, OFFSET g_palette_buf
+        mov     si, OFFSET g_palette_buffer
         mov     dx, 3c9h
         sub     ch, ch
         mov     cl, BYTE PTR count
@@ -92,7 +92,7 @@ palette_rotate ENDP
 
 ; palette_buffer_set (4d9b:00a8): one colour of the buffer
 palette_buffer_set PROC FAR USES si di, index:WORD, red:WORD, green:WORD, blue:WORD
-        mov     di, OFFSET g_palette_buf
+        mov     di, OFFSET g_palette_buffer
         mov     ax, ds
         mov     es, ax
         sub     ah, ah
@@ -119,7 +119,7 @@ palette_write PROC FAR USES si di, start:WORD, count:WORD
         mov     dx, 3c8h
         mov     al, BYTE PTR start
         out     dx, al
-        mov     si, OFFSET g_palette_buf
+        mov     si, OFFSET g_palette_buffer
         mov     dx, 3c9h
         sub     ch, ch
         mov     cl, BYTE PTR count

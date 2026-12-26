@@ -88,7 +88,7 @@ void crumble_pixels(int x0, int y0, int *list, int count)
     }
     for (i = 0; i < count; i++)
         (*g_put_pixel)(list[i * 3] + x0, list[i * 3 + 1] + y0, below[i]);
-    delete below;
+    delete[] below;
 }
 
 /* scatter_pixels (37d2:0392): the pixels fly apart; erase = only clear them */
@@ -171,6 +171,6 @@ void scatter_pixels(int x0, int y0, int *list, int count, int erase)
             py[i] = ny;
         }
     }
-    delete vx;
+    delete[] vx;
     return;
 }

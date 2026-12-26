@@ -16,20 +16,20 @@
  *   python3 tools/cmpfn.py toolchain/dos/WORK/DEATHSTA.OBJ DEATHSTA_TEXT 4be7:000f 0x47a 0x0
  */
 
-extern double g_deg2rad;        /* 0x6814 : PI/180 */
-extern int    g_510e;           /* 0x510e : feature flag */
+extern double g_burst_deg2rad;        /* 0x6814 : PI/180 */
+extern int    g_walls_wrap;           /* 0x510e : feature flag */
 extern int    g_field_left;     /* 0xef42 */
 extern int    g_field_right;    /* 0xef3c */
 
-extern void   palette_set();        /* 456b:0005 (c, r, g, b) */
+extern void   set_vga_color();        /* 456b:0005 (c, r, g, b) */
 extern void   set_draw_color();     /* 3ea1:028f (c) */
 extern int    random_below();       /* 2bf9:048b (n) */
-extern void   place_offset();       /* 3dcc:00a1 (a, b, dy, dx, *oy, *ox) */
-extern void   erase_point();        /* 39d4:0463 (u, v) */
-extern void   draw_point();         /* 39d4:037b (u, v, c) */
-extern void   restore_strip();      /* 162c:0104 (lo, hi) */
-extern double sin();                /* 0000:13d1 */
-extern double cos();                /* 0000:1204 */
+extern void   offset_to_screen();       /* 3dcc:00a1 (a, b, dy, dx, *oy, *ox) */
+extern void   draw_sky_pixel_wrap();        /* 39d4:0463 (u, v) */
+extern void   put_pixel_wrap();         /* 39d4:037b (u, v, c) */
+extern void   mark_dirt_columns();      /* 162c:0104 (lo, hi) */
+extern double cos();                /* 0000:13d1 */
+extern double sin();                /* 0000:1204 */
 
 void death_star_burst(a, b)
 int a;
@@ -44,7 +44,7 @@ int b;
     int size[10];       /* [bp-0x72] : current size; 0xffff = free */
     int slot;           /* si */
 
-    palette_set(0xfa, 0x3f, 0x2d, 0x14);
+    set_vga_color(0xfa, 0x3f, 0x2d, 0x14);
     set_draw_color(0xfa);
     ymin = ybound = a;
     for (slot = 0; slot < 10; slot++)
@@ -61,27 +61,27 @@ int b;
             double angle;       /* [bp-0x22] : (double)random, before *deg2rad */
 
             angle = random_below(0x168);
-            rad = angle * g_deg2rad;
+            rad = angle * g_burst_deg2rad;
             dist = random_below(0xa);
-            dy = (int)(sin(rad) * dist);
-            dx = (int)(cos(rad) * dist);
-            place_offset(a, b, dy, dx, &sy[slot], &sx[slot]);
+            dy = (int)(cos(rad) * dist);
+            dx = (int)(sin(rad) * dist);
+            offset_to_screen(a, b, dy, dx, &sy[slot], &sx[slot]);
             size[slot] = 0;
             ttl[slot] = random_below(6) + 1;
             count++;
         } else {
-            erase_point(sy[slot] + size[slot], sx[slot]);
-            erase_point(sy[slot] - size[slot], sx[slot]);
-            erase_point(sy[slot], sx[slot] - size[slot]);
-            erase_point(sy[slot], sx[slot] + size[slot]);
+            draw_sky_pixel_wrap(sy[slot] + size[slot], sx[slot]);
+            draw_sky_pixel_wrap(sy[slot] - size[slot], sx[slot]);
+            draw_sky_pixel_wrap(sy[slot], sx[slot] - size[slot]);
+            draw_sky_pixel_wrap(sy[slot], sx[slot] + size[slot]);
             size[slot]++;
             if (size[slot] > ttl[slot])
                 size[slot] = 0xffff;
             if (size[slot] > 0) {
-                draw_point(sy[slot] + size[slot], sx[slot], 0xfa);
-                draw_point(sy[slot] - size[slot], sx[slot], 0xfa);
-                draw_point(sy[slot], sx[slot] - size[slot], 0xfa);
-                draw_point(sy[slot], sx[slot] + size[slot], 0xfa);
+                put_pixel_wrap(sy[slot] + size[slot], sx[slot], 0xfa);
+                put_pixel_wrap(sy[slot] - size[slot], sx[slot], 0xfa);
+                put_pixel_wrap(sy[slot], sx[slot] - size[slot], 0xfa);
+                put_pixel_wrap(sy[slot], sx[slot] + size[slot], 0xfa);
                 if (sy[slot] - size[slot] < ymin)
                     ymin = sy[slot] - size[slot];
                 if (sy[slot] + size[slot] > ybound)
@@ -91,15 +91,15 @@ int b;
     }
     for (slot = 0; slot < 10; slot++) {
         if (size[slot] > 0) {
-            erase_point(sy[slot] + size[slot], sx[slot]);
-            erase_point(sy[slot] - size[slot], sx[slot]);
-            erase_point(sy[slot], sx[slot] - size[slot]);
-            erase_point(sy[slot], sx[slot] + size[slot]);
+            draw_sky_pixel_wrap(sy[slot] + size[slot], sx[slot]);
+            draw_sky_pixel_wrap(sy[slot] - size[slot], sx[slot]);
+            draw_sky_pixel_wrap(sy[slot], sx[slot] - size[slot]);
+            draw_sky_pixel_wrap(sy[slot], sx[slot] + size[slot]);
         }
     }
-    if (g_510e != 0) {
+    if (g_walls_wrap != 0) {
         if (ymin < g_field_left || ybound > g_field_right)
-            restore_strip(g_field_left, g_field_right);
+            mark_dirt_columns(g_field_left, g_field_right);
     }
-    return restore_strip(ymin, ybound);
+    return mark_dirt_columns(ymin, ybound);
 }

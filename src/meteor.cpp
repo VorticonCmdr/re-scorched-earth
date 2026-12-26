@@ -1,6 +1,6 @@
-/* meteor.c -- the Stars weapon's between-turns meteor (Ghidra segment 3581).
+/* meteor.cpp -- the Stars weapon's between-turns meteor (Ghidra segment 3581).
  *
- *     BCC -c -ml -N -v meteor.c        (-N on)
+ *     BCC -c -ml -N -v -vi meteor.cpp        (-N on)
  *
  * meteor_strike (3581:000f, len 0xc5, myoff 0):
  *   Picks random entry/exit points across the play field, flashes a bright
@@ -20,19 +20,21 @@
  *    result, in source order), e.g. y2 = random_below(..)+ymin+20 (two adds).
  */
 
-extern int g_field_xmin;        /* 0xef42 */
-extern int g_field_xmax;        /* 0xef3c */
-extern int g_field_ymin;        /* 0xef40 */
-extern int g_field_ymax;        /* 0xef38 */
+extern int g_field_left;        /* 0xef42 */
+extern int g_field_right;        /* 0xef3c */
+extern int g_field_top;        /* 0xef40 */
+extern int g_field_bottom;        /* 0xef38 */
 extern int g_meteor_color;      /* 0xe560 */
 extern int g_meteor_phase;      /* 0xe55e */
-extern char g_meteor_buf[];     /* 0xe522 */
 
-extern int  random_below();     /* 0x2bf9:048b */
-extern void (*g_set_dac)();     /* 0xef08 */
-extern void (*g_fade_color)();  /* 0xeefc */
-extern void memset();           /* 0:4d51 */
-void meteor_fly();              /* 3581:00d4 */
+struct tail { int x, y; };
+extern struct tail g_meteor_tail[]; /* 0xe522: 15 positions */
+
+extern "C" int  random_below(...);     /* 0x2bf9:048b */
+extern void (*g_palette_set_entry)(...);     /* 0xef08 */
+extern void (*g_palette_upload)(...);  /* 0xeefc */
+extern "C" void memset(...);           /* 0:4d51 */
+void meteor_fly(int x1, int y1, int x2, int y2, int mx, int my);              /* 3581:00d4 */
 
 meteor_strike()
 {
@@ -40,17 +42,17 @@ meteor_strike()
     int x1;                     /* -> di */
     int y1, x2, y2, midx;
 
-    x1 = random_below(g_field_xmax - g_field_xmin) + g_field_xmin;
-    y1 = g_field_ymin + 1;
-    x2 = random_below(g_field_xmax - g_field_xmin) + g_field_xmin;
-    y2 = random_below(g_field_ymax - g_field_ymin - 20) + g_field_ymin + 20;
+    x1 = random_below(g_field_right - g_field_left) + g_field_left;
+    y1 = g_field_top + 1;
+    x2 = random_below(g_field_right - g_field_left) + g_field_left;
+    y2 = random_below(g_field_bottom - g_field_top - 20) + g_field_top + 20;
     midx = (x1 + x2) >> 1;
     midy = (y1 + y2) >> 1;
     midy -= 10;
     g_meteor_color = 0xdc;
-    (*g_set_dac)(0, 0x3f, 0x3f, 0x3f);
-    (*g_fade_color)(g_meteor_color, 1);
-    memset(g_meteor_buf, 0, 0x3c);
+    (*g_palette_set_entry)(0, 0x3f, 0x3f, 0x3f);
+    (*g_palette_upload)(g_meteor_color, 1);
+    memset(g_meteor_tail, 0, 0x3c);
     g_meteor_phase = 0;
     meteor_fly(x1, y1, x2, y2, midx, midy);
 }
@@ -59,9 +61,6 @@ union fixed {                       /* 16.16 */
     long l;
     struct { unsigned lo; int hi; } p;
 };
-struct tail { int x, y; };
-
-extern struct tail g_meteor_tail[]; /* 0xe522: 15 positions (= g_meteor_buf) */
 extern int  g_meteor_cx, g_meteor_cy;       /* 0xe568 */
 extern int  *g_meteor_pixels;       /* 0xe562: dx, dy, colour */
 extern int  g_meteor_pixel_count;   /* 0xe566 */
@@ -70,28 +69,26 @@ extern int  g_current_weapon;       /* 0xe344 */
 extern struct player { char _p[0xca]; } g_players[];    /* 0xd568 */
 extern struct player *g_hit_player; /* 0xe1e4 */
 extern int  g_hit_was_shield;       /* 0xe1e8 */
-extern unsigned (*g_get_pixel)();   /* 0xeef8 */
-extern int  (*g_put_pixel)();       /* 0xeef4 */
-extern long labs();                 /* 0:19ea */
-extern void sound();                /* 0:a281 */
-extern void nosound();              /* 0:a2b1 */
-extern void delay();                /* 0:9af6 */
-extern void draw_sky_pixel();       /* 0x32c2:1519 */
-extern void mark_dirt_radius();     /* 0x162c:0078 */
-extern void missile_hit();          /* 0x3d1e:0021 */
-extern void settle_after_shot();    /* 0x1a4a:23f8 */
-extern void set_new_handler();      /* 0:1c2c */
-extern void out_of_memory();        /* 0x3ed0:0454 */
-extern int  *buf_alloc();           /* 0:1e97 */
-extern void buf_free();             /* 0:164f */
-extern void walk_disc();            /* 0x3c70:09ca */
-extern void scatter_pixels();       /* 0x27d2:0392 */
-void meteor_hit(), meteor_erase_tail();
+extern unsigned (*g_get_pixel)(...);   /* 0xeef8 */
+extern int  (*g_put_pixel)(...);       /* 0xeef4 */
+extern "C" long labs(...);                 /* 0:19ea */
+extern "C" void sound(...);                /* 0:a281 */
+extern "C" void nosound(...);              /* 0:a2b1 */
+extern "C" void delay(...);                /* 0:9af6 */
+extern "C" void draw_sky_pixel(...);       /* 0x32c2:1519 */
+extern "C" void mark_dirt_radius(...);     /* 0x162c:0078 */
+extern "C" void missile_hit(...);          /* 0x3d1e:0021 */
+extern "C" void settle_after_shot(...);    /* 0x1a4a:23f8 */
+extern void set_new_handler(void (*fn)());      /* 0:1c2c */
+extern void out_of_memory();        /* 0x3f15:0004 */
+extern "C" void walk_disc(...);            /* 0x3c70:09ca */
+extern "C" void scatter_pixels(...);       /* 0x27d2:0392 */
+void meteor_hit(int x, int y);
+void meteor_erase_tail();
 
 /* meteor_fly (3581:00d4): a curved path (circle arithmetic in fixed point)
  * with a 15 pixel tail and a rising tone, until it hits something. */
-void meteor_fly(x1, y1, x2, y2, mx, my)
-int x1, y1, x2, y2, mx, my;
+void meteor_fly(int x1, int y1, int x2, int y2, int mx, int my)
 {
     int steps, px, py, dx, dy, len, limit, shift;
     union fixed vx, vy, wx, wy, cx, cy;
@@ -131,8 +128,8 @@ int x1, y1, x2, y2, mx, my;
         x = (cx.l + vx.l) >> 16;
         y = (cy.l + vy.l) >> 16;
         if (x != px || y != py) {
-            if ((*g_get_pixel)(x, y) < 0x69 || y <= g_field_ymin || y > g_field_ymax
-                || x <= g_field_xmin || x >= g_field_xmax) {
+            if ((*g_get_pixel)(x, y) < 0x69 || y <= g_field_top || y > g_field_bottom
+                || x <= g_field_left || x >= g_field_right) {
                 if (cfg_sound != 0)
                     nosound();
                 meteor_erase_tail();
@@ -163,8 +160,7 @@ int x1, y1, x2, y2, mx, my;
 }
 
 /* meteor_crater_pixel (3581:0359): walk_disc callback; collects dirt pixels. */
-void meteor_crater_pixel(x, y)
-register int x, y;
+void meteor_crater_pixel(register int x, register int y)
 {
     if ((*g_get_pixel)(x, y) == 0x50) {
         if (g_meteor_pixels == 0)
@@ -180,8 +176,7 @@ register int x, y;
 }
 
 /* meteor_hit (3581:03f1): like a Baby Nuke on a tank, else a small crater. */
-void meteor_hit(x, y)
-register int x, y;
+void meteor_hit(register int x, register int y)
 {
     int c;
 
@@ -196,8 +191,8 @@ register int x, y;
         settle_after_shot();
         return;
     }
-    set_new_handler(0L);
-    g_meteor_pixels = buf_alloc(2400);
+    set_new_handler(0);
+    g_meteor_pixels = new int[1200];
     set_new_handler(out_of_memory);
     g_meteor_cx = x;
     g_meteor_cy = y;
@@ -205,7 +200,7 @@ register int x, y;
     walk_disc(x, y, 10, meteor_crater_pixel);
     if (g_meteor_pixels != 0) {
         scatter_pixels(x, y, g_meteor_pixels, g_meteor_pixel_count, 1);
-        buf_free(g_meteor_pixels);
+        delete[] g_meteor_pixels;
     }
     settle_after_shot();
 }

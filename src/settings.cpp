@@ -1,5 +1,5 @@
 /* settings.cpp -- reads and writes the settings in scorch.cfg (Ghidra segment
- * 22a5). config.c (246a) holds the functions for the file itself.
+ * 22a5). config.cpp (246a) holds the functions for the file itself.
  *
  *     BCC -c -ml -N -v -vi settings.cpp
  */
@@ -17,7 +17,7 @@ extern char *g_msg_on;                  /* 0x20cc */
 extern char *g_msg_basic;               /* 0x20d0 */
 extern char *g_msg_greedy;              /* 0x20d4 */
 extern char *g_msg_erratic;             /* 0x20d8 */
-extern char *g_msg_none;                /* 0x20dc */
+extern char *g_msg_random;                /* 0x20dc */
 extern char *g_msg_wrap;                /* 0x20e0 */
 extern char *g_msg_padded;              /* 0x20e4 */
 extern char *g_msg_rubber;              /* 0x20e8 */
@@ -29,9 +29,9 @@ extern char *g_msg_medium;              /* 0x2104 */
 extern char *g_msg_large;               /* 0x2108 */
 extern char *g_msg_vel;                 /* 0x2110 */
 extern char *g_msg_pos;                 /* 0x2114 */
-extern char *g_msg_no_walls;            /* 0x2284 */
-extern char *g_msg_2380;                /* 0x2380 */
-extern char *g_msg_2384;                /* 0x2384 */
+extern char *g_msg_none;            /* 0x2284 */
+extern char *g_msg_saving_configuration;                /* 0x2380 */
+extern char *g_msg_please_wait;                /* 0x2384 */
 extern int  cfg_bios_keyboard;          /* 0x502e */
 extern int  cfg_maxplayers;             /* 0x50d4 */
 extern int  cfg_team_mode;              /* 0x50ea */
@@ -89,7 +89,7 @@ extern char *g_names_play_order[];      /* 0x62e4 */
 extern char *g_names_play_mode[];       /* 0x62f4 */
 extern char *g_names_teams[];           /* 0x6300 */
 extern int  cfg_graphics_mode_saved;    /* 0x6312 */
-extern GraphicsMode g_graphics_modes[]; /* 0x6b66 */
+extern GraphicsMode g_video_modes[]; /* 0x6b66 */
 extern int  g_graphics_mode_count;      /* 0x6dca */
 extern int  g_graphics_mode;            /* 0x6e26 */
 extern int  g_color_count;              /* 0x6e2c */
@@ -192,7 +192,7 @@ void load_config(char *file, int graphics)
     if (graphics != 0) {
         s = config_get_value("GRAPHICS_MODE");
         for (i = 0; i < g_graphics_mode_count; i++)
-            if (stricmp(s, g_graphics_modes[i].name) == 0)
+            if (stricmp(s, g_video_modes[i].name) == 0)
                 g_graphics_mode = i;
     }
     cfg_bios_keyboard = config_flag("BIOS_KEYBOARD", 0);
@@ -252,7 +252,7 @@ void load_config(char *file, int graphics)
     cfg_edges_extend = config_int("EDGES_EXTEND", 75);
     limit(cfg_edges_extend, 0, 10000);
     s = config_get_value("ELASTIC");
-    if (stricmp(s, g_msg_no_walls) == 0)
+    if (stricmp(s, g_msg_none) == 0)
         cfg_elastic = 0;
     else if (stricmp(s, g_msg_wrap) == 0)
         cfg_elastic = 1;
@@ -266,7 +266,7 @@ void load_config(char *file, int graphics)
         cfg_elastic = 5;
     else if (stricmp(s, g_msg_erratic) == 0)
         cfg_elastic = 7;
-    else if (stricmp(s, g_msg_none) == 0)
+    else if (stricmp(s, g_msg_random) == 0)
         cfg_elastic = 6;
     if (g_color_count < 256)
         cfg_sky = 0;
@@ -366,7 +366,7 @@ void save_config()
 
     pointer_hide();
     height = 65;
-    text = text_width(g_msg_2380);
+    text = text_width(g_msg_saving_configuration);
     width = text + 40;
     x = (g_screen_right - width) >> 1;
     y = (g_screen_bottom - height) >> 1;
@@ -376,8 +376,8 @@ void save_config()
     area = save_screen_area(x, y, x + width, y + height);
     draw_raised_box(x, y, width, height, g_color_panel);
     set_draw_color(g_color_text);
-    draw_text(((width - text) >> 1) + x, y + 12, g_msg_2380);
-    draw_text(((width - text_width(g_msg_2384)) >> 1) + x, y + 29, g_msg_2384);
+    draw_text(((width - text) >> 1) + x, y + 12, g_msg_saving_configuration);
+    draw_text(((width - text_width(g_msg_please_wait)) >> 1) + x, y + 29, g_msg_please_wait);
     fprintf(f, ";\n");
     fprintf(f, "; scorch.cfg\n");
     fprintf(f, "; Configuration File for Scorched Earth Version %s\n", "1.50");
@@ -393,7 +393,7 @@ void save_config()
     fprintf(f, "MAXROUNDS=%d\n", cfg_maxrounds);
     fprintf(f, "SOUND=%s\n", cfg_sound == 1 ? g_msg_on : g_msg_off);
     fprintf(f, "FLY_SOUND=%s\n", g_names_flight_sounds[cfg_fly_sound]);
-    fprintf(f, "GRAPHICS_MODE=%s\n", g_graphics_modes[cfg_graphics_mode_saved].name);
+    fprintf(f, "GRAPHICS_MODE=%s\n", g_video_modes[cfg_graphics_mode_saved].name);
     fprintf(f, "BIOS_KEYBOARD=%s\n", cfg_bios_keyboard == 1 ? g_msg_on : g_msg_off);
     fprintf(f, "LOWMEM=%s\n", cfg_lowmem == 1 ? g_msg_on : g_msg_off);
     fprintf(f, "POINTER=%s\n", 

@@ -58,7 +58,7 @@ extern int  cfg_play_order;             /* 0x519c */
 extern int  cfg_bomb_icon;              /* 0x51a2 */
 extern char *g_sky_names[];             /* 0x621c */
 extern int  g_sky_random;               /* 0x624e */
-extern GraphicsMode g_graphics_modes[]; /* 0x6b66 */
+extern GraphicsMode g_video_modes[]; /* 0x6b66 */
 extern int  g_graphics_mode_count;      /* 0x6dca */
 extern int  g_graphics_mode;            /* 0x6e26 */
 extern int  g_color_count;              /* 0x6e2c */
@@ -69,7 +69,7 @@ extern int  g_joystick_present;         /* 0x6e40 */
 extern int  g_use_joystick;             /* 0x6e42 */
 extern double g_pixel_aspect;           /* 0x6e5a */
 extern char g_text_buffer[];            /* 0xe05e */
-extern int  g_mtn_files_found;          /* 0xe1ea */
+extern int  g_mountains_available;          /* 0xe1ea */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  g_color_black;              /* 0xef2c */
 extern int  g_screen_bottom;            /* 0xef3a */
@@ -84,7 +84,7 @@ extern char *g_msg_on;                  /* 0x20cc */
 extern char *g_msg_basic;               /* 0x20d0 */
 extern char *g_msg_greedy;              /* 0x20d4 */
 extern char *g_msg_erratic;             /* 0x20d8 */
-extern char *g_msg_none;                /* 0x20dc */
+extern char *g_msg_random;                /* 0x20dc */
 extern char *g_msg_wrap;                /* 0x20e0 */
 extern char *g_msg_padded;              /* 0x20e4 */
 extern char *g_msg_rubber;              /* 0x20e8 */
@@ -133,7 +133,7 @@ extern char *g_msg_random_land;         /* 0x2198 */
 extern char *g_msg_air_viscosity;       /* 0x219c */
 extern char *g_msg_gravity;             /* 0x21a0 */
 extern char *g_msg_borders_extend;      /* 0x21a4 */
-extern char *g_msg_walls;               /* 0x21a8 */
+extern char *g_msg_effect_of_walls;               /* 0x21a8 */
 extern char *g_msg_suspend_dirt;        /* 0x21ac */
 extern char *g_msg_sky;                 /* 0x21b0 */
 extern char *g_msg_max_wind;            /* 0x21b4 */
@@ -149,7 +149,7 @@ extern char *g_msg_scale;               /* 0x21dc */
 extern char *g_msg_trace_paths;         /* 0x21e0 */
 extern char *g_msg_extra_dirt;          /* 0x21e4 */
 extern char *g_msg_useless_items;       /* 0x21e8 */
-extern char *g_msg_no_walls;            /* 0x2284 */
+extern char *g_msg_none;            /* 0x2284 */
 extern char *g_msg_hostile;             /* 0x2290 */
 extern char *g_msg_status_bar;          /* 0x2298 */
 extern char *g_msg_losers_first;        /* 0x22b0 */
@@ -187,21 +187,21 @@ extern void draw_title_text(int x, int y, char *s);             /* 0x4589:0c6d *
 char *g_names_off_on[2] = { g_msg_off, g_msg_on };              /* 0x6280 */
 char *g_names_scoring[3] = { g_msg_basic, g_msg_standard, g_msg_greedy };       /* 0x6288 */
 char *g_names_walls[8] = {                                      /* 0x6294 */
-    g_msg_no_walls, g_msg_wrap, g_msg_padded, g_msg_rubber,
-    g_msg_spring, g_msg_concrete, g_msg_none, g_msg_erratic
+    g_msg_none, g_msg_wrap, g_msg_padded, g_msg_rubber,
+    g_msg_spring, g_msg_concrete, g_msg_random, g_msg_erratic
 };
 char *g_names_flight_sounds[3] = { g_msg_off, g_msg_vel, g_msg_pos };           /* 0x62b4 */
 char *g_names_bomb_icon[3] = { g_msg_small, g_msg_big, g_msg_invisible };       /* 0x62c0 */
 char *g_names_scale[3] = { g_msg_normal, g_msg_medium, g_msg_large };           /* 0x62cc */
 char *g_names_talking[3] = { g_msg_off, g_msg_computers, g_msg_all };           /* 0x62d8 */
 char *g_names_play_order[4] = {                                 /* 0x62e4 */
-    g_msg_none, g_msg_losers_first, g_msg_winners_first, g_msg_round_robin
+    g_msg_random, g_msg_losers_first, g_msg_winners_first, g_msg_round_robin
 };
 char *g_names_play_mode[3] = {                                  /* 0x62f4 */
     g_msg_sequential, g_msg_simultaneous, g_msg_synchronous
 };
 char *g_names_teams[4] = {                                      /* 0x6300 */
-    g_msg_no_walls, g_msg_standard, g_msg_corporate, g_msg_vicious
+    g_msg_none, g_msg_standard, g_msg_corporate, g_msg_vicious
 };
 int  g_quiet_sky = 0;                   /* 0x6310: 1 = no box while the sky is made */
 int  cfg_graphics_mode_saved = 0;       /* 0x6312 */
@@ -211,8 +211,8 @@ int  g_menu_spacing[2] = { 25, 17 };    /* 0x6316 */
 char *g_pointer_names[3];               /* 0xecc8 */
 int  g_menu_ecd4;                       /* 0xecd4 */
 int  g_menu_ecd6;                       /* 0xecd6 */
-char cfg_attack_file[64];               /* 0xecd8 */
-char cfg_die_file[64];                  /* 0xed18 */
+char cfg_attack_comments[64];               /* 0xecd8 */
+char cfg_die_comments[64];                  /* 0xed18 */
 int  g_small_menu;                      /* 0xed58 */
 void (*g_icon_draw)(int i, int x1, int y1, int x2, int y2);     /* 0xed5a */
 int  g_icon_count;                      /* 0xed5e */
@@ -306,7 +306,7 @@ int run_settings_submenu(Dialog *menu, int button)
     if (g_graphics_mode_count > 20)
         menu_fatal_error("Too many drivers in SubMenu.\n");
     for (i = 0; i < g_graphics_mode_count; i++)
-        names[i] = g_graphics_modes[i].name;
+        names[i] = g_video_modes[i].name;
     dialog_dim_others(menu, button, 1);
     w = dialog_create(110, 50, 310, 140);
     switch (menu->widgets[button]->value) {
@@ -318,7 +318,7 @@ int run_settings_submenu(Dialog *menu, int button)
         dialog_add_choice(w, 10, 5, g_msg_graphics_mode, dialog_ok, cfg_graphics_mode_saved, g_graphics_mode_count, names);
         dialog_add_checkbox(w, 10, step + 5, g_msg_bios_keyboard, dialog_ok, cfg_bios_keyboard);
         dialog_add_checkbox(w, 10, step * 2 + 5, g_msg_small_memory, dialog_ok, cfg_lowmem);
-        g_pointer_names[0] = g_msg_no_walls;
+        g_pointer_names[0] = g_msg_none;
         count = 1;
         if (g_mouse_present != 0) {
             g_pointer_names[count] = g_msg_mouse;
@@ -360,7 +360,7 @@ int run_settings_submenu(Dialog *menu, int button)
         dialog_add_checkbox(w, 10, step * 3 + 5, g_msg_tanks_fall, dialog_ok, cfg_falling_tanks);
         dialog_add_spinner(w, 10, step * 4 + 5, g_msg_borders_extend, dialog_ok,
                            cfg_edges_extend, 0.0, 10000.0, 5.0, 0);
-        dialog_add_choice(w, 10, step * 5 + 5, g_msg_walls, dialog_ok, cfg_elastic, 8, g_names_walls);
+        dialog_add_choice(w, 10, step * 5 + 5, g_msg_effect_of_walls, dialog_ok, cfg_elastic, 8, g_names_walls);
         break;
     case 4:
         dialog_add_choice(w, 10, 5, g_msg_sky, sky_option_enabled, cfg_sky, g_sky_random + 1, g_sky_names);
@@ -386,8 +386,8 @@ int run_settings_submenu(Dialog *menu, int button)
         dialog_add_choice(w, 10, step * 5 + 5, g_msg_talking_tanks, dialog_ok, cfg_talking_tanks, 3, g_names_talking);
         dialog_add_spinner(w, 10, step * 6 + 5, g_msg_talk_probability, dialog_ok,
                            cfg_talk_probability, 0.0, 100.0, 5.0, 0);
-        dialog_add_text_field(w, 10, step * 7 + 5, g_msg_attack_file, dialog_ok, cfg_attack_file, is_filename_char, 12);
-        dialog_add_text_field(w, 10, step * 8 + 5, g_msg_die_file, dialog_ok, cfg_die_file, is_filename_char, 12);
+        dialog_add_text_field(w, 10, step * 7 + 5, g_msg_attack_file, dialog_ok, cfg_attack_comments, is_filename_char, 12);
+        dialog_add_text_field(w, 10, step * 8 + 5, g_msg_die_file, dialog_ok, cfg_die_comments, is_filename_char, 12);
         dialog_align_text_fields(w);
         break;
     case 6:
@@ -572,12 +572,12 @@ int run_settings_submenu(Dialog *menu, int button)
             cfg_talk_probability = w->widgets[6]->number;
             changed = 1;
         }
-        if (strcmp(w->widgets[7]->text, cfg_attack_file) != 0) {
-            strcpy(cfg_attack_file, w->widgets[7]->text);
+        if (strcmp(w->widgets[7]->text, cfg_attack_comments) != 0) {
+            strcpy(cfg_attack_comments, w->widgets[7]->text);
             changed = 1;
         }
-        if (strcmp(w->widgets[8]->text, cfg_die_file) != 0) {
-            strcpy(cfg_die_file, w->widgets[8]->text);
+        if (strcmp(w->widgets[8]->text, cfg_die_comments) != 0) {
+            strcpy(cfg_die_comments, w->widgets[8]->text);
             changed = 1;
         }
         break;
@@ -732,7 +732,7 @@ void run_main_menu()
         int land1, land2, flatland, sky;
         DefaultLand plain;
 
-        if (g_mtn_files_found != 0) {
+        if (g_mountains_available != 0) {
             land = &mountain;
             mountain.choose_random();
         } else {

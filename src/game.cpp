@@ -13,9 +13,8 @@
 #include "player.h"
 
 struct GraphicsMode {                   /* 0x44 bytes */
-    char _p00[2];
-    char *name;                         /* +0x02 */
-    char _p06[0x3e];
+    char *name;
+    char _p04[0x40];
 };
 struct Weapon {                         /* 0x34 bytes */
     char *name;
@@ -38,11 +37,11 @@ extern char *g_msg_registered;          /* 0x23a0 */
 extern int  g_debug_output;             /* 0x6e64 */
 extern int  g_graphics_mode;            /* 0x6e26 */
 extern int  g_graphics_mode_count;      /* 0x6dca */
-extern GraphicsMode g_graphics_modes[]; /* 0x6b64 */
+extern GraphicsMode g_video_modes[]; /* 0x6b66 */
 extern int  g_nofloat;                  /* 0x1c84 */
 extern void (*g_draw_shot_fn)(int x, int y);    /* 0x1c8a */
 extern int  g_color_count;              /* 0x6e2c */
-extern int  g_mountain_count;           /* 0xe1ea */
+extern int  g_mountains_available;           /* 0xe1ea */
 extern int  g_use_mouse;                /* 0xef44 */
 extern int  g_control_panel_active;     /* 0x1c16 */
 extern int  g_shield_kind_count;        /* 0x61e4 */
@@ -69,14 +68,14 @@ int  g_is_cavern = 0;                   /* 0x50d8 */
 double g_explosion_scale = 1.0;         /* 0x50da */
 int  g_in_round = 0;                    /* 0x50e2 */
 int  cfg_team_mode = 0;                 /* 0x50ea */
-int  g_50ec = 0;                        /* 0x50ec */
+int  g_dirt_settling = 0;                        /* 0x50ec */
 int  cfg_fast_computers = 0;            /* 0x50ee */
 int  g_fast_mode = 0;                   /* 0x50f0 */
 int  g_mayhem = 0;                      /* 0x50f2 */
 int  g_unused_50f4 = 0;                 /* 0x50f4 */
 int  g_leave_game = 0;                  /* 0x50f6 */
 int  g_traces_on_screen = 0;            /* 0x50f8 */
-char *g_plasma_texture = 0;             /* 0x5104 */
+char *g_blast_texture = 0;             /* 0x5104 */
 int  g_auto_defense_panel = 0;          /* 0x5108 */
 int  cfg_lowmem = 0;                    /* 0x510a */
 int  cfg_sky = 0;                       /* 0x5110 */
@@ -88,7 +87,7 @@ int  cfg_play_mode = 0;                 /* 0x5188 */
 int  g_registered = 0;                  /* 0x5198 */
 int  cfg_play_order = 0;                /* 0x519c */
 int  g_can_reassign = 0;                /* 0x519e */
-int  g_51a0 = 0;                        /* 0x51a0 */
+int  g_game_running = 0;                        /* 0x51a0 */
 int  cfg_bomb_icon = 0;                 /* 0x51a2 */
 int  g_last_first_player = -1;          /* 0x51a4 */
 int  g_plasma_radius = -1;              /* 0x51a6 */
@@ -99,7 +98,7 @@ int  g_living_players;                  /* 0xe340 */
 int  g_round;                           /* 0xe342 */
 int  g_first_turn_slot;                 /* 0xe4f4 */
 Player *g_player_order[10];             /* 0xe4f6 */
-int  g_plasma_width, g_plasma_height;   /* 0xe51e */
+int  g_blast_texture_width, g_blast_texture_height;   /* 0xe51e */
 
 extern void run_first_shopping();                               /* 0x0dbc:0306 */
 extern void computer_turn();                                    /* 0x11b5:0003 */
@@ -243,7 +242,7 @@ void game_main(int argc, char **argv)
 
         found = 0;
         for (j = 0; j < g_graphics_mode_count; j++)
-            if (stricmp(argv[i], g_graphics_modes[j].name) == 0) {
+            if (stricmp(argv[i], g_video_modes[j].name) == 0) {
                 g_graphics_mode = j;
                 ask = 0;
                 found = 1;
@@ -268,7 +267,7 @@ void game_main(int argc, char **argv)
     random_init(time(0));
     ctrlbrk(ctrl_break_handler);
     alloc_projectiles();
-    g_mountain_count = mountain_count();
+    g_mountains_available = mountain_count();
     init_graphics();
     kb_set_hook(system_menu_key_hook);
     if (g_color_count < 256)
@@ -313,7 +312,7 @@ void game_main(int argc, char **argv)
     g_leave_game = 0;
     do {
         g_can_reassign = 0;
-        g_51a0 = 0;
+        g_game_running = 0;
         if (g_leave_game != 0)
             screen_wipe(0, 0, g_screen_right, g_screen_bottom);
         g_field_left = 0;
@@ -325,7 +324,7 @@ void game_main(int argc, char **argv)
 
             g_leave_game = 0;
             run_main_menu();
-            g_51a0 = 1;
+            g_game_running = 1;
             width = text_width(g_msg_initializing);
             x = 120;
             if (x + width + 10 > g_screen_right)
@@ -342,7 +341,7 @@ void game_main(int argc, char **argv)
                 continue;
         }
         g_can_reassign = 1;
-        g_51a0 = 1;
+        g_game_running = 1;
         g_leave_game = 0;
         setup_play_field();
         if (cfg_initial_cash > 3000) {
@@ -365,7 +364,7 @@ void quit_program()
     kb_restore();
     exit_graphics();
     save_market();
-    delete[] g_plasma_texture;
+    delete[] g_blast_texture;
     free_sky();
     print_exit_quote();
     printf("<<Press any key>>");
@@ -459,7 +458,7 @@ void sequential_round_loop()
         while ((p = g_player_order[i], p->alive) == 0)
             if (++i == cfg_maxplayers)
                 i = 0;
-        g_50ec = 0;
+        g_dirt_settling = 0;
         g_turn_active = 1;
         draw_player_status(p);
         if (p->computer_type > 0)
@@ -750,14 +749,14 @@ void prepare_weapon_settings()
     if (radius != g_plasma_radius && cfg_lowmem == 0 && g_color_count >= 256) {
         offset_to_screen(100, 100, -radius, -radius, &x1, &y1);
         offset_to_screen(100, 100, radius, radius, &x2, &y2);
-        g_plasma_width = x2 - x1 + 1;
-        g_plasma_height = y2 - y1 + 1;
-        delete[] g_plasma_texture;
-        g_plasma_texture = make_plasma_texture(g_plasma_width, g_plasma_height, 40);
+        g_blast_texture_width = x2 - x1 + 1;
+        g_blast_texture_height = y2 - y1 + 1;
+        delete[] g_blast_texture;
+        g_blast_texture = make_plasma_texture(g_blast_texture_width, g_blast_texture_height, 40);
         g_plasma_radius = radius;
-    } else if (cfg_lowmem != 0 && g_plasma_texture != 0) {
-        delete[] g_plasma_texture;
-        g_plasma_texture = 0;
+    } else if (cfg_lowmem != 0 && g_blast_texture != 0) {
+        delete[] g_blast_texture;
+        g_blast_texture = 0;
         g_plasma_radius = -1;
     }
     return;

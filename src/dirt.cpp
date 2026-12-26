@@ -49,7 +49,7 @@ extern int  random_below(int n);                        /* 0x2bf9:048b */
 extern void mark_dirt_radius(int x, int r);             /* 0x162c:0078 */
 extern void mark_dirt_columns(int x1, int x2);          /* 0x162c:0104 */
 extern int  settle_dirt();                              /* 0x162c:0238 */
-extern void set_scorched_palette();                     /* 0x3912:0465 */
+extern void draw_all_tanks();                     /* 0x3912:0465 */
 extern void erase_tank(struct player *p);               /* 0x3912:015d */
 
 inline int is_dirt(int c)
@@ -70,7 +70,7 @@ int dirt_ball_hit(int x, int y)
         kb_poll_scan();
     }
     mark_dirt_radius(x, n);
-    set_scorched_palette();
+    draw_all_tanks();
     return settle_dirt();
 }
 

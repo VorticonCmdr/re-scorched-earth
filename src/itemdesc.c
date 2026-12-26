@@ -38,19 +38,20 @@ extern int g_color_dark_edge;   /* 0xef30 */
 extern struct weapon g_weapons[]; /* 0x11f6, stride 0x34 */
 extern int g_screen_right;      /* 0xef3e */
 extern int g_screen_bottom;     /* 0xef3a */
-extern char far *g_str_233c;    /* 0x233c/0x233e : "Description" title */
-extern char far *g_str_2278;    /* 0x2278/0x227a : "Done" label */
+extern char far *g_msg_description;    /* 0x233c/0x233e : "Description" title */
+extern char far *g_msg_done;    /* 0x2278/0x227a : "Done" label */
 
 /* the 3f19 window toolkit (external segment -> masked calls) */
-extern struct twin far *tk_open();  /* 3f19:00e2 (a,b,c,d) -> handle */
-extern int  tk_label_ctrl();        /* 3f19:2577 (win,a,b,text,font) -> id */
-extern int  tk_button();            /* 3f19:2862 (win,...,cb) -> id (variadic) */
-extern void tk_setfont();           /* 3f19:36db (win,a) */
-extern void tk_fill();              /* 3f19:019c (win,a,b,r,bot) */
-extern void tk_show_ctrl();         /* 3f19:2c62 (win,id) */
-extern void tk_run();               /* 3f19:045d (win,a) */
-extern void tk_close();             /* 3f19:024c (win) */
-extern void far tk_title_17d0();    /* 3f19:17d0 : shared title/font far ptr */
+extern struct twin far *dialog_create();  /* 3f19:00e2 (a,b,c,d) -> handle */
+extern int  dialog_add_label();        /* 3f19:2577 (win,a,b,text,font) -> id */
+extern int  dialog_add_key();       /* 4f19:2862 (win, key, handler, ctrl, action) */
+extern int  dialog_add_button();            /* 4f19:2a9b (win,...,cb) -> id (variadic) */
+extern void dialog_fit_size();           /* 3f19:36db (win,a) */
+extern void dialog_center();              /* 3f19:019c (win,a,b,r,bot) */
+extern void dialog_center_widget();         /* 3f19:2c62 (win,id) */
+extern void dialog_run();               /* 3f19:045d (win,a) */
+extern void dialog_destroy();             /* 3f19:024c (win) */
+extern void far dialog_ok();    /* 3f19:17d0 : shared title/font far ptr */
 
 /* item_description_draw (2ff4:0008): two separator lines below the title. */
 item_description_draw(dlg)
@@ -80,20 +81,20 @@ int item;
     struct twin far *win3;      /* bp-0xc/bp-0xe */
     register int done_ctrl;     /* si */
 
-    win = tk_open(0, 0, 0, 0);
+    win = dialog_create(0, 0, 0, 0);
     win2 = win;
     win2->draw = item_description_draw;
-    g_item_sel = tk_label_ctrl(win, 0x14, 5, g_str_233c, tk_title_17d0);
-    ctrl_name = tk_label_ctrl(win, 0xa, 0x17, g_weapons[item].name, tk_title_17d0);
-    done_ctrl = tk_button(win, 0xa, 0x55, -1, -1, g_str_2278, tk_title_17d0, 0,
+    g_item_sel = dialog_add_label(win, 0x14, 5, g_msg_description, dialog_ok);
+    ctrl_name = dialog_add_label(win, 0xa, 0x17, g_weapons[item].name, dialog_ok);
+    done_ctrl = dialog_add_button(win, 0xa, 0x55, -1, -1, g_msg_done, dialog_ok, 0,
                           item_description_done);
-    tk_button(win, 0xd, tk_title_17d0, done_ctrl, item_description_done);
-    tk_setfont(win, 0xa);
+    dialog_add_key(win, 0xd, dialog_ok, done_ctrl, item_description_done);
+    dialog_fit_size(win, 0xa);
     win3 = win;
-    tk_fill(win3, 0, 0, g_screen_right, g_screen_bottom);
-    tk_show_ctrl(win, g_item_sel);
-    tk_show_ctrl(win, ctrl_name);
-    tk_show_ctrl(win, done_ctrl);
-    tk_run(win, 1);
-    tk_close(win);
+    dialog_center(win3, 0, 0, g_screen_right, g_screen_bottom);
+    dialog_center_widget(win, g_item_sel);
+    dialog_center_widget(win, ctrl_name);
+    dialog_center_widget(win, done_ctrl);
+    dialog_run(win, 1);
+    dialog_destroy(win);
 }

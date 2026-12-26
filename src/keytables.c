@@ -10,10 +10,10 @@
  *   python3 tools/cmpfn.py toolchain/dos/WORK/KEYTABLE.OBJ KEYTABLE_TEXT 565a:0013 0x3e 0x10
  */
 
+#include <ctype.h>
+
 extern unsigned g_getch_to_scan[];   /* 0x9510 : word table, getch code -> scan code */
 extern int      g_scan_to_char[];    /* 0x9910 : word table, scan code -> character */
-extern char     g_ctype[];           /* 0xc2eb : ctype flags, bit 8 (0x08) = letter */
-extern int      toupper();           /* 0:21e2 */
 
 /* key_to_scancode (565a:0003): map a getch() code to a keyboard scan code. */
 unsigned key_to_scancode(code)
@@ -32,7 +32,7 @@ int scancode, shift;
     if (scancode >= 0xa8)
         return 0;
     c = g_scan_to_char[scancode];
-    if (c < 0x80 && (g_ctype[c] & 8) && (shift & 3))
+    if (c < 0x80 && islower(c) && (shift & 3))
         return toupper(c);
     return c;
 }

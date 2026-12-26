@@ -23,13 +23,13 @@ extern int  g_shot_has_trigger;         /* 0x1c76 */
 extern char *g_msg_power;               /* 0x220c */
 extern char *g_msg_angle;               /* 0x2210 */
 extern char *g_msg_max;                 /* 0x2364 */
-extern char *g_msg_shield;              /* 0x2368 */
+extern char *g_msg_shields;              /* 0x2368 */
 extern int  cfg_bios_keyboard;          /* 0x502e */
 extern int  cfg_maxplayers;             /* 0x50d4 */
 extern int  g_leave_game;               /* 0x50f6 */
 extern int  cfg_talking_tanks;          /* 0x5118 */
 extern int  cfg_status_bar;             /* 0x5142 */
-extern int  g_unused_5144;              /* 0x5144 */
+extern int  g_second_text_row;              /* 0x5144 */
 extern int  cfg_suspend_dirt_inv;       /* 0x5158 */
 extern Player *g_current_player;        /* 0x5182 */
 extern int  cfg_play_mode;              /* 0x5188 */
@@ -378,7 +378,7 @@ void layout_status_simultaneous()
     g_status2_x[1] = g_status_x[1];
     n = 62;
     g_status2_x[2] = g_status2_x[1] + n + 10;
-    n = text_width(g_msg_shield) + text_width(": ");
+    n = text_width(g_msg_shields) + text_width(": ");
     g_status2_x[3] = g_status2_x[2] + n;
     return;
 }
@@ -405,7 +405,7 @@ void draw_status_simultaneous()
                           g_status_y + 23);
         (*g_fill_rect)(g_status2_x[1], g_status_y + 13, cfg_maxplayers * 6 + g_status2_x[1] - 1, g_status_y + 22,
                        g_color_black);
-        sprintf(g_text_buffer, "%s:", g_msg_shield);
+        sprintf(g_text_buffer, "%s:", g_msg_shields);
         draw_text(g_status2_x[2], g_status_y + 12, g_text_buffer);
         draw_sunken_frame(g_status2_x[3] - 1, g_status_y + 12, cfg_maxplayers * 6 + g_status2_x[3],
                           g_status_y + 23);
@@ -565,7 +565,7 @@ void draw_player_status(Player *p)
         status_draw_trigger(p);
         status_draw_fuel(p, 0);
     }
-    if (g_unused_5144 != 0)
+    if (g_second_text_row != 0)
         ;
     return;
 }

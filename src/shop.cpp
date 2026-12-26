@@ -24,7 +24,7 @@ struct Weapon {                         /* 0x34 bytes */
 
 extern Weapon g_weapons[];              /* 0x11f6 */
 extern int  g_item_count;               /* 0x1bb6 */
-extern Rgb  g_shop_colors[];            /* 0x1f62 */
+extern Rgb  g_funky_colors[];            /* 0x1f62 */
 extern char *g_msg_dollars;             /* 0x20bc */
 extern char *g_msg_cash;                /* 0x20c0 */
 extern char *g_msg_rounds_remain;       /* 0x2264 */
@@ -124,7 +124,7 @@ int  g_shop_last_item;                  /* 0xcac4 */
 int  g_shop_row[55][2];                 /* 0xcac6: x and y of each row */
 int  g_shop_slider_stops[4];            /* 0xcba2 */
 char _unused_cbaa[4];
-int  g_shop_list[100];                  /* 0xcbae */
+int  g_shop_items[100];                  /* 0xcbae */
 arbint g_max_cash;                      /* 0xcc76 */
 arbint g_max_interest;                  /* 0xcc7a */
 int  g_bar_cash_text_x;                 /* 0xcc7e */
@@ -284,7 +284,7 @@ void shop_build_list(int category, Player *p)
         if (player_get_cash(p) >= g_weapons[i].price && g_weapons[i].available != 0)
             if ((i != g_item_auto_defense || p->inventory[i] <= 0)
                 && (i != g_item_fuel_tank || tank_can_move(p) != 0)) {
-                g_shop_list[g_shop_item_count] = i;
+                g_shop_items[g_shop_item_count] = i;
                 g_shop_item_count++;
             }
     g_shop_first_item = 0;
@@ -317,16 +317,16 @@ int shop_animate_palette()
         n = (g_shop_animation >> 3) & 3;
         if (++n > 4)
             n = 1;
-        (*g_palette_set_entry)(8, g_shop_colors[n].red, g_shop_colors[n].green, g_shop_colors[n].blue);
+        (*g_palette_set_entry)(8, g_funky_colors[n].red, g_funky_colors[n].green, g_funky_colors[n].blue);
         if (++n > 4)
             n = 1;
-        (*g_palette_set_entry)(9, g_shop_colors[n].red, g_shop_colors[n].green, g_shop_colors[n].blue);
+        (*g_palette_set_entry)(9, g_funky_colors[n].red, g_funky_colors[n].green, g_funky_colors[n].blue);
         if (++n > 4)
             n = 1;
-        (*g_palette_set_entry)(10, g_shop_colors[n].red, g_shop_colors[n].green, g_shop_colors[n].blue);
+        (*g_palette_set_entry)(10, g_funky_colors[n].red, g_funky_colors[n].green, g_funky_colors[n].blue);
         if (++n > 4)
             n = 1;
-        (*g_palette_set_entry)(11, g_shop_colors[n].red, g_shop_colors[n].green, g_shop_colors[n].blue);
+        (*g_palette_set_entry)(11, g_funky_colors[n].red, g_funky_colors[n].green, g_funky_colors[n].blue);
     }
     n = g_shop_animation >> 1;
     n = n % 5 + 14;
@@ -365,12 +365,12 @@ int shop_buy_key()
         beep(200, 40);
     else {
         pointer_hide();
-        buy_item(g_shop_player, g_shop_list[g_shop_cursor + g_shop_first_item]);
+        buy_item(g_shop_player, g_shop_items[g_shop_cursor + g_shop_first_item]);
         (*g_fill_rect)(g_shop_row[g_shop_cursor][0], g_shop_row[g_shop_cursor][1],
                        g_shop_row[g_shop_cursor][0] + 12, g_shop_row[g_shop_cursor][1] + 11,
                        g_color_panel);
         sprintf(g_text_buffer, "%d",
-                g_current_player->inventory[g_shop_list[g_shop_cursor + g_shop_first_item]]);
+                g_current_player->inventory[g_shop_items[g_shop_cursor + g_shop_first_item]]);
         draw_text(g_shop_row[g_shop_cursor][0], g_shop_row[g_shop_cursor][1], g_text_buffer);
         row = shop_remove_unaffordable(g_shop_cursor);
         if (row != g_shop_cursor) {
@@ -561,14 +561,14 @@ int shop_click_item(Dialog *w, int x, int y)
         shop_move_cursor(g_shop_cursor, hit);
         g_shop_cursor = hit;
         if (player_get_cash(g_shop_player)
-            < g_weapons[g_shop_list[g_shop_cursor + g_shop_first_item]].price)
+            < g_weapons[g_shop_items[g_shop_cursor + g_shop_first_item]].price)
             beep(200, 40);
-        buy_item(g_shop_player, g_shop_list[g_shop_cursor + g_shop_first_item]);
+        buy_item(g_shop_player, g_shop_items[g_shop_cursor + g_shop_first_item]);
         (*g_fill_rect)(g_shop_row[g_shop_cursor][0], g_shop_row[g_shop_cursor][1],
                        g_shop_row[g_shop_cursor][0] + 12, g_shop_row[g_shop_cursor][1] + 11,
                        g_color_panel);
         sprintf(g_text_buffer, "%d",
-                g_shop_player->inventory[g_shop_list[g_shop_cursor + g_shop_first_item]]);
+                g_shop_player->inventory[g_shop_items[g_shop_cursor + g_shop_first_item]]);
         draw_text(g_shop_row[g_shop_cursor][0], g_shop_row[g_shop_cursor][1], g_text_buffer);
         i = shop_remove_unaffordable(g_shop_cursor);
         if (i != g_shop_cursor) {
@@ -775,8 +775,8 @@ int shop_count_unaffordable(int row, int *first, int *new_row)
     *new_row = 0;
     count = 0;
     for (i = 0, kept = 0; i < g_shop_item_count; i++)
-        if (player_get_cash(g_current_player) < g_weapons[g_shop_list[i]].price
-            || (g_shop_list[i] == g_item_auto_defense
+        if (player_get_cash(g_current_player) < g_weapons[g_shop_items[i]].price
+            || (g_shop_items[i] == g_item_auto_defense
                 && g_current_player->inventory[g_item_auto_defense] != 0)) {
             if (count == 0)
                 *first = i;
@@ -802,12 +802,12 @@ int shop_remove_unaffordable(int row)
     else
         shop_draw_rows(first);
     for (i = first; i < g_shop_item_count; i++)
-        if (player_get_cash(g_current_player) < g_weapons[g_shop_list[i]].price
-            || (g_shop_list[i] == g_item_auto_defense
+        if (player_get_cash(g_current_player) < g_weapons[g_shop_items[i]].price
+            || (g_shop_items[i] == g_item_auto_defense
                 && g_current_player->inventory[g_item_auto_defense] != 0)) {
             g_shop_item_count--;
             for (j = i; j < g_shop_item_count; j++)
-                g_shop_list[j] = g_shop_list[j + 1];
+                g_shop_items[j] = g_shop_items[j + 1];
             i--;
         }
     if (g_shop_item_count < g_shop_rows) {
@@ -835,19 +835,19 @@ void shop_draw_rows(int from)
     g_shop_last_item = (g_shop_item_count - g_shop_first_item > g_shop_rows
                         ? g_shop_first_item + g_shop_rows : g_shop_item_count) - 1;
     for (i = from; i <= g_shop_last_item; i++) {
-        sprintf(g_text_buffer, "%d", g_current_player->inventory[g_shop_list[i]]);
+        sprintf(g_text_buffer, "%d", g_current_player->inventory[g_shop_items[i]]);
         draw_text(g_shop_row[i - g_shop_first_item][0], g_shop_row[i - g_shop_first_item][1],
                   g_text_buffer);
         if (g_draw_color == g_color_panel)
             erase_item_icon(g_shop_row[i - g_shop_first_item][0] + 13,
-                            g_shop_row[i - g_shop_first_item][1], g_shop_list[i]);
+                            g_shop_row[i - g_shop_first_item][1], g_shop_items[i]);
         else
             draw_item_icon_shaded(g_shop_row[i - g_shop_first_item][0] + 13,
-                                  g_shop_row[i - g_shop_first_item][1], g_shop_list[i]);
+                                  g_shop_row[i - g_shop_first_item][1], g_shop_items[i]);
         draw_text(g_shop_row[i - g_shop_first_item][0] + 27, g_shop_row[i - g_shop_first_item][1],
-                  g_weapons[g_shop_list[i]].name);
-        sprintf(g_text_buffer, "$%ld/%d", g_weapons[g_shop_list[i]].price,
-                g_weapons[g_shop_list[i]].bundle);
+                  g_weapons[g_shop_items[i]].name);
+        sprintf(g_text_buffer, "$%ld/%d", g_weapons[g_shop_items[i]].price,
+                g_weapons[g_shop_items[i]].bundle);
         draw_text(g_shop_row[i - g_shop_first_item][0] + 115, g_shop_row[i - g_shop_first_item][1],
                   g_text_buffer);
     }
@@ -910,7 +910,7 @@ void shop_draw_cash_bar(Player *p)
         if (g_max_cash == 0)
             height = 0;
         else
-            height = to_int(10 * player_get_cash(p) / g_max_cash);
+            height = bigint_to_int(10 * player_get_cash(p) / g_max_cash);
         draw_small_bar(p->index * 6 + g_bar_cash_x, g_status_y + 13, height, p->color);
     }
     return;
@@ -925,7 +925,7 @@ void shop_draw_interest_bar(Player *p)
         if (g_max_interest == 0)
             height = 0;
         else
-            height = to_int((player_get_interest(p) * 10) / g_max_interest);
+            height = bigint_to_int((player_get_interest(p) * 10) / g_max_interest);
         draw_small_bar(p->index * 6 + g_bar_interest_x, g_status_y + 13, height, p->color);
     }
     return;

@@ -43,7 +43,7 @@ A divide error prints `Divide error` and ends the program with code 3 (`1000:016
 
 - The stack is 10,240 bytes (`5f38:519a`). The game's code was compiled with stack checking: 696 places in it call the overflow routine `1000:a2ce`.
 - `malloc` and `new` use the far heap (`farheap`). Blocks are multiples of 16 bytes, and each block has its own segment. The heap grows upwards; DOS memory is asked for in steps of 1 KB (`1000:3528`).
-- If `new` finds no memory, it calls a handler. Borland's default handler throws an `xalloc` exception. The game replaces it at once with its own (`4ed0:0454`), which only calls `abort`.
+- If `new` finds no memory, it calls a handler. Borland's default handler throws an `xalloc` exception. The game replaces it at once with its own (`4f15:0004`), which only calls `abort`.
 - Before some large requests the game switches the handler off, tests the result itself and switches it on again. This happens in 8 functions, for example `4ed0:000d`.
 
 ## Floating point

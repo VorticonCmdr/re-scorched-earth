@@ -12,7 +12,7 @@ struct gmode {                          /* 0x44 bytes */
 };
 
 extern int  g_graphics_mode;            /* 0x6e26 */
-extern struct gmode g_graphics_modes[]; /* 0x6b66 */
+extern struct gmode g_video_modes[]; /* 0x6b66 */
 
 extern void gfx_set_position(int x, int y);                     /* 0x2667:07c1 */
 extern int  printf(char *fmt, ...);
@@ -36,15 +36,15 @@ void fg_driver_init(void)
 {
     int mode, pages;
 
-    mode = g_graphics_modes[g_graphics_mode].mode;
+    mode = g_video_modes[g_graphics_mode].mode;
     if (mode >= 24 && fg_svgainit(0) == 0) {
         printf("\nUnable to initialize svga graphics mode: %s.\n",
-               g_graphics_modes[g_graphics_mode].name);
+               g_video_modes[g_graphics_mode].name);
         exit(1);
     }
     if (fg_testmode(mode, 0) == 0) {
         printf("\nUnable to initialize graphics mode: %s.\n",
-               g_graphics_modes[g_graphics_mode].name);
+               g_video_modes[g_graphics_mode].name);
         exit(1);
     }
     for (pages = 1; pages < 16; pages++)
@@ -52,8 +52,8 @@ void fg_driver_init(void)
             break;
     g_fg_pages = pages - 1;
     fg_setmode(mode);
-    g_graphics_modes[g_graphics_mode].width = fg_getmaxx() + 1;
-    g_graphics_modes[g_graphics_mode].height = fg_getmaxy() + 1;
+    g_video_modes[g_graphics_mode].width = fg_getmaxx() + 1;
+    g_video_modes[g_graphics_mode].height = fg_getmaxy() + 1;
     return;
 }
 

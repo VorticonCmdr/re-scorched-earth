@@ -30,7 +30,7 @@ host, re-issue `drive_mount C` to refresh the view (this resets the DOS cwd to
 ```
 python3 tools/rebuild.py stage      # copies src/ to toolchain/dos/RB, writes ALL.BAT
 # in DOSBox, after a remount:  cd \RB   ALL.BAT      (until DONE.TXT appears)
-python3 tools/rebuild.py check [-v] [module...]
+python3 tools/rebuild.py check [-v] [-p] [module...]
 python3 tools/diag.py MODULE FUNCTION   # where a function differs, resynchronised
 ```
 
@@ -42,6 +42,77 @@ of `ghidra/game_symbols.txt`, the interrupt handlers `timer_isr` and `kb_isr` (8
 and `dialog_ok`, 10 bytes behind the jump table of `dialog_run` that the list does
 not have. The 16 other game entries of the list are marked there as not a function. `palette.asm` and `x360mode.asm` need TASM 3.1 in
 `toolchain/dos/TASM` (from the BC++ 3.1 floppies).
+
+### Address check
+
+`check` also compares every address that the linker fills in (`tools/addresses.py`).
+For each one it takes the name from the OBJ and the place from the EXE. A wrong
+address counts as a failure (`ADR` lines, exit status 1), like different code. State on
+2026-12-26: **19,024 addresses, 0 names that lead to more than one place, 0
+differences from the symbol list or the library's public names**. `tools/adr.py`, an
+independent first version, also finds 0 names with more than one place. Swapping
+sin/cos, field_left/right, two icon functions, two messages or strcmp/stricmp in an OBJ
+makes the check fail.
+
+What the names are checked against:
+
+- functions of the game: the public name of the function that `src/` has at that place,
+  which must agree with `ghidra/game_symbols.txt`. For C++ members and operators
+  `tools/cxxnames.txt` pairs the two names.
+- runtime functions: `tools/rtl.txt`, the public names of Borland's libraries at the
+  places where their code lies in the EXE (made by `tools/rtlnames.py`).
+- data: `ghidra/game_symbols.txt`. **814 data names are at addresses that the list does
+  not have.** For these the check proves only one name per place and one place per name,
+  not that the word is well chosen. The messages among them were compared with their text.
+
+Corrections to `ghidra/game_symbols.txt` (not in git, so repeat them if it is made anew):
+
+| Was | Is | Evidence in the EXE |
+|---|---|---|
+| `4ed0:0454 out_of_memory` | `4f15:0004` | all pushed addresses are `3f15:0004` (image) |
+| `57ad:05d4 fg_getmaxx`, `57ad:05d9 fg_getmaxy` | `580a:0004`, `580a:0009` | segment word `480a` (image) in `fg_driver_init` and `human_turn` |
+| `d546 g_item_d546` | `g_item_smoke_tracer` | `setup_items` stores the index of "Smoke Tracer" there |
+| `ec38 g_rankings_player_dialog`, `ec3c g_rankings_team_dialog` | `g_rankings_dialogs[2]` at `ec38` | the code indexes it with `g_rankings_show_teams` |
+
+Mistakes in the source that the masked comparison had hidden: sin and cos swapped
+(`death_star_burst`, `death_static_ball`, `leapfrog`), the field edges in
+`mark_dirt_radius`, `save_game`/`load_game` used `g_teams` for `g_player_keys`,
+`setup_items` looked up wrong item names, `award_kill` in walkline got a wrong player,
+arrays with a base one record off (`g_ai_types`, `g_shield_ptrs`, `g_weapons`).
+
+### Open for the data stage
+
+`check -p` lists the module-private data that does not line up. The sections below lie in
+several pieces in the EXE, so something is missing or misplaced between them (bases in
+`5f38`):
+
+| Module | Section | Pieces at | What to add or move |
+|---|---|---|---|
+| comments | `_DATA` | 0019, 0128 | data between the strings and the rest |
+| config | `_DATA` | 0aaa-0aaf | the open modes are `rt`, `at`, `wt`, `w+`, not `r`, `a`, `w` |
+| environment | `_BSS` | d494, d4dc | variables between or in another order |
+| firewall | `_DATA` | 1d87, 1d8b, 1dd8 | order of the strings and variables |
+| font | `_DATA` | 70e2, 94e8 | the glyph data between them |
+| game | `_DATA` | 502e-5160 (11 pieces) | public variables that the module declares `extern` |
+| game | `_BSS` | d568-dc2a (5 pieces) | the same; `g_players` starts at d568 |
+| guidance | `_DATA` | 31f2, 31f4, 3224 | order of the wave tables; `g_wave_count` starts at 4 |
+| items | `_DATA` | 1bba, 1bbf | texts of the `find_item` message (file name `equip...`) |
+| play | `_DATA` | 56ae, 56af | one byte more before the second part ("... in TankPlays...") |
+| playersetup | `_BSS` | d088, d08c | order of the variables |
+| random | `_BSS` | 5ce8, ea10, ec06 | order; 5ce8 is initialised data in the EXE |
+
+Contents and start values that also differ: filedlg 612b (`ab`, not `wb`), environment
+5036-503a (0x26, 0x19, 0x11), game 50ee, 50f4, 51a2 and mainmenu 6310 (1, not 0),
+pointer 7036/7038 (0xb4, 0xf0), and the constants lineoff 6210 and tankicon 67cc.
+Most public data is still only declared `extern`, so it has to be defined.
+
+For the link stage:
+
+- 273 references use the C name of a function that is defined with a C++ name, or the
+  reverse (`check -p` lists them). They lead to the right function, but would not link.
+- The runtime library is between BC++ 4.00 and 4.5: `new.cpp`, `fread.c`, `vnewf.cpp` and
+  `xxa.cpp` match only 4.5's CL.LIB, `reada.cas` only 4.00's; `open.cas` and
+  `errormsg.c` differ from 4.00.
 
 ### Compiler flags
 
@@ -90,7 +161,8 @@ file_offset = (seg - 0x1000) * 16 + off + 0x6A00
 
 Relocation sites differ between an isolated compile and the linked original
 (globals sit at different offsets, far-call targets differ), so they are
-masked; **every non-relocation byte must match exactly.**
+masked by `cmpfn.py`; **every non-relocation byte must match exactly.** `rebuild.py check`
+then checks the masked addresses too (see "Address check").
 
 ### Workflow for one function
 
@@ -132,11 +204,11 @@ running cmpfn. (Cost ~8 wrong conclusions on death_star_burst before caught.)
 | roller (`3fbd`) | 2/2 COMPLETE | **MODULE COMPLETE.** `roller_hit` (0003) 0/632 and `roller_step` (027b) 0/628. roller_step is the per-step physics: accumulate sub-steps (`while (g_step_accum > 1.0)`), fall into air below else move horizontally by `dir`; off the field edge, branch on g_wall_type (0=vanish, 5=explode at concrete, 1=wrap to the far edge, else bounce) then explode on hitting land; finally write the new float position back. Model: x->si, y->di (register working position), ox/oy=[bp-4]/[bp-6] saved for g_impact. Decisive shapes: the wall==5 return-block carries the wall==1/bounce handling in its **else** (emits BC4's dead skip-past-else jmp); `while (g_step_accum > 1.0)` (not >=) matches the reversed fcompp's jae; wrap branch `if (x<left) x=right; else x=left;`. |
 | items (`26b3`) | 4/4 COMPLETE | **4/4 byte-exact — COMPLETE** (`-N`): `disable_item`, `find_item`, `setup_items` (the ~800-byte one-time init, 0/817 diffs), `set_item_names` (48 unrolled far-ptr copies `g_weapons[k].name = g_item_names[k]`, 0/687 diffs).  The 48 shop items are `g_weapons[]` (DGROUP `0x11f6`, stride 0x34): far `char *name` at +0, `available` int at +0x20; count `g_item_count` (`0x1bb6`). Names matched by the far string compare at `0:581d` (0 == match). `find_item` reports a fatal error (`0:1d0b:0108`, args `msg, 0x37, 0, detail`) and returns -1 when absent — its two returns load different values so they don't cross-jump-merge. Module starts `26b3:0002`, spans `0002..0684` (`_TEXT` 0x683). **setup_items**: the `[0x1bb8]` guard wraps only the special-item block (`if (g_items_dirty) {...}`), then the price→availability loop and config-gated `disable_item` calls run unconditionally; a trailing explicit `return;` supplies the shared `eb 00` exit. All DGROUP offsets (name table `g_item_names[]`, cache `g_special[]`, config ints, the far fn-ptr constants `0x3bac:0`/`0x25d5:041b`, weapon fields) are relocations → masked, so only the `0x34` stride, far-ptr-vs-int access shapes, and literal test values (`0x64`,`1`,`2`) had to match. Availability: `price > cfg_arms ? 0 : 1`. |
 | market (`34e0`) | 4/4 COMPLETE | **MODULE COMPLETE.** `reset_market` (000a) 0/105, `load_market` (0073) 0/479, `save_market` (0252) 0/268, `update_market` (035e) 0/357 (all `-N -v`). The market state lives in extra g_weapons[] fields (stride 0x34): base_qty +4, long demand +0x1a, field_1e +0x1e, available +0x20, field_22 +0x22, double price_term +0x24, double price +0x2c. load/save read/write a 2-byte version(=2) + item count then per item {demand(4), field_22(2), price_term(8), price(8)}; save does unlink()+fopen("ab"). update_market recomputes price/price_term/demand per on-sale item via exponential smoothing. **Key idioms**: (1) the version check is the `if (ver!=2 || cnt!=count){fclose;reset;return;}` early-guard so the fail block precedes the loop and the loop is the je-target; (2) the FP tunables 0.7 ([5260] double) and 10.0 ([5298] float) are GLOBAL variables, not literals -- writing them as literals folds `1.0-0.7` and picks the wrong divide width; extern double/float of the right type (offset masked) fixes it; 0.05 is cfg_interest_rate. FP ops masked. |
-| config (`246a`) | 9/9 COMPLETE | **9/9 byte-exact** (`-N -v`); the first three in one `src/config.c` in segment order: `config_open` (000b, K&R int, `free(g_config_name); g_config_name=string_new_copy(name); return (g_config_exists=file_exists(g_config_name));` -- the value-return is REQUIRED, a plain assign is 2 bytes short; 1 expected far-call-opt byte on the forward intra-module call to `file_exists` 0470), `config_open_file` (0055, `void`, 0/74: two early returns then `fopen`), `config_close` (009f, `void`, 0/51). scorch.cfg state in DGROUP: `g_config_name` far char* `0xaa0`, `g_config_file` FILE* `0xaa4`, `g_config_exists` int `0xaa8`. Lib calls (masked): free `0:164f`, string_new_copy `3f15:0e`, fopen `0:45a2`, fclose `0:40d0`. **Convergence idiom**: two consecutive early returns must be written as one `if (a || b) return;` (they share one epilogue) -- three separate `if(x) return;` inline each one and don't match. `config_get_value` (00d4) **byte-exact** 0/212 (`-N -v`): scan KEY=value lines (`while(fgets(g_line,0x80,g_config_file))`, skip `;` comments) and return the text after `=`. Cracked with: (1) body wrapped in inverted `if`s `if((int)g_line[0]!=';'){ if((eq=strchr(..))!=0){...} }` NOT `if(cond) continue;` (continue doubles the jump); (2) `eq` as assignment-in-condition `if((eq=strchr())!=0)` so BC4 checks the live dx:ax (no reload), while `nl` stays separate statements (reloaded); (3) `(int)g_line[0]` forces the cbw promotion for the `!=';'` compare. g_line is the 0x80 line buffer at cc9e. **MODULE COMPLETE 9/9**: `config_set_value` (01a8, 0/647, the buggy .bak rewrite -- 3 fopens: the append one is separate statements but the two rewrite opens AND the loop's `strchr` are assignment-in-condition `if((fp=fopen())==0)` to reuse the live dx:ax); `config_set_valuef` (042f, 0/65, `<stdarg.h>` varargs front end, `va_list ap;` declared before `char buf[80];`); `file_exists` (0470, 0/45, `return access(name,0)==0;` -- single return converges the bool, not `if/return 1;return 0;`); `config_create` (049d, 0/279, rename-to-.bak + fopen "w", error box via pointer_show + show_error_message); `config_free` (05b4, **0/54**: config_close(), free(g_config_name), then clear BOTH g_config_name=0 AND **g_config_exists=0** -- the trailing g_config_exists=0 was missed in an earlier 42-byte check). All nine re-verified over their FULL lengths (config_open 1/74 = the expected far-call-opt byte, the other eight 0). |
+| config (`246a`) | 9/9 COMPLETE | **9/9 byte-exact** (`-N -v`); the first three in one `src/config.cpp` in segment order: `config_open` (000b, K&R int, `free(g_config_name); g_config_name=string_new_copy(name); return (g_config_exists=file_exists(g_config_name));` -- the value-return is REQUIRED, a plain assign is 2 bytes short; 1 expected far-call-opt byte on the forward intra-module call to `file_exists` 0470), `config_open_file` (0055, `void`, 0/74: two early returns then `fopen`), `config_close` (009f, `void`, 0/51). scorch.cfg state in DGROUP: `g_config_name` far char* `0xaa0`, `g_config_file` FILE* `0xaa4`, `g_config_exists` int `0xaa8`. Lib calls (masked): free `0:164f`, string_new_copy `3f15:0e`, fopen `0:45a2`, fclose `0:40d0`. **Convergence idiom**: two consecutive early returns must be written as one `if (a || b) return;` (they share one epilogue) -- three separate `if(x) return;` inline each one and don't match. `config_get_value` (00d4) **byte-exact** 0/212 (`-N -v`): scan KEY=value lines (`while(fgets(g_line,0x80,g_config_file))`, skip `;` comments) and return the text after `=`. Cracked with: (1) body wrapped in inverted `if`s `if((int)g_line[0]!=';'){ if((eq=strchr(..))!=0){...} }` NOT `if(cond) continue;` (continue doubles the jump); (2) `eq` as assignment-in-condition `if((eq=strchr())!=0)` so BC4 checks the live dx:ax (no reload), while `nl` stays separate statements (reloaded); (3) `(int)g_line[0]` forces the cbw promotion for the `!=';'` compare. g_line is the 0x80 line buffer at cc9e. **MODULE COMPLETE 9/9**: `config_set_value` (01a8, 0/647, the buggy .bak rewrite -- 3 fopens: the append one is separate statements but the two rewrite opens AND the loop's `strchr` are assignment-in-condition `if((fp=fopen())==0)` to reuse the live dx:ax); `config_set_valuef` (042f, 0/65, `<stdarg.h>` varargs front end, `va_list ap;` declared before `char buf[80];`); `file_exists` (0470, 0/45, `return access(name,0)==0;` -- single return converges the bool, not `if/return 1;return 0;`); `config_create` (049d, 0/279, rename-to-.bak + fopen "w", error box via pointer_show + show_error_message); `config_free` (05b4, **0/54**: config_close(), free(g_config_name), then clear BOTH g_config_name=0 AND **g_config_exists=0** -- the trailing g_config_exists=0 was missed in an earlier 42-byte check). All nine re-verified over their FULL lengths (config_open 1/74 = the expected far-call-opt byte, the other eight 0). |
 | dirtcolumns (`262c`) | 6/6 COMPLETE | **All 6 functions byte-exact** (`-N`; the module ends at `02e5`, where `dissolve` starts: the `bit_width` once listed here was `dissolve_bit_width`, 265a:0005): `alloc_dirt_columns` (0x0c, mallocs the 3-ptr container + three `g_screen_width*2` int arrays into `g_dirt_columns` 0xce18; 0/108), `mark_dirt_radius` (0x78, `compute_arc` 3dcc:00a1 into `&locals`, mark span, wrap when `g_wall_type==1`; 2 far-call-opt artifacts), `mark_dirt_columns` (0x104, clamp+widen dirty range 0x5174/0x5176; 0/58 — has a **dead trailing epilogue** needing explicit `return;`), `earth_disrupter_hit` (0x13e, 100-step palette cross-fade on DAC 0x50 between landscape colour 0xdd4c/4e/50 and a tint; **register int i,v** → di/si, tail `return recolor_landscape();`; 1 far-call-opt artifact), `settle_dirt` (0x238, maybe start a settle round: always at 100%, else `rand(100)<cfg` when not already settling; 1 far-call-opt artifact), `redraw_shields` (0x29f, `while (iter_shields(&state,&obj)) if (obj->active) redraw_one_shield(obj)`; 0/70). All reliable-class; `g_falling_dirt_cfg` 0x5158, `g_dirt_settling` 0x50ec, shield `active` at +0x18. |
 | aiplayer (`36e4`) | 1/1 COMPLETE | `random_name` (0004, segment-leading) **byte-exact** (`-N`): `return g_names[random_below(0x43)];` — far char* name table at DGROUP 0x53ae (67 entries, stride 4). 0/39, dead epilogue included. Segment continues with the CPU-player AI (linked-list) functions, not yet reconstructed. |
 | joystick (`31dd`) | 1/1 COMPLETE | `joystick_to_step` (0005, segment-leading) **byte-exact** (**no `-N`**): subtract calibrated rest (0x6e56/0x6e58) and quantise each axis to -5/0/+5 by threshold 0x6e44. 0/145. **Key idiom:** written `*px = *px - rest` (explicit load/op/reload-ptr/store), NOT `*px -= rest` (which BC4 emits as a memory `sub`). See [pointer-compound-assign]. |
-| strutil (`4f15`) | 1/1 COMPLETE | `string_new_copy` (000e, segment-leading) **byte-exact** (no `-N`): `p = malloc(strlen(s)+1); strcpy(p,s); return p;` (strlen 0:5902, malloc 0:1e97, strcpy 0:584d). 0/60 first compile, dead epilogue included. |
+| strutil (`4f15`) | 2/2 COMPLETE | `out_of_memory` (0004) comes first: the EXE pushes its address as `3f15:0004`, so it belongs to this segment, not to savearea. `string_new_copy` (000e, segment-leading) **byte-exact** (no `-N`): `p = malloc(strlen(s)+1); strcpy(p,s); return p;` (strlen 0:5902, malloc 0:1e97, strcpy 0:584d). 0/60 first compile, dead epilogue included. |
 | sysmenu (`4891`) | 17/17 COMPLETE | System Menu and the Yes/No box |
 | laser (`3319`) | **6/6 COMPLETE** (`-N -v`; OBJ TEXT 0x692 == sum of true lengths) | `laser_fire` (0516, last) **0/384**: `void laser_fire(int x,int y,int power,double angle)` -- energy=power*10; endpoint `dx=(int)(cos(angle)*g_laser_range+x); dy=(int)(y-sin(angle)*g_laser_range)` (cos first then +x via fild/faddp; dy via fild y/fsubrp = y-product); sin/cos LEFT IMPLICIT (no prototype, like make_side_wave -- FP emulator returns via st0, masked); `switch(g_weapons[g_current_weapon].kind)` case 0 laser (make_side_wave + 3 laser_sound + walk_line(laser_step) + delay(0x64) + walk_line(laser_erase_pixel)), case 1 plasma (plasma_laser_setup + walk_line(plasma_laser_step)) -- the two trailing walk_line calls TAIL-MERGE (shared push dy,dx,y,x,call); step fns passed as far fn-ptrs (seg reloc masked); wraps the beam in tank_reflects_laser->tank_set_reflecting(1)/(0); trailing `return;` for the eb00. walk_line=171b:733, plasma_laser_setup=3d1e:ae, tank_set_reflecting=3912:91b, delay=0:9af6, g_laser_range=float@50c6. `laser_step` (01fe) **0/544**: per-pixel beam advance; the hit-test compare `p->f_target==g_aim` is a 32-bit **long ==** (one les, both halves dx/ax, cmp hi/lo) NOT two int compares (declare `long`); `t /= 0x14` (compound divide loads divisor first); end `if(energy<=0)return 0; if(hit)return 1; return 0;` all CONSTANT returns so BC4 shares ret-0/ret-1. `plasma_laser_step` (041e) **0/248**: 3-pixel texture column; `if(++g_plasma_anim>3)` (pre-inc reloads to ax); texel `*(g_plasma_tex+tx+ty*w)+0xc8` pointer-arith; tail inverted `if(hit==0){ if(y>top); return 0; } return 1;` -- the `if(y>top);` has an EMPTY body (no-op compare, jle+0 falling into shared ret-0) and the `if(hit==0){}return 1` puts return-1 as the jumped-to shared block. `laser_stub` (0004) **0/18** (`-N`): empty fire routine (`{ return; }`). `laser_make_side_wave` (0016) **0/194** (`-N -v`): precomputes the 15-point beam ripple -- `angle = g_phase + angle; sx = sin(angle)*amp; cx = cos(angle)*amp; for(i=0;i<0xf;i++){ t = i*freq/div; t = sin(t); wave_a[i]=(int)(t*cx); wave_b[i]=(int)(t*sx); }`. KEY: the sine arg is a SEPARATE statement `t = i*freq/div; t = sin(t);` (store+reload t), NOT one expression `t=sin(...)`; sin=0:1204, cos=0:13d1; freq/phase are qword globals, amp/div dword; block-scoped `t` in the loop; trailing `return;` for the eb00. `laser_erase_pixel` (00d8) **0/294**: erases the 3 beam strands (centre px==0xe6, +wave px==0xe7, -wave px==0xe8 each -> draw_sky_pixel) then cycles g_wave_idx (0..0xe). KEY: the x-wrap adjust is written `if(wrap==1){adjust}else return 0;` (adjust as the then-block, fall-through) so BC4 jne-s to the SHARED return-0 placed after the adjust -- the `if(wrap!=1)return 0;` form puts return-0 before the adjust (branch-placement). Remaining: laser_step (01fe, 544B), plasma_laser_step (041e), laser_fire (0516, last). |
 | dirttower (`4baa`) | 1/1 COMPLETE | `unused_direct_fire_stub` (000e, segment-leading) **byte-exact** (`-N`): empty `{ return; }` fire routine (Dirt Tower?) started without a projectile. 0/18. |
@@ -213,7 +285,7 @@ running cmpfn. (Cost ~8 wrong conclusions on death_star_burst before caught.)
 | timer (`4b59`) | 3/3 COMPLETE | **3/3 byte-exact** (source level): `timer_isr` (`void interrupt`), `timer_restore` (`int`), `timer_set_rate` (`int`). Fast 8253 PIT / IRQ0 driver. The one OBJ byte that differs in `timer_restore` is TLINK's far-call optimization (see below), not a source diff. Key: `timer_restore`/`timer_set_rate` are **K&R implicit `int`** (value-returning); `n` is **unsigned** (`ja`/`jbe`, zero-extend for `0x10000L/n`); `timer_restore` is literally `return timer_set_rate(0);`. Globals (DGROUP): `g_timer_old` far-ptr `ee70`, `g_timer_count` `ee74`, `g_timer_reload` `ee76`, `g_timer_ticks` `ee78`. Lib calls: `_dos_getvect`/`_dos_setvect`(8), `_chain_intr`, `atexit`, `LDIV@`. |
 | palette (`4d9b`) | 4/4 COMPLETE | A separate assembler source, `src/palette.asm` (TASM 3.1): `palette_read` 0/53, `palette_rotate` 0/109, `palette_buffer_set` 0/51, `palette_write` 0/48. |
 | x360mode (`4d6e`) | 9/9 COMPLETE | A separate assembler source, `src/x360mode.asm` (TASM 3.1); all driver functions of the 360x480 mode. |
-| savearea (`4ed0`) | 6/6 COMPLETE | Built without `-N`. `set_new_handler(out_of_memory)` around the big `new`. |
+| savearea (`4ed0`) | 5/5 COMPLETE | Built without `-N`. `set_new_handler(out_of_memory)` around the big `new`. |
 | initgfx (`4ea1`) | 7/7 COMPLETE | Built without `-N`. |
 | updatewin (`4c2f`) | 4/4 COMPLETE | `src/updatewin.cpp`. arbint temporary and a virtual call on `g_terrain`. |
 | gfxpos (`3667`) | 1 of 5 in this segment, COMPLETE | One function without stack check between two C modules; assembler source is an assumption. |

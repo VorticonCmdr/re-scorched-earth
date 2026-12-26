@@ -33,15 +33,11 @@ extern char *g_msg_spoiler;             /* 0x2088 */
 extern char *g_msg_cyborg;              /* 0x208c */
 extern int  g_fast_mode;                /* 0x50f0 */
 extern int  g_leave_game;               /* 0x50f6 */
-extern int  g_cfg_5100;                 /* 0x5100 */
+extern int  g_unused_5100;                 /* 0x5100 */
 extern int  cfg_computers_buy;          /* 0x515e */
 extern Player *g_current_player;        /* 0x5182 */
 extern int  cfg_play_mode;              /* 0x5188 */
-extern Shield *g_shield_mag;            /* 0x61d0 */
-extern Shield *g_shield_shield;         /* 0x61d4 */
-extern Shield *g_shield_force;          /* 0x61d8 */
-extern Shield *g_shield_heavy;          /* 0x61dc */
-extern Shield *g_shield_super_mag;      /* 0x61e0 */
+extern Shield *g_shield_ptrs[];         /* 0x61cc: [0] = no shield, Mag Deflector ... Super Mag */
 extern int  g_item_parachute;           /* 0xd554 */
 extern int  g_item_battery;             /* 0xd556 */
 extern int  g_item_mag_deflector;       /* 0xd558 */
@@ -88,7 +84,7 @@ extern void cyborg_after_shot(Player *p);                       /* 0x14c8:0501 *
 void ai_buy(Player *p);
 void debug_check_ai_aim();
 
-AiMethod g_ai_methods[7] = {            /* 0x0272 */
+AiMethod g_ai_types[7] = {            /* 0x0272 */
     { 0, moron_buy, moron_aim, 0 },
     { 0, ai_buy, shooter_aim, shooter_after_shot },
     { 0, ai_buy, poolshark_aim, poolshark_after_shot },
@@ -98,8 +94,8 @@ AiMethod g_ai_methods[7] = {            /* 0x0272 */
     { 0, ai_buy, cyborg_aim, cyborg_after_shot }
 };
 AiMethod *g_ai_method_list[7] = {       /* 0x02e2 */
-    &g_ai_methods[0], &g_ai_methods[1], &g_ai_methods[2], &g_ai_methods[3],
-    &g_ai_methods[4], &g_ai_methods[5], &g_ai_methods[6]
+    &g_ai_types[0], &g_ai_types[1], &g_ai_types[2], &g_ai_types[3],
+    &g_ai_types[4], &g_ai_types[5], &g_ai_types[6]
 };
 int  g_ai_type_count = 7;               /* 0x02fe */
 
@@ -120,7 +116,7 @@ void computer_turn()
         g_current_player->inventory[g_item_battery]--;
         player_damage(g_current_player, -10, 1);
     }
-    g_ai_methods[g_current_player->computer_type - 1].aim(g_current_player);
+    g_ai_types[g_current_player->computer_type - 1].aim(g_current_player);
     if (g_current_player->alive == 0)
         return;
     if (g_current_player->aim_power < 0)
@@ -138,15 +134,15 @@ void computer_turn()
 
         s = 0;
         if (g_current_player->inventory[g_item_mag_deflector] > 0)
-            s = g_shield_mag;
+            s = g_shield_ptrs[1];
         if (g_current_player->inventory[g_item_shield] > 0)
-            s = g_shield_shield;
+            s = g_shield_ptrs[2];
         if (g_current_player->inventory[g_item_force_shield] > 0)
-            s = g_shield_force;
+            s = g_shield_ptrs[3];
         if (g_current_player->inventory[g_item_heavy_shield] > 0)
-            s = g_shield_heavy;
+            s = g_shield_ptrs[4];
         if (g_current_player->inventory[g_item_super_mag] > 0)
-            s = g_shield_super_mag;
+            s = g_shield_ptrs[5];
         if (s != 0)
             shield_activate(g_current_player, s, 0);
     }
@@ -155,7 +151,7 @@ void computer_turn()
             g_current_player->parachute_ready = 1;
         else
             g_current_player->parachute_ready = 0;
-        if (g_cfg_5100 != 0) {
+        if (g_unused_5100 != 0) {
             g_current_player->parachute_threshold = 5;
             if (g_current_player->inventory[g_item_battery] > 0)
                 g_current_player->parachute_threshold = 10;
@@ -210,8 +206,8 @@ void computer_turn()
     kb_poll_scan();
     if (g_mass_kill != 0 || g_leave_game != 0)
         return;
-    if (g_ai_methods[g_current_player->computer_type - 1].after_shot != 0)
-        g_ai_methods[g_current_player->computer_type - 1].after_shot(g_current_player);
+    if (g_ai_types[g_current_player->computer_type - 1].after_shot != 0)
+        g_ai_types[g_current_player->computer_type - 1].after_shot(g_current_player);
     return;
 }
 
@@ -220,7 +216,7 @@ void computer_buy(Player *p)
 {
     if (cfg_computers_buy == 0)
         return;
-    g_ai_methods[p->computer_type - 1].buy(p);
+    g_ai_types[p->computer_type - 1].buy(p);
     return;
 }
 
@@ -289,18 +285,18 @@ void debug_check_ai_aim()
     if ((g_current_player->facing == 1 && right == 0)
         || (g_current_player->facing == -1 && left == 0))
         debug_printf("Some dumb tank: %s\n",
-                     g_ai_methods[g_current_player->computer_type - 1].name);
+                     g_ai_types[g_current_player->computer_type - 1].name);
     return;
 }
 
 /* set_ai_type_names (21b5:0bab) */
 void set_ai_type_names()
 {
-    g_ai_methods[0].name = g_msg_moron;
-    g_ai_methods[1].name = g_msg_shooter;
-    g_ai_methods[2].name = g_msg_poolshark;
-    g_ai_methods[3].name = g_msg_tosser;
-    g_ai_methods[4].name = g_msg_chooser;
-    g_ai_methods[5].name = g_msg_spoiler;
-    g_ai_methods[6].name = g_msg_cyborg;
+    g_ai_types[0].name = g_msg_moron;
+    g_ai_types[1].name = g_msg_shooter;
+    g_ai_types[2].name = g_msg_poolshark;
+    g_ai_types[3].name = g_msg_tosser;
+    g_ai_types[4].name = g_msg_chooser;
+    g_ai_types[5].name = g_msg_spoiler;
+    g_ai_types[6].name = g_msg_cyborg;
 }

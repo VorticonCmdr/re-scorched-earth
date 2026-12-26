@@ -6,7 +6,7 @@
  * its own parameter slot in plasma_edge_middle).
  *
  * make_plasma_disc (3869:0008): project the bounding box of a disc of radius r
- * around (x,y) with compute_arc, then allocate the texture for that box.
+ * around (x,y) with offset_to_screen, then allocate the texture for that box.
  */
 
 #include <stdlib.h>
@@ -22,11 +22,10 @@ extern int g_pd_color;  /* 0xe9d0: first palette entry */
 extern int g_pd_range;  /* 0xe9d2: number of values */
 extern void (*g_put_pixel)(int x, int y, int color);    /* 0xeef4 */
 
-extern void compute_arc(int x, int y, int dx, int dy, int *outx, int *outy);  /* 0x3dcc:00a1 */
+extern void offset_to_screen(int x, int y, int dx, int dy, int *outx, int *outy);  /* 0x3dcc:00a1 */
 extern int  random_below(int n);                        /* 0x2bf9:048b */
 extern void set_new_handler(void (*fn)());              /* 0:1c2c */
-extern void out_of_memory();                            /* 0x3ed0:0454 */
-extern unsigned char *buf_alloc(unsigned size);         /* 0:1e97 */
+extern void out_of_memory();                            /* 0x3f15:0004 */
 extern void memset(void *p, int c, unsigned n);         /* 0:4d51 */
 extern void walk_disc(int x, int y, int r, void (*fn)(int x, int y));   /* 0x3c70:09ca */
 
@@ -39,8 +38,8 @@ void plasma_edge_middle(int x1, int y1, int mx, int my, int x2, int y2);
 /* make_plasma_disc (3869:0008) */
 unsigned char *make_plasma_disc(int x, int y, int r, int range)
 {
-    compute_arc(x, y, -r, -r, &g_pd_x0, &g_pd_y0);
-    compute_arc(x, y, r, r, &g_pd_x1, &g_pd_y1);
+    offset_to_screen(x, y, -r, -r, &g_pd_x0, &g_pd_y0);
+    offset_to_screen(x, y, r, r, &g_pd_x1, &g_pd_y1);
     g_pd_w = g_pd_x1 - g_pd_x0 + 1;
     g_pd_h = g_pd_y1 - g_pd_y0 + 1;
     return make_plasma_texture(g_pd_w, g_pd_h, range);
@@ -59,7 +58,7 @@ unsigned char *make_plasma_texture(int w, int h, int range)
     g_pd_h = h;
     g_pd_range = range;
     set_new_handler(0);
-    g_plasma_texture = buf_alloc(size);
+    g_plasma_texture = new unsigned char[size];
     set_new_handler(out_of_memory);
     if (g_plasma_texture == 0)
         return 0;
@@ -81,8 +80,8 @@ void plasma_disc_pixel(int x, int y)
 /* draw_plasma_disc (3869:01e5) */
 void draw_plasma_disc(int x, int y, int r, int color, unsigned char *texture)
 {
-    compute_arc(x, y, -r, -r, &g_pd_x0, &g_pd_y0);
-    compute_arc(x, y, r, r, &g_pd_x1, &g_pd_y1);
+    offset_to_screen(x, y, -r, -r, &g_pd_x0, &g_pd_y0);
+    offset_to_screen(x, y, r, r, &g_pd_x1, &g_pd_y1);
     g_pd_w = g_pd_x1 - g_pd_x0 + 1;
     g_pd_color = color;
     g_plasma_texture = texture;

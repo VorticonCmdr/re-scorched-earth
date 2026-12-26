@@ -31,16 +31,16 @@ extern struct player g_players[];       /* 0xd568 */
 extern struct player *g_current_player; /* 0x5182 */
 extern struct ai_type g_ai_types[];     /* 0x0272 */
 extern int  g_ai_type_count;            /* 0x02fe */
-extern char *g_msg_human;               /* 0x2094 */
-extern char *g_msg_2098;                /* 0x2098 */
-extern char *g_msg_done;                /* 0x2234 */
+extern char *g_msg_sentient;               /* 0x2094 */
+extern char *g_msg_sentient_q;                /* 0x2098 */
+extern char *g_msg_reassign_title;                /* 0x2234 */
 extern int  cfg_maxplayers;             /* 0x50d4 */
 extern int  g_type_width_known;         /* 0x60a6 */
 extern int  g_name_width;               /* 0xec46 */
 extern int  g_type_width;               /* 0xec48 */
 extern int  g_status_y;                 /* 0x518e */
-extern int  g_status_name_x1;           /* 0xe9dc */
-extern int  g_status_name_x2;           /* 0xe9de */
+extern int  g_status_name_x;           /* 0xe9dc */
+extern int  g_status_name_right;           /* 0xe9de */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  g_color_text;               /* 0xef22 */
 extern int  g_color_light_edge;         /* 0xef2e */
@@ -91,8 +91,8 @@ void reassign_type_width()
     if (g_type_width_known != 0)
         return;
     g_type_width_known = 1;
-    g_type_width = text_width(g_msg_human);
-    g_type_width = max_int(g_type_width, text_width(g_msg_2098));
+    g_type_width = text_width(g_msg_sentient);
+    g_type_width = max_int(g_type_width, text_width(g_msg_sentient_q));
     for (i = 0; i < g_ai_type_count; i++)
         g_type_width = max_int(g_type_width, text_width(g_ai_types[i].name));
     return;
@@ -134,10 +134,10 @@ int i;
     dialog_dim_others(w, i, 0);
     if (strcmp(name, p->name) != 0) {
         if (p == g_current_player) {
-            (*g_fill_rect)(g_status_name_x1, g_status_y, g_status_name_x2 - 1,
+            (*g_fill_rect)(g_status_name_x, g_status_y, g_status_name_right - 1,
                            g_status_y + 11, g_color_panel);
             set_draw_color(g_players[i].color);
-            draw_text(g_status_name_x1, g_status_y, p->name);
+            draw_text(g_status_name_x, g_status_y, p->name);
         }
         width = text_width(p->name);
         set_draw_color(g_color_panel);
@@ -223,7 +223,7 @@ void reassign_players_dialog()
         dialog_add_button(w, 10, i * 18 + 25, -1, -1, keys[i], dialog_ok, i,
                           reassign_player_button);
     }
-    dialog_add_label(w, 0, 5, g_msg_done, dialog_ok);
+    dialog_add_label(w, 0, 5, g_msg_reassign_title, dialog_ok);
     dialog_fit_size(w, 10);
     if (w->y2 - w->y1 > g_field_bottom) {
         for (i = 0; i < cfg_maxplayers; i++) {

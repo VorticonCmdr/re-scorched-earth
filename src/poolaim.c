@@ -50,11 +50,11 @@ extern int    g_impact_x;           /* 0xe346 : where the last shot ended */
 extern int    g_impact_y;           /* 0xe348 */
 
 extern void   shooter_aim();        /* 320d:7e  : generic fallback aim (masked) */
-extern int    iterate_tanks();      /* 2a16:1648: (int far*cursor, Player far* far*) */
+extern int    next_living_player();      /* 2a16:1648: (int far*cursor, Player far* far*) */
 extern int    random_below();       /* 2bf9:48b */
 extern void   assert_failed();      /* 1d0b:da  : (file, long line) */
 extern double atan2();              /* 0:1421   : RTL (y, x) */
-extern void   ai_finish_aim();      /* 11b5:abc : commit the aim (masked) */
+extern void   ai_pick_weapon();      /* 11b5:abc : commit the aim (masked) */
 
 void poolshark_aim(p)
 struct player far *p;
@@ -87,7 +87,7 @@ struct player far *p;
             assert_failed(g_assert_file, 32L);
         r = random_below(count);
         target = p;
-        while (iterate_tanks(&cursor, &t) != 0) {
+        while (next_living_player(&cursor, &t) != 0) {
             if (p->grudge[t->index] == 0) {
                 if (--r == -1) {
                     target = t;
@@ -109,7 +109,7 @@ struct player far *p;
         p->aim_mark_x = target->x;
         p->aim_mark_y = target->y;
     }
-    return ai_finish_aim(p);
+    return ai_pick_weapon(p);
 }
 
 

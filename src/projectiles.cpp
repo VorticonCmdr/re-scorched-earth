@@ -54,7 +54,7 @@ struct AiMethod {                       /* 0x10 bytes */
     void (*after_shot)(Player *p);
 };
 
-extern AiMethod g_ai_types[];           /* 0x0262 */
+extern AiMethod g_ai_types[];           /* 0x0272 */
 extern Weapon g_weapons[];              /* 0x11f6 */
 extern int  cfg_maxplayers;             /* 0x50d4 */
 extern int  g_is_cavern;                /* 0x50d8 */
@@ -952,9 +952,9 @@ void detonate_shot(int x, int y)
         black_sky_show(0);
     if (cfg_play_mode == 1 && g_current_player->computer_type > 0
         && g_current_player->alive != 0) {
-        if (g_ai_types[g_current_player->computer_type].after_shot != 0)
-            (*g_ai_types[g_current_player->computer_type].after_shot)(g_current_player);
-        (*g_ai_types[g_current_player->computer_type].aim)(g_current_player);
+        if (g_ai_types[g_current_player->computer_type - 1].after_shot != 0)
+            g_ai_types[g_current_player->computer_type - 1].after_shot(g_current_player);
+        g_ai_types[g_current_player->computer_type - 1].aim(g_current_player);
     }
     return;
 }
@@ -973,9 +973,9 @@ void shot_left_field()
         settle_after_shot();
     if (cfg_play_mode == 1 && g_current_player->computer_type > 0
         && g_current_player->alive != 0) {
-        if (g_ai_types[g_current_player->computer_type].after_shot != 0)
-            (*g_ai_types[g_current_player->computer_type].after_shot)(g_current_player);
-        (*g_ai_types[g_current_player->computer_type].aim)(g_current_player);
+        if (g_ai_types[g_current_player->computer_type - 1].after_shot != 0)
+            g_ai_types[g_current_player->computer_type - 1].after_shot(g_current_player);
+        g_ai_types[g_current_player->computer_type - 1].aim(g_current_player);
     }
     return;
 }

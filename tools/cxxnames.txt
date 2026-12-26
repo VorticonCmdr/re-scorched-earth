@@ -1,0 +1,71 @@
+# C++ members and operators: Ghidra address, name in ghidra/game_symbols.txt, public name
+# in the OBJ. A C name cannot be equal to these, so each pair is listed; the check
+# requires exactly this public name at exactly this address. Class names: arbint, Player,
+# Team, CommentGenerator and ScannedMountain are in the type information of SCORCH.EXE.
+#
+# class$b... : ctr/dtr = constructor/destructor, asg =, add +, sub - (one argument: negate),
+# mul *, div /, mod %, rplu +=, rmul *=, rdiv /=, lss <, gtr >
+1af7:0000 bigint_init @arbint@$bctr$qv
+1af7:0089 bigint_copy @arbint@$bctr$qmx6arbint
+1af7:00e3 bigint_free @arbint@$bdtr$qv
+1af7:0153 bigint_assign @arbint@$basg$qmx6arbint
+1af7:01bc bigint_from_long @arbint@$bctr$ql
+1af7:02c4 bigint_set_long @arbint@$basg$ql
+1af7:0705 bigint_from_digits @arbint@$bctr$qnuii
+1af7:08f4 bigint_negate @$bsub$qmx6arbint
+1af7:0b3a bigint_add @$badd$qmx6arbintt1
+1af7:1008 bigint_sub @$bsub$qmx6arbintt1
+1af7:13cc bigint_mul @$bmul$qmx6arbintt1
+1af7:2430 bigint_mod @$bmod$qmx6arbintt1
+1af7:2526 bigint_div @$bdiv$qmx6arbintt1
+1af7:25c9 bigint_less @$blss$qmx6arbintt1
+1af7:26d0 bigint_greater @$bgtr$qmx6arbintt1
+2089:090a bigint_add_assign @$brplu$qm6arbintmx6arbint
+2089:0991 bigint_mul_assign @$brmul$qm6arbintmx6arbint
+2089:0a18 bigint_div_assign @$brdiv$qm6arbintmx6arbint
+2144:0009 comment_list_construct @CommentGenerator@$bctr$qv
+2144:004d comment_list_destruct @CommentGenerator@$bdtr$qv
+2144:00c9 comment_list_random @CommentGenerator@random$qv
+2144:0110 comment_list_load @CommentGenerator@load$qnc
+2e50:1037 land_draw_sines @SineLand@draw$qiiii
+323a:07f5 landscape_construct @LandGenerator@$bctr$qv
+323a:083f landscape_draw @LandGenerator@paint$qiiii
+323a:0980 draw_land_column @LandGenerator@draw_column$qii
+323a:0a68 random_land_draw @DefaultLand@draw$qiiii
+323a:0b6b random_land_construct @DefaultLand@$bctr$qv
+323a:0d62 scanned_land_is_file @ScannedMountain@is_file$qv
+323a:0d77 scanned_land_get_name @ScannedMountain@get_name$qv
+323a:0dca random_land_is_file @DefaultLand@is_file$qv
+323a:0dde random_land_get_name @DefaultLand@get_name$qv
+3a16:0005 player_construct @Player@$bctr$qv
+3a16:00a3 player_destruct @Player@$bdtr$qv
+3a16:0146 player_assign @Player@$basg$qmx6Player
+3a16:0819 player_get_score @Player@get_score$qv
+3c44:0004 mountain_draw @ScannedMountain@draw$qiiii
+3c44:056a mountain_set_file @ScannedMountain@set_file$qnc
+3c44:05d6 mountain_choose_random @ScannedMountain@choose_random$qv
+3c44:061e mountain_destruct @ScannedMountain@$bdtr$qv
+42c2:0b62 plain_sky_setup @PlainSky@setup$qv
+42c2:0b86 plain_sky_draw_pixel @PlainSky@draw_pixel$qii
+42c2:0ba5 shaded_sky_setup @ShadedSky@setup$qv
+42c2:0c13 shaded_sky_draw_pixel @ShadedSky@draw_pixel$qii
+42c2:0c43 star_sky_setup @StarSky@setup$qv
+42c2:0d7a star_sky_draw_pixel @StarSky@draw_pixel$qii
+42c2:0e36 storm_sky_setup @StormSky@setup$qv
+42c2:0f81 storm_sky_draw_pixel @StormSky@draw_pixel$qii
+42c2:101c sunset_sky_setup @SunsetSky@setup$qv
+42c2:1259 sunset_sky_draw_pixel @SunsetSky@draw_pixel$qii
+42c2:12d6 cavern_sky_setup @CavernSky@setup$qv
+42c2:13b3 cavern_sky_draw_pixel @CavernSky@draw_pixel$qii
+42c2:13e3 black_sky_setup @BlackSky@setup$qv
+42c2:14e9 black_sky_draw_pixel @BlackSky@draw_pixel$qii
+42c2:16f3 star_sky_event @StarSky@event$qi
+42c2:1733 storm_sky_event @StormSky@event$qi
+4a4c:0961 team_construct @Team@$bctr$qv
+4a4c:09e2 team_destruct @Team@$bdtr$qv
+4a4c:0a6e team_save @Team@save$qn4FILE
+4a4c:0b2b team_load @Team@load$qn4FILE
+4a4c:0c02 team_get_score @Team@get_score$qv
+4a4c:0c54 team_is_vicious @Team@is_vicious$qv
+4a4c:0c88 team_is_corporate @Team@is_corporate$qv
+4a4c:0cbc team_set_name @Team@set_name$qnc

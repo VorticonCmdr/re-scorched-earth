@@ -30,12 +30,12 @@ extern struct player *g_current_player;     /* 0x5182 */
 extern int  g_round;                        /* 0xe342 */
 extern int  cfg_maxrounds;                  /* 0x5160 */
 extern int  g_wall_type;                    /* 0x5154 */
-extern char *g_wall_names[];                /* 0x6294 */
+extern char *g_names_walls[];                /* 0x6294 */
 extern char *g_msg_round_of;                /* 0x23a8 */
 extern char *g_msg_walls;                   /* 0x23a4 */
 extern char *g_msg_dollars;                 /* 0x20bc */
 extern char *g_msg_interest;                /* 0x235c */
-extern char *g_msg_ok;                      /* 0x2324 */
+extern char *g_msg_update_title;                      /* 0x2324 */
 extern char *g_msg_no_kibitzing;            /* 0x231c */
 extern char g_text_buffer[];                /* 0xe05e */
 extern char g_text_buffer2[];               /* 0xe15e */
@@ -77,7 +77,7 @@ void update_window_draw(struct dialog *w)
     sprintf(g_text_buffer, g_msg_round_of, g_round, cfg_maxrounds);
     draw_text(w->x1 + 5, y + 5, g_text_buffer);
     if (g_update_in_shop == 0) {
-        sprintf(g_text_buffer, "%s: %s", g_msg_walls, g_wall_names[g_wall_type]);
+        sprintf(g_text_buffer, "%s: %s", g_msg_walls, g_names_walls[g_wall_type]);
         draw_text(w->x1 + 5, y + 17, g_text_buffer);
         name = g_terrain->name();
         if (name != 0) {
@@ -112,7 +112,7 @@ void show_update(int in_shop)
         dialog_center(w2, 0, 0, g_screen_right, g_screen_bottom);
     } else
         w = dialog_create(g_update_x, g_update_y, g_update_x + 150, g_update_y + height);
-    id = dialog_add_label(w, 0, 5, g_msg_ok, dialog_ok);
+    id = dialog_add_label(w, 0, 5, g_msg_update_title, dialog_ok);
     dialog_center_widget(w, id);
     w3 = w;
     w3->on_draw = update_window_draw;

@@ -23,7 +23,7 @@ extern int  g_draw_color;               /* 0x6e2a */
 extern char g_text_buffer[];            /* 0xe05e */
 extern int  g_mass_kill;                /* 0xe1e2 */
 extern int  g_round;                    /* 0xe342 */
-extern int  g_status_left, g_status_right;      /* 0xe9dc */
+extern int  g_status_name_x, g_status_name_right;      /* 0xe9dc */
 extern int  g_color_text;               /* 0xef22 */
 extern int  g_color_white;              /* 0xef26 */
 extern int  g_color_panel;              /* 0xef28 */
@@ -47,8 +47,8 @@ extern char *g_msg_1_round_remains;     /* 0x2268 */
 extern char *g_msg_mass_kill;           /* 0x22a4 */
 extern char *g_msg_no_winner;           /* 0x22a8 */
 extern char *g_msg_go;                  /* 0x2374 */
-extern char *g_msg_play_again;          /* 0x2378 */
-extern char *g_msg_quit;                /* 0x237c */
+extern char *g_msg_quit;          /* 0x2378 */
+extern char *g_msg_new_game_button;                /* 0x237c */
 extern void (*g_palette_rotate)(int first, int count);          /* 0xef04 */
 extern void (*g_hline)(int x1, int x2, int y, int color);       /* 0xef0c */
 extern void (*g_vline)(int x, int y1, int y2, int color);       /* 0xef10 */
@@ -327,11 +327,11 @@ void show_rankings()
     humans = 0;
     black_sky_show(1);
     if (cfg_play_mode != 1) {
-        (*g_fill_rect)(g_status_left, g_status_y, g_status_right - 1, g_status_y + 11,
+        (*g_fill_rect)(g_status_name_x, g_status_y, g_status_name_right - 1, g_status_y + 11,
                        g_color_panel);
         if (g_mass_kill != 0) {
             set_draw_color(g_color_text);
-            draw_text(g_status_left, g_status_y, g_msg_mass_kill);
+            draw_text(g_status_name_x, g_status_y, g_msg_mass_kill);
         } else if (cfg_team_mode != 0) {
             n = -1;
             for (i = 0; i < cfg_maxplayers; i++)
@@ -339,10 +339,10 @@ void show_rankings()
                     n = g_players[i].team;
             if (n == -1) {
                 set_draw_color(g_color_text);
-                draw_text(g_status_left, g_status_y, g_msg_no_winner);
+                draw_text(g_status_name_x, g_status_y, g_msg_no_winner);
             } else {
                 set_draw_color(g_color_text);
-                draw_text(g_status_left, g_status_y, g_teams[n].name);
+                draw_text(g_status_name_x, g_status_y, g_teams[n].name);
             }
         } else {
             n = -1;
@@ -351,10 +351,10 @@ void show_rankings()
                     n = i;
             if (n == -1) {
                 set_draw_color(g_color_text);
-                draw_text(g_status_left, g_status_y, g_msg_no_winner);
+                draw_text(g_status_name_x, g_status_y, g_msg_no_winner);
             } else {
                 set_draw_color(g_players[n].color);
-                draw_text(g_status_left, g_status_y, g_players[n].name);
+                draw_text(g_status_name_x, g_status_y, g_players[n].name);
             }
         }
     }
@@ -627,9 +627,9 @@ void show_final_scoring(Dialog *w, Player *p, int y)
     w2 = w;
     w2->on_draw = final_draw_background;
     n = 2;
-    buttons[0] = dialog_add_button(w, 10, y, -1, -1, g_msg_play_again, dialog_ok, 0,
+    buttons[0] = dialog_add_button(w, 10, y, -1, -1, g_msg_quit, dialog_ok, 0,
                                    (Action)final_choice_button);
-    buttons[1] = dialog_add_button(w, 10, y, -1, -1, g_msg_quit, dialog_ok, 1,
+    buttons[1] = dialog_add_button(w, 10, y, -1, -1, g_msg_new_game_button, dialog_ok, 1,
                                    (Action)final_choice_button);
     if (any_computer_players() != 0) {
         if (cfg_team_mode != 0)

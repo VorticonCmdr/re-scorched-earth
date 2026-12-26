@@ -33,7 +33,7 @@ struct weapon {
 
 extern struct weapon g_weapons[];   /* 0x11f6 */
 extern int g_item_count;            /* 0x1bb6 */
-extern int g_free_market;           /* 0x514a */
+extern int cfg_free_market;           /* 0x514a */
 extern int cfg_maxplayers;          /* 0x50d4 */
 extern double g_market_smooth;      /* 0x5260 (0.7): exponential-smoothing factor */
 extern float  g_market_scale;       /* 0x5298 (10.0): demand-ratio divisor */
@@ -65,7 +65,7 @@ void load_market(void)
     int   count;
     int   i;
 
-    if (g_free_market == 0) {
+    if (cfg_free_market == 0) {
         reset_market();
         return;
     }
@@ -106,7 +106,7 @@ int save_market(void)
     int   i;
 
     version = 2;
-    if (g_free_market == 0)
+    if (cfg_free_market == 0)
         return 1;
     unlink("scorch.mkt");
     fp = fopen("scorch.mkt", "ab");
@@ -131,7 +131,7 @@ void update_market(void)
     double ratio;
     int    i;
 
-    if (g_free_market == 0)
+    if (cfg_free_market == 0)
         return;
     for (i = 0; i < g_item_count; i++) {
         if (g_weapons[i].available == 0)

@@ -189,7 +189,7 @@ int  g_mark_hotkeys = 1;                /* 0x70e2 */
 int  g_font_ready = 0;                  /* 0x94ea */
 int  g_hotkey_color;                    /* 0xf2d8 */
 char g_font_buffer[128];                /* 0xf2da */
-char *g_glyphs[256];           /* 0xf35a */
+char *g_font[256];           /* 0xf35a */
 
 /* init_font (5571:0180): once */
 void init_font(void)
@@ -200,168 +200,168 @@ void init_font(void)
         return;
     g_font_ready = 1;
     for (i = 0; i < 256; i++)
-        g_glyphs[i] = glyph_none;
-    g_glyphs[' '] = glyph_20;
-    g_glyphs['!'] = glyph_21;
-    g_glyphs['"'] = glyph_22;
-    g_glyphs['#'] = glyph_23;
-    g_glyphs['$'] = glyph_24;
-    g_glyphs['%'] = glyph_25;
-    g_glyphs['&'] = glyph_26;
-    g_glyphs['\''] = glyph_27;
-    g_glyphs['('] = glyph_28;
-    g_glyphs[')'] = glyph_29;
-    g_glyphs['*'] = glyph_2a;
-    g_glyphs['+'] = glyph_2b;
-    g_glyphs[','] = glyph_2c;
-    g_glyphs['-'] = glyph_2d;
-    g_glyphs['.'] = glyph_2e;
-    g_glyphs['/'] = glyph_2f;
-    g_glyphs['0'] = glyph_0;
-    g_glyphs['1'] = glyph_1;
-    g_glyphs['2'] = glyph_2;
-    g_glyphs['3'] = glyph_3;
-    g_glyphs['4'] = glyph_4;
-    g_glyphs['5'] = glyph_5;
-    g_glyphs['6'] = glyph_6;
-    g_glyphs['7'] = glyph_7;
-    g_glyphs['8'] = glyph_8;
-    g_glyphs['9'] = glyph_9;
-    g_glyphs[':'] = glyph_3a;
-    g_glyphs[';'] = glyph_3b;
-    g_glyphs['<'] = glyph_3c;
-    g_glyphs['='] = glyph_3d;
-    g_glyphs['>'] = glyph_3e;
-    g_glyphs['?'] = glyph_3f;
-    g_glyphs['@'] = glyph_40;
-    g_glyphs['A'] = glyph_A;
-    g_glyphs['B'] = glyph_B;
-    g_glyphs['C'] = glyph_C;
-    g_glyphs['D'] = glyph_D;
-    g_glyphs['E'] = glyph_E;
-    g_glyphs['F'] = glyph_F;
-    g_glyphs['G'] = glyph_G;
-    g_glyphs['H'] = glyph_H;
-    g_glyphs['I'] = glyph_I;
-    g_glyphs['J'] = glyph_J;
-    g_glyphs['K'] = glyph_K;
-    g_glyphs['L'] = glyph_L;
-    g_glyphs['M'] = glyph_M;
-    g_glyphs['N'] = glyph_N;
-    g_glyphs['O'] = glyph_O;
-    g_glyphs['P'] = glyph_P;
-    g_glyphs['Q'] = glyph_Q;
-    g_glyphs['R'] = glyph_R;
-    g_glyphs['S'] = glyph_S;
-    g_glyphs['T'] = glyph_T;
-    g_glyphs['U'] = glyph_U;
-    g_glyphs['V'] = glyph_V;
-    g_glyphs['W'] = glyph_W;
-    g_glyphs['X'] = glyph_X;
-    g_glyphs['Y'] = glyph_Y;
-    g_glyphs['Z'] = glyph_Z;
-    g_glyphs['['] = glyph_5b;
-    g_glyphs['\\'] = glyph_5c;
-    g_glyphs[']'] = glyph_5d;
-    g_glyphs['^'] = glyph_5e;
-    g_glyphs['_'] = glyph_5f;
-    g_glyphs['`'] = glyph_60;
-    g_glyphs['a'] = glyph_a;
-    g_glyphs['b'] = glyph_b;
-    g_glyphs['c'] = glyph_c;
-    g_glyphs['d'] = glyph_d;
-    g_glyphs['e'] = glyph_e;
-    g_glyphs['f'] = glyph_f;
-    g_glyphs['g'] = glyph_g;
-    g_glyphs['h'] = glyph_h;
-    g_glyphs['i'] = glyph_i;
-    g_glyphs['j'] = glyph_j;
-    g_glyphs['k'] = glyph_k;
-    g_glyphs['l'] = glyph_l;
-    g_glyphs['m'] = glyph_m;
-    g_glyphs['n'] = glyph_n;
-    g_glyphs['o'] = glyph_o;
-    g_glyphs['p'] = glyph_p;
-    g_glyphs['q'] = glyph_q;
-    g_glyphs['r'] = glyph_r;
-    g_glyphs['s'] = glyph_s;
-    g_glyphs['t'] = glyph_t;
-    g_glyphs['u'] = glyph_u;
-    g_glyphs['v'] = glyph_v;
-    g_glyphs['w'] = glyph_w;
-    g_glyphs['x'] = glyph_x;
-    g_glyphs['y'] = glyph_y;
-    g_glyphs['z'] = glyph_z;
-    g_glyphs['{'] = glyph_7b;
-    g_glyphs['|'] = glyph_7c;
-    g_glyphs['}'] = glyph_7d;
-    g_glyphs['~'] = glyph_7e;
-    g_glyphs[0x80] = glyph_80;
-    g_glyphs[0x81] = glyph_81;
-    g_glyphs[0x82] = glyph_82;
-    g_glyphs[0x83] = glyph_83;
-    g_glyphs[0x84] = glyph_84;
-    g_glyphs[0x85] = glyph_85;
-    g_glyphs[0x86] = glyph_86;
-    g_glyphs[0x87] = glyph_87;
-    g_glyphs[0x88] = glyph_88;
-    g_glyphs[0x89] = glyph_89;
-    g_glyphs[0x8a] = glyph_8a;
-    g_glyphs[0x8b] = glyph_8b;
-    g_glyphs[0x8c] = glyph_8c;
-    g_glyphs[0x8d] = glyph_8d;
-    g_glyphs[0x8e] = glyph_8e;
-    g_glyphs[0x8f] = glyph_8f;
-    g_glyphs[0x90] = glyph_90;
-    g_glyphs[0x91] = glyph_91;
-    g_glyphs[0x92] = glyph_92;
-    g_glyphs[0x93] = glyph_93;
-    g_glyphs[0x94] = glyph_94;
-    g_glyphs[0x95] = glyph_95;
-    g_glyphs[0x96] = glyph_96;
-    g_glyphs[0x97] = glyph_97;
-    g_glyphs[0x98] = glyph_98;
-    g_glyphs[0x99] = glyph_99;
-    g_glyphs[0x9a] = glyph_9a;
-    g_glyphs[0x9b] = glyph_9b;
-    g_glyphs[0x9c] = glyph_9c;
-    g_glyphs[0x9d] = glyph_9d;
-    g_glyphs[0x9e] = glyph_9e;
-    g_glyphs[0x9f] = glyph_9f;
-    g_glyphs[0xa0] = glyph_a0;
-    g_glyphs[0xa1] = glyph_a1;
-    g_glyphs[0xa2] = glyph_a2;
-    g_glyphs[0xa3] = glyph_a3;
-    g_glyphs[0xa4] = glyph_a4;
-    g_glyphs[0xa5] = glyph_a5;
-    g_glyphs[0xa6] = glyph_a6;
-    g_glyphs[0xa7] = glyph_a7;
-    g_glyphs[0xa8] = glyph_a8;
-    g_glyphs[0xab] = glyph_ab;
-    g_glyphs[0xac] = glyph_ac;
-    g_glyphs[0xad] = glyph_ad;
-    g_glyphs[0xe0] = glyph_e0;
-    g_glyphs[0xe1] = glyph_e1;
-    g_glyphs[0xe2] = glyph_e2;
-    g_glyphs[0xe3] = glyph_e3;
-    g_glyphs[0xe4] = glyph_e4;
-    g_glyphs[0xe5] = glyph_e5;
-    g_glyphs[0xe6] = glyph_e6;
-    g_glyphs[0xe7] = glyph_e7;
-    g_glyphs[0xe8] = glyph_e8;
-    g_glyphs[0xe9] = glyph_e9;
-    g_glyphs[0xea] = glyph_ea;
-    g_glyphs[0xeb] = glyph_eb;
-    g_glyphs[0xec] = glyph_ec;
-    g_glyphs[0xed] = glyph_ed;
-    g_glyphs[0xee] = glyph_ee;
-    g_glyphs[0xef] = glyph_ef;
-    g_glyphs[0xf1] = glyph_f1;
-    g_glyphs[0xf2] = glyph_f2;
-    g_glyphs[0xf3] = glyph_f3;
-    g_glyphs[0xf8] = glyph_f8;
-    g_glyphs[0xfc] = glyph_fc;
-    g_glyphs[0xfd] = glyph_fd;
+        g_font[i] = glyph_none;
+    g_font[' '] = glyph_20;
+    g_font['!'] = glyph_21;
+    g_font['"'] = glyph_22;
+    g_font['#'] = glyph_23;
+    g_font['$'] = glyph_24;
+    g_font['%'] = glyph_25;
+    g_font['&'] = glyph_26;
+    g_font['\''] = glyph_27;
+    g_font['('] = glyph_28;
+    g_font[')'] = glyph_29;
+    g_font['*'] = glyph_2a;
+    g_font['+'] = glyph_2b;
+    g_font[','] = glyph_2c;
+    g_font['-'] = glyph_2d;
+    g_font['.'] = glyph_2e;
+    g_font['/'] = glyph_2f;
+    g_font['0'] = glyph_0;
+    g_font['1'] = glyph_1;
+    g_font['2'] = glyph_2;
+    g_font['3'] = glyph_3;
+    g_font['4'] = glyph_4;
+    g_font['5'] = glyph_5;
+    g_font['6'] = glyph_6;
+    g_font['7'] = glyph_7;
+    g_font['8'] = glyph_8;
+    g_font['9'] = glyph_9;
+    g_font[':'] = glyph_3a;
+    g_font[';'] = glyph_3b;
+    g_font['<'] = glyph_3c;
+    g_font['='] = glyph_3d;
+    g_font['>'] = glyph_3e;
+    g_font['?'] = glyph_3f;
+    g_font['@'] = glyph_40;
+    g_font['A'] = glyph_A;
+    g_font['B'] = glyph_B;
+    g_font['C'] = glyph_C;
+    g_font['D'] = glyph_D;
+    g_font['E'] = glyph_E;
+    g_font['F'] = glyph_F;
+    g_font['G'] = glyph_G;
+    g_font['H'] = glyph_H;
+    g_font['I'] = glyph_I;
+    g_font['J'] = glyph_J;
+    g_font['K'] = glyph_K;
+    g_font['L'] = glyph_L;
+    g_font['M'] = glyph_M;
+    g_font['N'] = glyph_N;
+    g_font['O'] = glyph_O;
+    g_font['P'] = glyph_P;
+    g_font['Q'] = glyph_Q;
+    g_font['R'] = glyph_R;
+    g_font['S'] = glyph_S;
+    g_font['T'] = glyph_T;
+    g_font['U'] = glyph_U;
+    g_font['V'] = glyph_V;
+    g_font['W'] = glyph_W;
+    g_font['X'] = glyph_X;
+    g_font['Y'] = glyph_Y;
+    g_font['Z'] = glyph_Z;
+    g_font['['] = glyph_5b;
+    g_font['\\'] = glyph_5c;
+    g_font[']'] = glyph_5d;
+    g_font['^'] = glyph_5e;
+    g_font['_'] = glyph_5f;
+    g_font['`'] = glyph_60;
+    g_font['a'] = glyph_a;
+    g_font['b'] = glyph_b;
+    g_font['c'] = glyph_c;
+    g_font['d'] = glyph_d;
+    g_font['e'] = glyph_e;
+    g_font['f'] = glyph_f;
+    g_font['g'] = glyph_g;
+    g_font['h'] = glyph_h;
+    g_font['i'] = glyph_i;
+    g_font['j'] = glyph_j;
+    g_font['k'] = glyph_k;
+    g_font['l'] = glyph_l;
+    g_font['m'] = glyph_m;
+    g_font['n'] = glyph_n;
+    g_font['o'] = glyph_o;
+    g_font['p'] = glyph_p;
+    g_font['q'] = glyph_q;
+    g_font['r'] = glyph_r;
+    g_font['s'] = glyph_s;
+    g_font['t'] = glyph_t;
+    g_font['u'] = glyph_u;
+    g_font['v'] = glyph_v;
+    g_font['w'] = glyph_w;
+    g_font['x'] = glyph_x;
+    g_font['y'] = glyph_y;
+    g_font['z'] = glyph_z;
+    g_font['{'] = glyph_7b;
+    g_font['|'] = glyph_7c;
+    g_font['}'] = glyph_7d;
+    g_font['~'] = glyph_7e;
+    g_font[0x80] = glyph_80;
+    g_font[0x81] = glyph_81;
+    g_font[0x82] = glyph_82;
+    g_font[0x83] = glyph_83;
+    g_font[0x84] = glyph_84;
+    g_font[0x85] = glyph_85;
+    g_font[0x86] = glyph_86;
+    g_font[0x87] = glyph_87;
+    g_font[0x88] = glyph_88;
+    g_font[0x89] = glyph_89;
+    g_font[0x8a] = glyph_8a;
+    g_font[0x8b] = glyph_8b;
+    g_font[0x8c] = glyph_8c;
+    g_font[0x8d] = glyph_8d;
+    g_font[0x8e] = glyph_8e;
+    g_font[0x8f] = glyph_8f;
+    g_font[0x90] = glyph_90;
+    g_font[0x91] = glyph_91;
+    g_font[0x92] = glyph_92;
+    g_font[0x93] = glyph_93;
+    g_font[0x94] = glyph_94;
+    g_font[0x95] = glyph_95;
+    g_font[0x96] = glyph_96;
+    g_font[0x97] = glyph_97;
+    g_font[0x98] = glyph_98;
+    g_font[0x99] = glyph_99;
+    g_font[0x9a] = glyph_9a;
+    g_font[0x9b] = glyph_9b;
+    g_font[0x9c] = glyph_9c;
+    g_font[0x9d] = glyph_9d;
+    g_font[0x9e] = glyph_9e;
+    g_font[0x9f] = glyph_9f;
+    g_font[0xa0] = glyph_a0;
+    g_font[0xa1] = glyph_a1;
+    g_font[0xa2] = glyph_a2;
+    g_font[0xa3] = glyph_a3;
+    g_font[0xa4] = glyph_a4;
+    g_font[0xa5] = glyph_a5;
+    g_font[0xa6] = glyph_a6;
+    g_font[0xa7] = glyph_a7;
+    g_font[0xa8] = glyph_a8;
+    g_font[0xab] = glyph_ab;
+    g_font[0xac] = glyph_ac;
+    g_font[0xad] = glyph_ad;
+    g_font[0xe0] = glyph_e0;
+    g_font[0xe1] = glyph_e1;
+    g_font[0xe2] = glyph_e2;
+    g_font[0xe3] = glyph_e3;
+    g_font[0xe4] = glyph_e4;
+    g_font[0xe5] = glyph_e5;
+    g_font[0xe6] = glyph_e6;
+    g_font[0xe7] = glyph_e7;
+    g_font[0xe8] = glyph_e8;
+    g_font[0xe9] = glyph_e9;
+    g_font[0xea] = glyph_ea;
+    g_font[0xeb] = glyph_eb;
+    g_font[0xec] = glyph_ec;
+    g_font[0xed] = glyph_ed;
+    g_font[0xee] = glyph_ee;
+    g_font[0xef] = glyph_ef;
+    g_font[0xf1] = glyph_f1;
+    g_font[0xf2] = glyph_f2;
+    g_font[0xf3] = glyph_f3;
+    g_font[0xf8] = glyph_f8;
+    g_font[0xfc] = glyph_fc;
+    g_font[0xfd] = glyph_fd;
     return;
 }
 
@@ -396,11 +396,11 @@ void draw_text(int x, int y, char *fmt, ...)
             int left;
 
             c = *++p;
-            g = g_glyphs[c] + 1;
+            g = g_font[c] + 1;
             draw_raised_box(px, y - 2, 14, 14, g_color_panel);
-            left = ((14 - *g_glyphs[c]) >> 1) + px + 1;
+            left = ((14 - *g_font[c]) >> 1) + px + 1;
             for (row = 0; row < 12; row++)
-                for (col = 0; col < *g_glyphs[c]; col++) {
+                for (col = 0; col < *g_font[c]; col++) {
                     if (*g != 0)
                         (*g_put_pixel)(left + col, y + row, color);
                     g++;
@@ -410,14 +410,14 @@ void draw_text(int x, int y, char *fmt, ...)
                 return;
             color = g_draw_color;
         } else {
-            g = g_glyphs[c] + 1;
+            g = g_font[c] + 1;
             for (row = 0; row < 12; row++)
-                for (col = 0; col < *g_glyphs[c]; col++) {
+                for (col = 0; col < *g_font[c]; col++) {
                     if (*g != 0)
                         (*g_put_pixel)(px + col, y + row, color);
                     g++;
                 }
-            px += *g_glyphs[c] + 1;
+            px += *g_font[c] + 1;
             if (px > g_screen_right - 10)
                 return;
             color = g_draw_color;
@@ -468,7 +468,7 @@ int font_has_char(int c)
     init_font();
     if (c > 255)
         return 0;
-    return (int)*g_glyphs[c] > 0;
+    return (int)*g_font[c] > 0;
 }
 
 /* draw_big_text (5589:0a51): double size */
@@ -481,19 +481,19 @@ void draw_big_text(int x, int y, char *s)
     px = x;
     for (p = s; *p != 0; p++) {
         c = (unsigned char)*p;
-        g = g_glyphs[c] + 1;
+        g = g_font[c] + 1;
         for (row = 0; row < 12; row++)
-            for (col = 0; col < *g_glyphs[c]; col++) {
+            for (col = 0; col < *g_font[c]; col++) {
                 if (*g != 0) {
                     (*g_put_pixel)(col * 2 + px, row * 2 + y, g_draw_color);
                     (*g_put_pixel)(col * 2 + px, row * 2 + y + 1, g_draw_color);
                     (*g_put_pixel)(col * 2 + px + 1, row * 2 + y, g_draw_color);
                     (*g_put_pixel)(col * 2 + px + 1, row * 2 + y + 1, g_draw_color);
                 } else
-                    smooth_big_pixel(col * 2 + px, row * 2 + y, g_glyphs[c], col, row);
+                    smooth_big_pixel(col * 2 + px, row * 2 + y, g_font[c], col, row);
                 g++;
             }
-        px += (*g_glyphs[c] + 1) * 2;
+        px += (*g_font[c] + 1) * 2;
     }
     return;
 }
@@ -509,7 +509,7 @@ int text_width(char *s)
     for (p = s; *p != 0; p++) {
         c = (unsigned char)*p;
         if (c != '~')
-            width += *g_glyphs[c] + 1;
+            width += *g_font[c] + 1;
     }
     return width;
 }
@@ -526,14 +526,14 @@ void walk_text_pixels(char *s, void (*fn)(int x, int y))
     px = 0;
     for (p = s; *p != 0; p++) {
         c = (unsigned char)*p;
-        g = g_glyphs[c] + 1;
+        g = g_font[c] + 1;
         for (row = 0; row < 12; row++)
-            for (col = 0; col < *g_glyphs[c]; col++) {
+            for (col = 0; col < *g_font[c]; col++) {
                 if (*g != 0)
                     (*fn)(px + col, row);
                 g++;
             }
-        px += *g_glyphs[c] + 1;
+        px += *g_font[c] + 1;
     }
 }
 

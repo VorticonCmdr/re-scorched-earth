@@ -7,21 +7,21 @@
  * bounding box, and settle the dirt columns.
  */
 
-extern void draw_ring();            /* 0x3c70:0590 (x,y,r,c_in,0xf0,c_out) */
+extern void draw_disc_ring();            /* 0x3c70:0590 (x,y,r,c_in,0xf0,c_out) */
 extern int  random_below();         /* 0x2bf9:048b */
-extern void start_tone();           /* 0:a281 */
-extern void compute_arc();          /* 0x3dcc:00a1 */
-extern void settle_dirt_columns();  /* 0x162c:0078 */
+extern void sound();           /* 0:a281 */
+extern void offset_to_screen();          /* 0x3dcc:00a1 */
+extern void mark_dirt_radius();  /* 0x162c:0078 */
 
 extern void draw_sky_pixel();       /* 0x32c2:1519 (x,y) */
 extern void (*g_palette_set_entry)();  /* 0xef08 (index,r,g,b) far fn ptr */
 extern void (*g_palette_upload)();     /* 0xeefc (first,count) far fn ptr */
-extern void stop_tone();            /* 0:a2b1 */
-extern void fuzzy_box_walk();       /* 0x165a:0027 (w,h,far fn) */
-/* compute_arc declared above */
+extern void nosound();            /* 0:a2b1 */
+extern void dissolve_all();       /* 0x165a:0027 (w,h,far fn) */
+/* offset_to_screen declared above */
 extern double cos();                /* 0:13d1 */
 extern double sin();                /* 0:1204 */
-extern double g_deg2rad;            /* 0x6274 */
+extern double g_fuzzy_deg2rad;            /* 0x6274 */
 extern int g_field_top;             /* 0xef40 */
 extern int g_field_bottom;          /* 0xef38 */
 extern int cfg_sound;               /* 0xef46 */
@@ -39,18 +39,18 @@ extern struct player g_players[];   /* 0xd568 : records of 0xca bytes */
 extern int cfg_maxplayers;          /* 0x50d4 */
 extern int g_current_weapon;        /* 0xe344 */
 extern float g_falloff;             /* 0x627c (dword) */
-extern double blast_dist_sq();      /* 0x3c70:002b (x,y,px,py)->double */
+extern double distance_squared();      /* 0x3c70:002b (x,y,px,py)->double */
 extern double sqrt();               /* 0:0fc8 */
-extern void player_damage();        /* 0x3912:04b2 (far *p, dmg, flag) */
+extern void hit_tank();        /* 0x3912:04b2 (far *p, dmg, flag) */
 
-extern int g_sound_on;      /* 0xef46 */
+extern int cfg_sound;      /* 0xef46 */
 extern int g_blast_xmin;    /* 0xecc0 */
 extern int g_blast_ymin;    /* 0xecc2 */
 extern int g_blast_xmax;    /* 0xecc4 */
 extern int g_blast_ymax;    /* 0xecc6 */
 extern int g_field_left;    /* 0xef42 */
 extern int g_field_right;   /* 0xef3c */
-extern int g_wrap_mode;     /* 0x510e */
+extern int g_walls_wrap;     /* 0x510e */
 extern int (*g_get_pixel)();/* 0xeef8 (x,y)->colour */
 
 fuzzy_blast_disc(x, y, r)
@@ -61,23 +61,23 @@ int x, y, r;
     int by;                 /* [bp-6] */
     int i;                  /* di */
 
-    if (g_sound_on)
-        start_tone(random_below(0x32));
+    if (cfg_sound)
+        sound(random_below(0x32));
     for (i = 1; i <= r; i++) {
         color = 0xdc - i * 0x14 / r;
-        draw_ring(x, y, i, color + 1, 0xf0, color);
+        draw_disc_ring(x, y, i, color + 1, 0xf0, color);
     }
-    compute_arc(x, y, r, r, &bx, &by);
+    offset_to_screen(x, y, r, r, &bx, &by);
     if (bx > g_blast_xmax)
         g_blast_xmax = bx;
     if (by > g_blast_ymax)
         g_blast_ymax = by;
-    compute_arc(x, y, -r, -r, &bx, &by);
+    offset_to_screen(x, y, -r, -r, &bx, &by);
     if (bx < g_blast_xmin)
         g_blast_xmin = bx;
     if (by < g_blast_ymin)
         g_blast_ymin = by;
-    settle_dirt_columns(x, r);
+    mark_dirt_radius(x, r);
 }
 
 /* fuzzy_blast_erase (4451:00f5): erase one fuzzy pixel at (blast origin + x, y),
@@ -92,7 +92,7 @@ int x, y;
     sx = g_blast_xmin + x;
     sy = g_blast_ymin + y;
     if (sx < g_field_left || sx > g_field_right) {
-        if (g_wrap_mode == 0)
+        if (g_walls_wrap == 0)
             return;
         if (sx < g_field_left)
             sx = g_field_right - (g_field_left - sx - 1);
@@ -131,15 +131,15 @@ int x, y;
     for (i = 0x14; i > 5; i--) {
         for (j = 0; j < 4; j++) {
             radius = (double)random_below(0x14 - i + 0x14);
-            angle = (double)random_below(0x168) * g_deg2rad;
+            angle = (double)random_below(0x168) * g_fuzzy_deg2rad;
             dx = (int)(cos(angle) * radius);
             dy = (int)(sin(angle) * radius);
-            compute_arc(x, y, dx, dy, &ex, &ey);
+            offset_to_screen(x, y, dx, dy, &ex, &ey);
             fuzzy_blast_disc(ex, ey, i);
         }
     }
     if (cfg_sound != 0)
-        stop_tone();
+        nosound();
     g_blast_xmin--;
     g_blast_xmax++;
     g_blast_ymin--;
@@ -152,7 +152,7 @@ int x, y;
         g_blast_ymax = g_field_top;
     if (g_blast_ymin > g_field_bottom)
         g_blast_ymin = g_field_bottom;
-    fuzzy_box_walk(g_blast_xmax - g_blast_xmin + 1, g_blast_ymax - g_blast_ymin + 1,
+    dissolve_all(g_blast_xmax - g_blast_xmin + 1, g_blast_ymax - g_blast_ymin + 1,
                    fuzzy_blast_erase);
 }
 
@@ -182,10 +182,10 @@ int x, y, r;
     for (i = r; i > 3; i--) {
         for (j = 0; j < 4; j++) {
             radius = (double)random_below(2 * r - i);
-            angle = (double)random_below(0x168) * g_deg2rad;
+            angle = (double)random_below(0x168) * g_fuzzy_deg2rad;
             dx = (int)(cos(angle) * radius);
             dy = (int)(sin(angle) * radius);
-            compute_arc(x, y, dx, dy, &ex, &ey);
+            offset_to_screen(x, y, dx, dy, &ex, &ey);
             fuzzy_blast_disc(ex, ey, i);
         }
     }
@@ -193,18 +193,18 @@ int x, y, r;
         if (g_players[i].alive != 0) {
             double dist;
             int dmg;
-            dist = sqrt(blast_dist_sq(x, y, g_players[i].x, g_players[i].y));
+            dist = sqrt(distance_squared(x, y, g_players[i].x, g_players[i].y));
             if ((double)r > dist) {
                 dmg = (int)((r - dist) * g_falloff / r);
                 dmg = (g_current_weapon + 1) * dmg;
                 if (dmg > 0x64)
                     dmg = 0x6e;
-                player_damage(&g_players[i], dmg, 1);
+                hit_tank(&g_players[i], dmg, 1);
             }
         }
     }
     if (cfg_sound != 0)
-        stop_tone();
+        nosound();
     g_blast_xmin--;
     g_blast_xmax++;
     g_blast_ymin--;
@@ -217,6 +217,6 @@ int x, y, r;
         g_blast_ymax = g_field_top;
     if (g_blast_ymin > g_field_bottom)
         g_blast_ymin = g_field_bottom;
-    fuzzy_box_walk(g_blast_xmax - g_blast_xmin + 1, g_blast_ymax - g_blast_ymin + 1,
+    dissolve_all(g_blast_xmax - g_blast_xmin + 1, g_blast_ymax - g_blast_ymin + 1,
                    fuzzy_blast_erase);
 }

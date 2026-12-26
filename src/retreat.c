@@ -52,10 +52,10 @@ extern char *g_msg_retreat3;            /* 0x23c4 */
 extern char *g_msg_yes;                 /* 0x2250 */
 extern char *g_msg_no;                  /* 0x2254 */
 extern int  g_status_y;                 /* 0x518e */
-extern int  g_status_energy_x;          /* 0xe9d6 */
-extern int  g_status_number_x;          /* 0xe9da */
-extern int  g_status_shield_x;          /* 0xe9ea */
-extern int  g_status_power_x;           /* 0xe9ee */
+extern int  g_status_power_x;          /* 0xe9d6 */
+extern int  g_status_angle_x;          /* 0xe9da */
+extern int  g_status_max_power_x;          /* 0xe9ea */
+extern int  g_status_battery_x;           /* 0xe9ee */
 extern int  g_color_white;              /* 0xef26 */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  g_color_light_edge;         /* 0xef2e */
@@ -217,15 +217,15 @@ struct player *p;
             draw_sky_pixel(p->tip_x + j, p->tip_y + i);
     erase_tank(p);
     if (cfg_play_mode == 1) {
-        erase_player_bar(i * 6 + g_status_energy_x, g_status_y + 1,
-                         i * 6 + g_status_energy_x + 5, g_status_y + 10, i);
-        (*g_fill_rect)(i * 11 + g_status_number_x, g_status_y,
-                       (i + 1) * 11 + g_status_number_x - 1, g_status_y + 11, g_color_panel);
+        erase_player_bar(i * 6 + g_status_power_x, g_status_y + 1,
+                         i * 6 + g_status_power_x + 5, g_status_y + 10, i);
+        (*g_fill_rect)(i * 11 + g_status_angle_x, g_status_y,
+                       (i + 1) * 11 + g_status_angle_x - 1, g_status_y + 11, g_color_panel);
         if (cfg_status_bar != 0) {
-            erase_player_bar(i * 6 + g_status_shield_x, g_status_y + 13,
-                             i * 6 + g_status_shield_x + 5, g_status_y + 22, i);
-            erase_player_bar(i * 6 + g_status_power_x, g_status_y + 13,
-                             i * 6 + g_status_power_x + 5, g_status_y + 22, i);
+            erase_player_bar(i * 6 + g_status_max_power_x, g_status_y + 13,
+                             i * 6 + g_status_max_power_x + 5, g_status_y + 22, i);
+            erase_player_bar(i * 6 + g_status_battery_x, g_status_y + 13,
+                             i * 6 + g_status_battery_x + 5, g_status_y + 22, i);
         }
     }
     explode(p->x, p->y, g_weapons[0].radius, 1);

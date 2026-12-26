@@ -26,13 +26,13 @@ extern int g_field_bottom;    /* 0xef38 */
 extern int g_field_top;       /* 0xef40 */
 extern int cfg_sound;         /* 0xef46 */
 
-/* drawing + sound helpers (external modules; masked relocations) */
-extern void draw_light_beam(int x, int y, int a, int b, int c, int d); /* 0x3912:08d5 */
-extern void draw_dying_tank(struct player far *p, int b, int c);       /* 0x3912:0007 */
-extern void redraw_tank_area(struct player far *p);                    /* 0x3912:015d */
-extern void sound(int freq);                                           /* 0x4571:0111 */
-extern void nosound(void);                                             /* 0x4571:0168 */
-extern void restore_strip(int x0, int x1);                             /* 0x162c:0104 */
+/* drawing + speaker_tone_on helpers (external modules; masked relocations) */
+extern void draw_barrel_line(int x, int y, int a, int b, int c, int d); /* 0x3912:08d5 */
+extern void draw_tank(struct player far *p, int b, int c);       /* 0x3912:0007 */
+extern void erase_tank(struct player far *p);                    /* 0x3912:015d */
+extern void speaker_tone_on(int freq);                                           /* 0x4571:0111 */
+extern void speaker_off(void);                                             /* 0x4571:0168 */
+extern void mark_dirt_columns(int x0, int x1);                             /* 0x162c:0104 */
 
 /* the dying tank's record (only the fields this effect reads) */
 struct player {
@@ -126,7 +126,7 @@ struct player far *p;
     if (p->y > bottom)
         bottom = g_field_bottom - 5;
 
-    draw_light_beam(p->f94 * p->f04 + p->x, p->y + p->f06,
+    draw_barrel_line(p->f94 * p->f04 + p->x, p->y + p->f06,
                     p->f12, p->f14, p->f1a + 4, 0x78);
 
     di = 0;
@@ -134,9 +134,9 @@ struct player far *p;
     while (p->y <= bottom) {
         if (cfg_sound != 0) {
             if (di == 0)
-                sound(0x1388);
+                speaker_tone_on(0x1388);
             else if (di == 0x3c)
-                sound(0x12c);
+                speaker_tone_on(0x12c);
             else if (di > 0x77)
                 di = -1;
             di++;
@@ -144,9 +144,9 @@ struct player far *p;
         si = random_below(0x13);
         if (si == 0) {
             if (flag == 1) {
-                draw_dying_tank(p, 0, 1);
+                draw_tank(p, 0, 1);
                 p->y++;
-                draw_dying_tank(p, 0, 0);
+                draw_tank(p, 0, 0);
                 melt_remove_dirt(p->x, p->y);
                 for (si = -6; si < 6; si++)
                     melt_pixel(p->x + si, p->y + 2);
@@ -164,7 +164,7 @@ struct player far *p;
     }
 
     if (cfg_sound != 0) {
-        sound(0x1388);
+        speaker_tone_on(0x1388);
         freq = 0x1388;
     }
     for (si = 0; si < 6; si++) {
@@ -177,7 +177,7 @@ struct player far *p;
             }
         }
     }
-    redraw_tank_area(p);
+    erase_tank(p);
 
     range = bottom - g_field_top - 5;
     (*g_palette_read)(0xaf, 0xa);
@@ -186,7 +186,7 @@ struct player far *p;
         if (freq > 0x3a98)
             freq = 0x3a98;
         if (cfg_sound != 0)
-            sound(freq);
+            speaker_tone_on(freq);
         (*g_palette_rotate)(0xaf, 0xa);
         px = random_below(0x15) + p->x - 10;
         di = random_below(range) + g_field_top + 5;
@@ -195,7 +195,7 @@ struct player far *p;
     }
 
     if (cfg_sound != 0)
-        nosound();
+        speaker_off();
     for (di = g_field_bottom; di >= g_field_top; di--) {
         for (si = p->x - 15; si <= p->x + 15; si++) {
             color = (*g_get_pixel)(si, di);
@@ -203,5 +203,5 @@ struct player far *p;
                 draw_sky_pixel(si, di);
         }
     }
-    return restore_strip(p->x - 15, p->x + 15);
+    return mark_dirt_columns(p->x - 15, p->x + 15);
 }

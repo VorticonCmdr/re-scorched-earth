@@ -31,32 +31,32 @@ struct player {
 
 extern struct player g_players[];   /* 0xd568, records of 0xca bytes */
 extern int   cfg_sound;             /* 0xef46 */
-extern unsigned char *g_plasma_texture;  /* 0x5104 : far ptr to the blast texture bitmap (NULL -> flat) */
+extern unsigned char *g_blast_texture;  /* 0x5104 : far ptr to the blast texture bitmap (NULL -> flat) */
 extern float g_plasma_damage;       /* 0x5692 : 100.0 */
 extern struct player *g_current_player;  /* far ptr at 0x5182 (seg 0x5184) -- the shooter */
-extern int   g_plasma_radius_max;   /* 0x12aa : radius clamp */
+struct weapon { char _p00[0x18]; int radius; char _p1a[0x1a]; };
+extern struct weapon g_weapons[];       /* 0x11f6 */
 extern int   g_plasma_box_x0;       /* 0xe9bc */
 extern int   g_plasma_box_y0;       /* 0xe9be */
-extern int   g_plasma_stride;       /* 0xe51e : texture row stride */
+extern int   g_blast_texture_width;       /* 0xe51e : texture row stride */
 
 extern unsigned (*g_get_pixel)();   /* 0xeef8 : (x, y) -> colour */
 extern void  (*g_put_pixel)();      /* 0xeef4 : (x, y, colour) */
-extern void  restore_sky_pixel();   /* 32c2:1519 : (x, y) -> colour back to sky */
+extern void  draw_sky_pixel();   /* 32c2:1519 : (x, y) -> colour back to sky */
 extern void  (*g_palette_rotate)(); /* 0xef04 : (first, count) */
 
-extern void  plasma_begin();        /* 3d1e:00ae () */
-extern void  compute_arc();         /* 3dcc:00a1 (x,y,dx,dy,&outx,&outy) */
-extern void  draw_disc_cb();        /* 3c70:07f6 (x,y,r,c1,c2, cb) */
-extern void  erase_disc_cb();       /* 3c70:09ca (x,y,r, cb) */
+extern void  set_explosion_palette();        /* 3d1e:00ae () */
+extern void  offset_to_screen();         /* 3dcc:00a1 (x,y,dx,dy,&outx,&outy) */
+extern void  walk_disc_ring();        /* 3c70:07f6 (x,y,r,c1,c2, cb) */
+extern void  walk_disc();       /* 3c70:09ca (x,y,r, cb) */
 extern double distance_squared();   /* 3c70:002b (x1,y1,x2,y2) -> double */
-extern void  plasma_service();      /* 21e6:0220 () */
 extern int   next_living_player();  /* 2a16:1648 (int *pos, struct player **out) -> int */
-extern void  player_damage();       /* 3912:04b2 (struct player *p, int amount, int flag) */
-extern void  palette_set();         /* 456b:0005 (index, r, g, b) */
+extern void  hit_tank();       /* 3912:04b2 (struct player *p, int amount, int flag) */
+extern void  set_vga_color();         /* 456b:0005 (index, r, g, b) */
 
 /* RTL (Borland): called as far thunks in the EXE */
 extern void  sound();               /* 0:a281 (unsigned freq) */
-extern void  nosound();             /* 4571:0168 () */
+extern void  speaker_off();             /* 4571:0168 () */
 extern void  delay();               /* 0:9af6 (unsigned ms) */
 extern double sqrt();               /* 0:0fc8 */
 
@@ -68,28 +68,27 @@ extern void  plasma_erase_pixel();  /* 3770:03eb */
 void plasma_explode();              /* 3770:041d, defined below */
 
 /* the battery-count dialog's toolkit + globals (all external = masked calls) */
-extern void far *tk_open_win(int a, int b, int c, int d);   /* 3ed0:000d */
-extern void  tk_close_win(void far *w);                     /* 3ed0:01f4 */
-extern void  tk_box(int a, int b, int c, int d, int color); /* 3dab:000b */
-extern void  tk_text_color(int color);                      /* 3ea1:028f */
-extern void  tk_label(int x, int y, char far *s);           /* 4589:0684 */
-extern void  (*g_draw_vline)(int a, int b, int c, int color); /* 0xef0c */
-extern void  (*g_draw_hline)(int a, int b, int c, int color); /* 0xef10 */
+extern void far *save_screen_area(int a, int b, int c, int d);   /* 3ed0:000d */
+extern void  restore_screen_area(void far *w);                     /* 3ed0:01f4 */
+extern void  draw_raised_box(int a, int b, int c, int d, int color); /* 3dab:000b */
+extern void  set_draw_color(int color);                      /* 3ea1:028f */
+extern void  draw_text(int x, int y, char far *s);           /* 4589:0684 */
+extern void  (*g_hline)(int a, int b, int c, int color); /* 0xef0c */
+extern void  (*g_vline)(int a, int b, int c, int color); /* 0xef10 */
 extern void  (*g_fill_rect)(int a, int b, int c, int d, int color); /* 0xef14 */
-extern int   get_event();            /* 21e6:0220 -> event code */
-extern int   mouse_poll(int far *a, int far *b); /* 44e7:0533 */
-extern void  mouse_flush();          /* 44e7:0213 */
-extern void  mouse_cursor_on();      /* 44e7:0147 */
-extern void  mouse_cursor_off();     /* 44e7:01c5 */
+extern int   kb_poll_scan();            /* 21e6:0220 -> event code */
+extern int   pointer_get(int far *a, int far *b); /* 44e7:0533 */
+extern void  pointer_update();          /* 44e7:0213 */
+extern void  pointer_show();      /* 44e7:0147 */
+extern void  pointer_hide();     /* 44e7:01c5 */
 
 extern int   g_item_battery;         /* 0xd556 : plasma weapon's inventory index */
-extern int   g_plasma_radius_min;    /* 0x1242 : base blast radius */
 extern int   g_draw_color;           /* 0x6e2a */
 extern int   g_color_panel;          /* 0xef28 : 0x97 */
 extern int   g_color_disabled;       /* 0xef24 : 0x99 */
 extern int   g_color_text;           /* 0xef22 : 0x98 */
-extern char far *g_str_236c;         /* 0x236c/0x236e : "Plasma" title */
-extern char far *g_str_2370;         /* 0x2370/0x2372 : "Fire" label */
+extern char far *g_msg_batteries_to_discharge;         /* 0x236c/0x236e : "Plasma" title */
+extern char far *g_msg_engage;         /* 0x2370/0x2372 : "Fire" label */
 
 /* plasma_fire (3770:0009): ask how many batteries (0..10) to spend, then detonate.
  * With no batteries it just fires a minimum-radius blast.  The dialog is a toolkit
@@ -108,38 +107,38 @@ int x, y;
     register int k;         /* di : loop counter */
 
     if (g_current_player->inventory[g_item_battery] == 0) {
-        plasma_explode(x, y, g_plasma_radius_min);
+        plasma_explode(x, y, g_weapons[1].radius);
         return;
     }
-    win = tk_open_win(0x64, 0x64, 0xf0, 0xa5);
-    tk_box(0x64, 0x64, 0x8c, 0x41, g_color_panel);
-    tk_text_color(g_color_text);
-    tk_label(0x6a, 0x69, g_str_236c);
+    win = save_screen_area(0x64, 0x64, 0xf0, 0xa5);
+    draw_raised_box(0x64, 0x64, 0x8c, 0x41, g_color_panel);
+    set_draw_color(g_color_text);
+    draw_text(0x6a, 0x69, g_msg_batteries_to_discharge);
     count = g_current_player->inventory[g_item_battery];
     if (count > 0xa)
         count = 0xa;
     for (nsel = 0; nsel < count; nsel++) {
         y1 = nsel * 0xa + 0x73;
         y0 = nsel * 0xa + 0x69;
-        (*g_draw_vline)(y0, y1, 0x76, g_draw_color);
-        (*g_draw_hline)(y0, 0x76, 0x80, g_draw_color);
-        (*g_draw_vline)(y0, y1, 0x80, g_draw_color);
-        (*g_draw_hline)(y1, 0x76, 0x80, g_draw_color);
+        (*g_hline)(y0, y1, 0x76, g_draw_color);
+        (*g_vline)(y0, 0x76, 0x80, g_draw_color);
+        (*g_hline)(y0, y1, 0x80, g_draw_color);
+        (*g_vline)(y1, 0x76, 0x80, g_draw_color);
     }
-    tk_box(0x7d, 0x87, 0x32, 0x14, g_color_panel);
-    tk_text_color(g_color_text);
-    tk_label(0x83, 0x8c, g_str_2370);
-    while (get_event() != 0x80)
+    draw_raised_box(0x7d, 0x87, 0x32, 0x14, g_color_panel);
+    set_draw_color(g_color_text);
+    draw_text(0x83, 0x8c, g_msg_engage);
+    while (kb_poll_scan() != 0x80)
         ;
-    while (mouse_poll((int far *) 0, (int far *) 0) != 0)
+    while (pointer_get((int far *) 0, (int far *) 0) != 0)
         ;
-    mouse_cursor_on();
+    pointer_show();
     nsel = 0;
     for (;;) {
-        mouse_flush();
-        ev = get_event();
+        pointer_update();
+        ev = kb_poll_scan();
         if (ev == 0x80) {
-            if (mouse_poll(&v6, &v8) != 0) {
+            if (pointer_get(&v6, &v8) != 0) {
                 if (v6 > 0x69 && count * 0xa + 0x69 > v6 && v8 > 0x76 && v8 < 0x80)
                     ev = (v6 - 0x69) / 0xa + 2;
                 if (v6 > 0x7d && v6 < 0xaf && v8 > 0x87 && v8 < 0x9b)
@@ -150,11 +149,11 @@ int x, y;
         case 0x1c:
         case 0x39:
             g_current_player->inventory[g_item_battery] -= nsel;
-            mouse_cursor_off();
-            tk_close_win(win);
+            pointer_hide();
+            restore_screen_area(win);
             plasma_explode(g_current_player->x, g_current_player->y,
-                (g_plasma_radius_max - g_plasma_radius_min) * nsel / 0xa
-                    + g_plasma_radius_min);
+                (g_weapons[3].radius - g_weapons[1].radius) * nsel / 0xa
+                    + g_weapons[1].radius);
             return;
         case 2: case 3: case 4: case 5: case 6:
         case 7: case 8: case 9: case 10: case 11:
@@ -163,13 +162,13 @@ int x, y;
                 k = count;
             if (k != nsel) {
                 nsel = k;
-                mouse_cursor_off();
+                pointer_hide();
                 for (k = 0; k < count; k++) {
                     int color;
                     color = (k < nsel) ? g_color_disabled : g_color_panel;
                     (*g_fill_rect)(k * 0xa + 0x6a, 0x77, k * 0xa + 0x72, 0x7f, color);
                 }
-                mouse_cursor_on();
+                pointer_show();
             }
             break;
         }
@@ -189,8 +188,8 @@ int x, y;
         (color >= 0x50 && color <= 0x68) != 0)
         return;
     (*g_put_pixel)(x, y,
-        *(g_plasma_texture + (x - g_plasma_box_x0) +
-          (y - g_plasma_box_y0) * g_plasma_stride) + 0xc8);
+        *(g_blast_texture + (x - g_plasma_box_x0) +
+          (y - g_plasma_box_y0) * g_blast_texture_width) + 0xc8);
 }
 
 /* plasma_flat_pixel (3770:0385): the same, in plain colour 200, without texture. */
@@ -212,7 +211,7 @@ void plasma_erase_pixel(x, y)
 int x, y;
 {
     if ((*g_get_pixel)(x, y) >= 0xc8)
-        restore_sky_pixel(x, y);
+        draw_sky_pixel(x, y);
 }
 
 /* plasma_explode (3770:041d): grow a plasma ball out to `radius`, play the sound
@@ -228,10 +227,10 @@ register int radius;        /* di = clamped radius (register param, cached at en
     register int si;        /* loop */
 
     pos = 0;
-    if (radius > g_plasma_radius_max)
-        radius = g_plasma_radius_max;
-    plasma_begin();
-    compute_arc(x, y, -radius, -radius, &g_plasma_box_x0, &g_plasma_box_y0);
+    if (radius > g_weapons[3].radius)
+        radius = g_weapons[3].radius;
+    set_explosion_palette();
+    offset_to_screen(x, y, -radius, -radius, &g_plasma_box_x0, &g_plasma_box_y0);
 
     /* phase 1: grow the disc ring by ring */
     for (si = 1; si <= radius; si++) {
@@ -241,12 +240,12 @@ register int radius;        /* di = clamped radius (register param, cached at en
             else
                 sound(0xc8);
         }
-        if (g_plasma_texture)
-            draw_disc_cb(x, y, si, 0xc8, 0xef, plasma_draw_pixel);
+        if (g_blast_texture)
+            walk_disc_ring(x, y, si, 0xc8, 0xef, plasma_draw_pixel);
         else
-            draw_disc_cb(x, y, si, 0xc8, 0xef, plasma_flat_pixel);
+            walk_disc_ring(x, y, si, 0xc8, 0xef, plasma_flat_pixel);
         (*g_palette_rotate)(0xc8, 0x28);
-        plasma_service();
+        kb_poll_scan();
     }
 
     /* phase 2: hold and crackle */
@@ -259,19 +258,19 @@ register int radius;        /* di = clamped radius (register param, cached at en
         }
         (*g_palette_rotate)(0xc8, 0x28);
         delay(5);
-        plasma_service();
+        kb_poll_scan();
     }
 
     /* phase 3: fade the palette to blue */
     if (cfg_sound)
-        nosound();
+        speaker_off();
     for (si = 0xc8; si < 0xf2; si++) {
-        palette_set(si, 9, 9, 0x1f);
+        set_vga_color(si, 9, 9, 0x1f);
         delay(0xa);
     }
 
     /* phase 4: erase the ball */
-    erase_disc_cb(x, y, radius, plasma_erase_pixel);
+    walk_disc(x, y, radius, plasma_erase_pixel);
 
     /* phase 5: damage every living tank within the radius, except the shooter */
     while (next_living_player(&pos, &p)) {
@@ -284,7 +283,7 @@ register int radius;        /* di = clamped radius (register param, cached at en
             damage += 80;
             if (damage > 100)
                 damage = 110;
-            player_damage(p, damage, 1);
+            hit_tank(p, damage, 1);
         }
     }
     return;

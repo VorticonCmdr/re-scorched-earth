@@ -4,9 +4,9 @@
  *
  * Externs: g_weapons 0x11f6 (Weapon[48], stride 0x34; .spread int at +0x18);
  *          g_current_weapon 0xe344; g_hit_player 0xe1e4 (far Player*);
- *          g_hit_was_shield 0xe1e8; play_tone 4571:0007 (freq,dur);
- *          apply_shield_hit 3912:04b2 (Player*,int,int);
- *          apply_tank_hit   2a16:0fe8 (Player*,int,int);
+ *          g_hit_was_shield 0xe1e8; beep 4571:0007 (freq,dur);
+ *          hit_tank 3912:04b2 (Player*,int,int);
+ *          player_damage   2a16:0fe8 (Player*,int,int);
  *          funky_explode 2dce:01b4 (same module, forward -> 1 far-call-opt byte).
  */
 
@@ -30,9 +30,9 @@ extern struct weapon g_weapons[];           /* 0x11f6 */
 extern int g_current_weapon;                /* 0xe344 */
 extern struct player far *g_hit_player;     /* 0xe1e4 */
 extern int g_hit_was_shield;                /* 0xe1e8 */
-extern int play_tone();                     /* 4571:0007 */
-extern int apply_shield_hit();              /* 3912:04b2 */
-extern int apply_tank_hit();                /* 2a16:0fe8 */
+extern int beep();                     /* 4571:0007 */
+extern int hit_tank();              /* 3912:04b2 */
+extern int player_damage();                /* 2a16:0fe8 */
 extern void funky_explode();                /* 2dce:01b4 */
 
 /* funky_bomb_hit (2dce:0000): a direct hit; if a tank was struck, either a
@@ -50,12 +50,12 @@ int x, y;
     spread = g_weapons[g_current_weapon].spread;
     if (g_hit_player != 0) {
         if (g_hit_was_shield) {
-            play_tone(0x3e8, 0xa);
+            beep(0x3e8, 0xa);
             p = g_hit_player;
-            apply_shield_hit(p, 0xa, 0);
+            hit_tank(p, 0xa, 0);
             return;
         }
-        apply_tank_hit(g_hit_player, g_hit_player->field_a2, 1);
+        player_damage(g_hit_player, g_hit_player->field_a2, 1);
     }
     return funky_explode(x, y, spread);
 }
@@ -71,7 +71,6 @@ extern struct rgb g_funky_colors[5];        /* 0x1f62 */
 extern struct vec g_funky_ends[];           /* 0xcf64: where each trail stopped */
 extern int  g_funky_index;                  /* 0xcf8c */
 extern int  g_funky_erasing;                /* 0xcf8e */
-extern int  g_death_radius;                 /* 0x1276: a field of g_weapons */
 extern int  g_field_left, g_field_right, g_field_top, g_field_bottom;
 extern int  g_draw_color;                   /* 0x6e2a */
 extern int  cfg_sound;                      /* 0xef46 */
@@ -121,7 +120,7 @@ register int r;
 
             dist = sqrt(distance_squared(x, y, p->x, p->y));
             if (r > dist)
-                apply_shield_hit(p, (int)((r - dist) * 100.0 / r), 1);
+                hit_tank(p, (int)((r - dist) * 100.0 / r), 1);
         }
     }
     if (cfg_sound != 0)
@@ -200,7 +199,7 @@ int x, y, spread;
         else
             walk_disc(g_funky_ends[i].x, g_funky_ends[i].y, radius[i], draw_sky_pixel);
     }
-    explode(x, y, g_death_radius, 1);
+    explode(x, y, g_weapons[2].spread, 1);
     return;
 }
 

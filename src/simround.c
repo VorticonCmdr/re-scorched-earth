@@ -44,11 +44,12 @@ struct player {
 };
 extern struct player g_players[];   /* 0xd568 */
 
-struct control_handler {
-    void (far *step)();
-    char _pad[0x10 - 4];
+struct ai_type {
+    char _p00[8];
+    void (far *step)();                 /* +0x08 */
+    void (far *after_shot)();
 };
-extern struct control_handler g_control_handlers[];  /* DGROUP 0x026a */
+extern struct ai_type g_ai_types[];     /* 0x0272 */
 
 extern char g_player_keys[][12];        /* 0xe2c8 */
 extern int  g_simul_computers[];        /* 0xec8c */
@@ -64,41 +65,41 @@ extern int g_living_players;            /* 0xe340 */
 extern int cfg_fast_computers;          /* 0x50ee */
 extern int g_fast_mode;                 /* 0x50f0 */
 extern int g_projectiles_active;        /* 0x1c78 */
-extern int g_computer_step_flag;        /* 0x50ec */
+extern int g_dirt_settling;        /* 0x50ec */
 extern int cfg_sky;                     /* 0x5110 */
 extern int g_current_weapon;            /* 0xe344 */
-extern int g_simul_index;               /* 0x6218 */
+extern int g_simul_computer_turn;               /* 0x6218 */
 
-extern void set_palette();              /* 456b:0005 (index, r, g, b) */
-extern void turn_barrel();              /* 3a16:12e0 (cp, dir) */
-extern void adjust_power();             /* 3a16:0abe (cp, delta) */
+extern void set_vga_color();              /* 456b:0005 (index, r, g, b) */
+extern void player_turn_barrel();              /* 3a16:12e0 (cp, dir) */
+extern void player_change_power();             /* 3a16:0abe (cp, delta) */
 extern void fire_weapon();              /* 38b5:1102 */
 extern void cycle_weapon();             /* 38b5:13c0 (dir) */
-extern int  barrel_angle();             /* 3912:0ad4 */
+extern int  current_aim_angle();             /* 3912:0ad4 */
 extern void select_weapon();            /* 38b5:145b (n) */
-extern int  shield_percent();           /* 3a16:121f (p) */
+extern int  player_shield_percent();           /* 3a16:121f (p) */
 
 extern void (far *g_fill_rect)();       /* 0xef14 (x1, y1, x2, y2, colour) */
 extern int  g_color_black;              /* 0xef2c */
-extern int  g_bar_y;                    /* 0x518e */
-extern int  g_bar_x_power;              /* 0xe9d6 */
-extern int  g_bar_x_shield;             /* 0xe9ee */
-extern int  g_bar_x_health;             /* 0xe9ea */
-extern int  g_status_bars;              /* 0x5142 */
+extern int  g_status_y;                    /* 0x518e */
+extern int  g_status_power_x;              /* 0xe9d6 */
+extern int  g_status_battery_x;             /* 0xe9ee */
+extern int  g_status_max_power_x;             /* 0xe9ea */
+extern int  cfg_status_bar;              /* 0x5142 */
 
 /* masked external/forward calls (names do not affect the bytes) */
-extern void fg_begin_frame();                   /* 21e6:0498 */
-extern void fg_set_player_key();                /* 21e6:04bb */
-extern void fg_set_repeat();                    /* 21e6:04e8 */
-extern int  fg_active_page();                   /* 21e6:0039 */
-extern void fg_set_keybuf();                    /* 21e6:0525 */
-extern void draw_simul_status();                /* 28b5:0734 */
-extern void anim_begin();                       /* 1a4a:2a0e */
-extern void anim_step();                        /* 1a4a:0b1f */
-extern void handle_mass_kill();                 /* 23a1:0e84 */
-extern int  any_human_alive();                  /* 23a1:06aa */
-extern int  round_over();                  /* 23a1:0ff5 */
-extern void run_system_menu();                  /* 3891:01e8 */
+extern void kb_clear_key_owners();                   /* 21e6:0498 */
+extern void kb_assign_key();                /* 21e6:04bb */
+extern void kb_finish_key_owners();                    /* 21e6:04e8 */
+extern int  kb_set_mode();                   /* 21e6:0039 */
+extern void kb_set_player_keys();                    /* 21e6:0525 */
+extern void draw_status_simultaneous();                /* 28b5:0734 */
+extern void refresh_all_magnets();                       /* 1a4a:2a0e */
+extern void update_projectiles();                        /* 1a4a:0b1f */
+extern void mass_kill_everyone();                 /* 23a1:0e84 */
+extern int  human_is_alive();                  /* 23a1:06aa */
+extern int  round_is_over();                  /* 23a1:0ff5 */
+extern void system_menu();                  /* 3891:01e8 */
 extern void simultaneous_poll_players();        /* 01ee (forward) */
 extern void simultaneous_player_action();       /* 02fe (forward) */
 extern void simultaneous_computer_step();       /* 03d6 (forward) */
@@ -111,42 +112,42 @@ void play_round_simultaneous()
     register int i, j;
 
     saved_ticks = g_timer_ticks;
-    fg_begin_frame();
+    kb_clear_key_owners();
 
     for (i = 0; i < cfg_maxplayers; i++) {
         if (g_players[i].control == 0 && g_players[i].alive != 0) {
             for (j = 0; j < 6; j++)
-                fg_set_player_key(g_player_keys[i][j], i);
+                kb_assign_key(g_player_keys[i][j], i);
         }
     }
 
-    fg_set_repeat(10);
-    saved = fg_active_page(2);
+    kb_finish_key_owners(10);
+    saved = kb_set_mode(2);
     memset((void far *)g_held_keys, 0, 0x16);
-    fg_set_keybuf((char far *)g_held_keys);
+    kb_set_player_keys((char far *)g_held_keys);
     g_mass_kill = 0;
-    draw_simul_status();
+    draw_status_simultaneous();
 
     g_simul_computer_count = 0;
     for (i = 0; i < cfg_maxplayers; i++) {
         if (g_players[i].control > 0) {
             g_simul_computers[g_simul_computer_count++] = i;
             g_current_player = &g_players[i];
-            (*g_control_handlers[g_players[i].control].step)(g_current_player);
+            g_ai_types[g_players[i].control - 1].step(g_current_player);
         }
     }
 
     counter = 0;
-    anim_begin();
+    refresh_all_magnets();
 
-    while (round_over() == 0) {
+    while (round_is_over() == 0) {
         if (g_mass_kill != 0 || g_leave_game != 0) {
             if (g_mass_kill != 0)
-                handle_mass_kill();
+                mass_kill_everyone();
             return;
         }
         if (g_held_keys[10] == 0x3b) {
-            run_system_menu();
+            system_menu();
             memset((void far *)g_held_keys, 0, 0x16);
             continue;
         }
@@ -154,24 +155,24 @@ void play_round_simultaneous()
             saved_ticks = g_timer_ticks;
             simultaneous_poll_players();
         }
-        anim_step();
+        update_projectiles();
         if (g_simul_computer_count > 0 && g_living_players > 1) {
-            if (cfg_fast_computers != 0 && any_human_alive() == 0)
+            if (cfg_fast_computers != 0 && human_is_alive() == 0)
                 g_fast_mode = 1;
             else
                 g_fast_mode = 0;
             if (g_fast_mode != 0 || 40 / g_simul_computer_count < ++counter) {
                 counter = 0;
-                g_computer_step_flag = 0;
+                g_dirt_settling = 0;
                 simultaneous_computer_step();
             }
         }
     }
 
     while (g_projectiles_active > 0)
-        anim_step();
-    fg_set_keybuf((char far *)0);
-    return fg_active_page(saved);
+        update_projectiles();
+    kb_set_player_keys((char far *)0);
+    return kb_set_mode(saved);
 }
 
 /* simultaneous_poll_players (4249:01ee): run the action bound to the key each
@@ -184,7 +185,7 @@ void simultaneous_poll_players()
         if (g_held_keys[i] != 0 && g_players[i].alive != 0) {
             for (j = 0; j < 6; j++) {
                 if (g_player_keys[i][j] == g_held_keys[i]) {
-                    g_computer_step_flag = 0;
+                    g_dirt_settling = 0;
                     simultaneous_player_action(i, j);
                 }
             }
@@ -203,18 +204,18 @@ int mode;
         return;
     switch (mode) {
     case 0:
-        set_palette(g_players[i].color_index, 0, 0, 0);
+        set_vga_color(g_players[i].color_index, 0, 0, 0);
         break;
     case 1:
-        set_palette(g_players[i].color_index, 0x3f, 0x3f, 0x3f);
+        set_vga_color(g_players[i].color_index, 0x3f, 0x3f, 0x3f);
         break;
     default:
-        set_palette(g_players[i].color_index,
+        set_vga_color(g_players[i].color_index,
                     0x3f - g_players[i].r,
                     0x3f - g_players[i].g,
                     0x3f - g_players[i].b);
     }
-    set_palette(g_players[i].color_index,
+    set_vga_color(g_players[i].color_index,
                 g_players[i].r, g_players[i].g, g_players[i].b);
 }
 
@@ -232,17 +233,17 @@ int key;
     g_current_weapon = g_current_player->weapon;
     switch (key) {
     case 0:
-        turn_barrel(g_current_player, 1);
+        player_turn_barrel(g_current_player, 1);
         break;
     case 1:
-        turn_barrel(g_current_player, -1);
+        player_turn_barrel(g_current_player, -1);
         break;
     case 2:
-        adjust_power(g_current_player, 2);
+        player_change_power(g_current_player, 2);
         flash_player_colour(player, 1);
         break;
     case 3:
-        adjust_power(g_current_player, -2);
+        player_change_power(g_current_player, -2);
         flash_player_colour(player, 0);
         break;
     case 4:
@@ -271,24 +272,24 @@ void simultaneous_computer_step()
         return;
 
     do {
-        g_simul_index++;
-        if (g_simul_index >= g_simul_computer_count)
-            g_simul_index = 0;
-        if (g_players[g_simul_computers[g_simul_index]].alive == 0) {
+        g_simul_computer_turn++;
+        if (g_simul_computer_turn >= g_simul_computer_count)
+            g_simul_computer_turn = 0;
+        if (g_players[g_simul_computers[g_simul_computer_turn]].alive == 0) {
             g_simul_computer_count--;
-            g_simul_computers[g_simul_index] =
+            g_simul_computers[g_simul_computer_turn] =
                 g_simul_computers[g_simul_computer_count];
         }
-    } while (g_players[g_simul_computers[g_simul_index]].alive == 0);
+    } while (g_players[g_simul_computers[g_simul_computer_turn]].alive == 0);
 
-    g_current_player = &g_players[g_simul_computers[g_simul_index]];
+    g_current_player = &g_players[g_simul_computers[g_simul_computer_turn]];
     g_current_weapon = g_current_player->weapon;
     if (g_current_player->shot_in_air != 0)
         return;
 
     if (g_current_player->target == 0 ||
         g_current_player->target->alive == 0) {
-        (*g_control_handlers[g_current_player->control].step)(g_current_player);
+        g_ai_types[g_current_player->control - 1].step(g_current_player);
         if (g_current_player->aim_angle < 0)
             g_current_player->aim_angle = 0;
         if (g_current_player->aim_power < 0)
@@ -308,7 +309,7 @@ void simultaneous_computer_step()
             diff = -15;
         else
             diff = 15;
-        adjust_power(g_current_player, diff);
+        player_change_power(g_current_player, diff);
         if (diff > 0)
             flash_player_colour(g_current_player->slot, 1);
         else
@@ -318,11 +319,11 @@ void simultaneous_computer_step()
         return;
     }
 
-    while (barrel_angle() != g_current_player->aim_angle) {
-        if (barrel_angle() > g_current_player->aim_angle)
-            turn_barrel(g_current_player, -1);
+    while (current_aim_angle() != g_current_player->aim_angle) {
+        if (current_aim_angle() > g_current_player->aim_angle)
+            player_turn_barrel(g_current_player, -1);
         else
-            turn_barrel(g_current_player, 1);
+            player_turn_barrel(g_current_player, 1);
         return;
     }
 
@@ -361,7 +362,7 @@ struct player far *p;
         v = 0;
     else
         v /= 100;
-    return draw_small_bar(p->slot * 6 + g_bar_x_power, g_bar_y + 1, v, p->color_index);
+    return draw_small_bar(p->slot * 6 + g_status_power_x, g_status_y + 1, v, p->color_index);
 }
 
 /* status_draw_shield_bar (4249:06b4): shield percent / 10. */
@@ -370,10 +371,10 @@ struct player far *p;
 {
     int v;
 
-    if (g_status_bars == 0)
+    if (cfg_status_bar == 0)
         return;
-    v = shield_percent(p) / 10;
-    return draw_small_bar(p->slot * 6 + g_bar_x_shield, g_bar_y + 13, v, p->color_index);
+    v = player_shield_percent(p) / 10;
+    return draw_small_bar(p->slot * 6 + g_status_battery_x, g_status_y + 13, v, p->color_index);
 }
 
 /* status_draw_health_bar (4249:070f): health * 10 / full health. */
@@ -382,11 +383,11 @@ struct player far *p;
 {
     int v;
 
-    if (g_status_bars == 0)
+    if (cfg_status_bar == 0)
         return;
     if (p->health <= 0)
         v = 0;
     else
         v = p->health * 10 / p->full_health;
-    return draw_small_bar(p->slot * 6 + g_bar_x_health, g_bar_y + 13, v, p->color_index);
+    return draw_small_bar(p->slot * 6 + g_status_max_power_x, g_status_y + 13, v, p->color_index);
 }

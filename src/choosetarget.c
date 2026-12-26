@@ -38,8 +38,7 @@ extern int g_field_bottom;               /* 0xef38 */
 extern int g_screen_right;               /* 0xef3e */
 extern int g_screen_bottom;              /* 0xef3a */
 extern int g_key_modifiers;              /* 0xd0b2 */
-extern int g_dlg_x;                      /* 0x22a0 */
-extern int g_dlg_y;                      /* 0x22a2 */
+extern char far *g_msg_choose_target;    /* 0x22a0 */
 extern int g_dirt_red;                   /* 0xdd4c (terrain-target sentinel address) */
 extern int (*g_get_pixel)(int x, int y); /* 0xeef8 */
 
@@ -54,23 +53,23 @@ struct twin {
 /* the 3f19 window toolkit, the 44e7 mouse/input layer, and friends.  Every one
  * of these is an external segment, so its call is a masked relocation; only arg
  * count/order and the literal args carry bytes. */
-extern struct twin far *tk_open(int a, int b, int c, int d);               /* 3f19:00e2 */
-extern int  tk_measure(struct twin far *w, int a, int b, int x, int y, void far *t); /* 3f19:2577 */
-extern void tk_setfont(struct twin far *w, int a);                         /* 3f19:36db */
-extern void tk_draw_frame(struct twin far *w, int h);                      /* 3f19:2c62 */
-extern void tk_fill(struct twin far *w, int a, int b, int r, int bot);     /* 3f19:019c */
-extern void tk_show(struct twin far *w);                                   /* 3f19:17da */
-extern void tk_hide(struct twin far *w);                                   /* 3f19:033b */
-extern void tk_close(struct twin far *w);                                  /* 3f19:024c */
-extern void far tk_title_17d0();         /* 3f19:17d0: title/callback far ptr */
-extern void mouse_cursor_on(void);       /* 44e7:0147 */
-extern void mouse_cursor_off(void);      /* 44e7:01c5 */
-extern void mouse_flush(void);           /* 44e7:0213 */
-extern int  mouse_poll(int far *px, int far *py); /* 44e7:0533 (buttons; fills x,y) */
-extern int  get_event(void);             /* 21e6:0220 */
-extern int  key_to_ascii(int key, int mods); /* 465a:0013 */
-extern struct player *find_nearest_tank(int x, int y, int r); /* 1fa0:0091 */
-extern void speaker_beep(int freq, int dur);  /* 4571:0007 */
+extern struct twin far *dialog_create(int a, int b, int c, int d);               /* 3f19:00e2 */
+extern int  dialog_add_label(struct twin far *w, int x, int y, char far *text, void far *t); /* 3f19:2577 */
+extern void dialog_fit_size(struct twin far *w, int a);                         /* 3f19:36db */
+extern void dialog_center_widget(struct twin far *w, int h);                      /* 3f19:2c62 */
+extern void dialog_center(struct twin far *w, int a, int b, int r, int bot);     /* 3f19:019c */
+extern void dialog_open(struct twin far *w);                                   /* 3f19:17da */
+extern void dialog_restore_background(struct twin far *w);                                   /* 3f19:033b */
+extern void dialog_destroy(struct twin far *w);                                  /* 3f19:024c */
+extern void far dialog_ok();         /* 3f19:17d0: title/callback far ptr */
+extern void pointer_show(void);       /* 44e7:0147 */
+extern void pointer_hide(void);      /* 44e7:01c5 */
+extern void pointer_update(void);           /* 44e7:0213 */
+extern int  pointer_get(int far *px, int far *py); /* 44e7:0533 (buttons; fills x,y) */
+extern int  kb_poll_scan(void);             /* 21e6:0220 */
+extern int  scancode_to_char(int key, int mods); /* 465a:0013 */
+extern struct player *nearest_tank(int x, int y, int r); /* 1fa0:0091 */
+extern void beep(int freq, int dur);  /* 4571:0007 */
 
 struct player *target_nth_tank();   /* defined below, called from the dialog */
 
@@ -90,37 +89,37 @@ void choose_target_dialog()
     register int ev;            /* si */
 
     g_current_player->target = 0;
-    win = tk_open(0, 0, 0, 0);
-    h = tk_measure(win, 0, 8, g_dlg_x, g_dlg_y, tk_title_17d0);
-    tk_setfont(win, 8);
-    tk_draw_frame(win, h);
+    win = dialog_create(0, 0, 0, 0);
+    h = dialog_add_label(win, 0, 8, g_msg_choose_target, dialog_ok);
+    dialog_fit_size(win, 8);
+    dialog_center_widget(win, h);
     scr = win;
-    tk_fill(scr, 0, 0, g_screen_right, g_screen_bottom);
+    dialog_center(scr, 0, 0, g_screen_right, g_screen_bottom);
     win->f6 = win->f6 - win->f2 + g_field_top;
     win->f2 = g_field_top;
-    tk_show(win);
-    mouse_cursor_on();
+    dialog_open(win);
+    pointer_show();
 
     flag = 0;
-    while (get_event() != 0x80)
+    while (kb_poll_scan() != 0x80)
         ;
-    while (mouse_poll((int far *) 0, (int far *) 0) != 0)
+    while (pointer_get((int far *) 0, (int far *) 0) != 0)
         ;
     while (flag == 0) {
-        mouse_flush();
-        ev = get_event();
+        pointer_update();
+        ev = kb_poll_scan();
         if (ev != 0x80) {
-            ev = key_to_ascii(ev, g_key_modifiers);
+            ev = scancode_to_char(ev, g_key_modifiers);
             if (ev >= 0x30 && ev <= 0x39) {
                 if (target_nth_tank(ev - 0x31) == 0)
-                    speaker_beep(0xc8, 0x28);
+                    beep(0xc8, 0x28);
                 else
                     flag = 1;
             }
-            while (get_event() != 0x80)
+            while (kb_poll_scan() != 0x80)
                 ;
         } else {
-            if ((buttons = mouse_poll(&mx, &my)) != 0
+            if ((buttons = pointer_get(&mx, &my)) != 0
                 && g_field_left <= mx && mx <= g_field_right
                 && g_field_top <= my && my <= g_field_bottom) {
                 if (buttons & 1) {
@@ -129,22 +128,22 @@ void choose_target_dialog()
                     g_current_player->target = 0;
                     flag = 1;
                 } else {
-                    g_current_player->target = find_nearest_tank(mx, my, 0x64);
+                    g_current_player->target = nearest_tank(mx, my, 0x64);
                     if (g_current_player->target != 0) {
                         g_current_player->target_x = g_current_player->target->x;
                         g_current_player->target_y = g_current_player->target->y;
                         flag = 1;
                     } else {
-                        speaker_beep(0xc8, 0x28);
+                        beep(0xc8, 0x28);
                     }
                 }
             }
         }
     }
 
-    mouse_cursor_off();
-    tk_hide(win);
-    tk_close(win);
+    pointer_hide();
+    dialog_restore_background(win);
+    dialog_destroy(win);
     if (g_current_player->target == 0) {
         color = (*g_get_pixel)(g_current_player->target_x, g_current_player->target_y);
         if (color < 0x50)

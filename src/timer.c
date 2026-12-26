@@ -20,22 +20,22 @@
 #include <dos.h>
 #include <stdlib.h>
 
-void interrupt (*g_timer_old)();   /* ee70: saved IRQ0 vector (0 = none)     */
-int g_timer_count;                 /* ee74: ticks left until the BIOS handler */
-int g_timer_reload;                /* ee76: reload value for g_timer_count    */
+void interrupt (*g_old_timer_vector)();   /* ee70: saved IRQ0 vector (0 = none)     */
+int g_timer_countdown;                 /* ee74: ticks left until the BIOS handler */
+int g_timer_speedup;                /* ee76: reload value for g_timer_countdown    */
 unsigned g_timer_ticks;            /* ee78: total fast ticks since start      */
 
 /* timer_isr (4b59:0000): the fast IRQ0 handler.  Counts ticks and, every
- * g_timer_reload-th tick, chains to the original BIOS handler (which issues
+ * g_timer_speedup-th tick, chains to the original BIOS handler (which issues
  * the EOI); otherwise it sends the EOI itself. */
 void interrupt timer_isr(void)
 {
     ++g_timer_ticks;
-    if (g_timer_count-- != 0) {
+    if (g_timer_countdown-- != 0) {
         outportb(0x20, 0x20);
     } else {
-        g_timer_count = g_timer_reload;
-        _chain_intr(g_timer_old);
+        g_timer_countdown = g_timer_speedup;
+        _chain_intr(g_old_timer_vector);
     }
     return;
 }
@@ -53,18 +53,18 @@ int timer_set_rate(unsigned n)
     unsigned divisor;
 
     if (n <= 1) {
-        g_timer_reload = 1;
-        if (g_timer_old != 0) {
-            _dos_setvect(8, g_timer_old);
+        g_timer_speedup = 1;
+        if (g_old_timer_vector != 0) {
+            _dos_setvect(8, g_old_timer_vector);
             outportb(0x43, 0x36);
             outportb(0x40, 0);
             outportb(0x40, 0);
-            g_timer_old = 0;
+            g_old_timer_vector = 0;
         }
     } else {
-        if (g_timer_old == 0)
-            g_timer_old = _dos_getvect(8);
-        g_timer_count = g_timer_reload = n;
+        if (g_old_timer_vector == 0)
+            g_old_timer_vector = _dos_getvect(8);
+        g_timer_countdown = g_timer_speedup = n;
         divisor = (unsigned)(0x10000L / n);
         disable();
         outportb(0x43, 0x36);

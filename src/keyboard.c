@@ -37,7 +37,7 @@ extern void interrupt (*g_old_int9)();  /* 0xd0ae */
 extern int  g_key_modifiers;            /* 0xd0b2 */
 extern int  g_last_scan;                /* 0xd0b8 */
 extern int  g_key_owner[128];           /* 0xd0ba */
-extern int  *g_player_keys;             /* 0xd1ba */
+extern int  *g_kb_player_keys;             /* 0xd1ba */
 extern int  g_key_down[128];            /* 0xd1be */
 extern int  g_kb_scans[128];            /* 0xd2be */
 extern int  g_kb_mods[128];             /* 0xd3be */
@@ -122,13 +122,13 @@ void interrupt kb_isr()
         case 2:
             if (scan > 0x7f) {
                 g_key_down[scan & 0x7f] = 0;
-                if (g_player_keys != 0
-                    && g_player_keys[g_key_owner[scan & 0x7f]] == (scan & 0x7f))
-                    g_player_keys[g_key_owner[scan & 0x7f]] = 0;
+                if (g_kb_player_keys != 0
+                    && g_kb_player_keys[g_key_owner[scan & 0x7f]] == (scan & 0x7f))
+                    g_kb_player_keys[g_key_owner[scan & 0x7f]] = 0;
             } else {
                 g_key_down[scan] = 1;
-                if (g_player_keys != 0)
-                    g_player_keys[g_key_owner[scan]] = scan;
+                if (g_kb_player_keys != 0)
+                    g_kb_player_keys[g_key_owner[scan]] = scan;
             }
             break;
         case 1:
@@ -293,6 +293,6 @@ int nobody;
 void kb_set_player_keys(keys)
 int *keys;
 {
-    g_player_keys = keys;
+    g_kb_player_keys = keys;
     return;
 }

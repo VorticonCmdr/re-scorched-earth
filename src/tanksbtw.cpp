@@ -3,7 +3,7 @@
  *     BCC -c -ml -N -v -vi tanksbtw.cpp     (-N on)
  *
  * tanks_between (24c8:000a, len 0x150, myoff 0):   BYTE-EXACT 0/336 (-N)
- *   int tanks_between(struct player *a, struct player *b, struct player **nearest)
+ *   int tanks_between(struct Player *a, struct Player *b, struct Player **nearest)
  * Counts the living tanks whose x lies strictly between a->x and b->x, skipping
  * a and b themselves and any tank the predicate rejects.  Also records, through
  * *nearest (when non-null), the tank closest to a on that side.
@@ -28,13 +28,13 @@
 #include <stdlib.h>
 #include "bigint.h"
 
-struct player;
+struct Player;
 struct aim_method {                 /* entries of g_ai_types */
     char _p0[8];
-    void (*aim)(struct player *p);          /* +0x08 */
-    void (*after_shot)(struct player *p);   /* +0x0c */
+    void (*aim)(struct Player *p);          /* +0x08 */
+    void (*after_shot)(struct Player *p);   /* +0x0c */
 };
-struct player {
+struct Player {
     char _pad00[0x0e];
     int  x;                     /* +0x0e */
     char _pad10[8];
@@ -51,16 +51,18 @@ struct player {
     char _pad98[8];
     int  index;                 /* +0xa0 (own slot number 0..9) */
     char _pada2[0x0c];
-    struct player *target;      /* +0xae */
+    struct Player *target;      /* +0xae */
     char _padb2[0xca - 0xb2];
+
+    arbint get_score();         /* 3a16:0819 */
 };
 
-extern struct player g_players[10];     /* 0xd568, stride 0xca */
+extern struct Player g_players[10];     /* 0xd568, stride 0xca */
 
-extern int tank_is_alive(struct player *p);             /* masked far call, raw 3191:0004,
-                                           (struct player *) -> int predicate */
+extern int has_magnetic_shield(struct Player *p);             /* masked far call, raw 3191:0004,
+                                           (struct Player *) -> int predicate */
 
-int tanks_between(struct player *a, struct player *b, struct player **nearest)
+int tanks_between(struct Player *a, struct Player *b, struct Player **nearest)
 {
     int near_idx;               /* [bp-2] */
     int dir;                    /* [bp-4] */
@@ -80,7 +82,7 @@ int tanks_between(struct player *a, struct player *b, struct player **nearest)
             continue;
         if (b->index == i)
             continue;
-        if (tank_is_alive(&g_players[i]) == 0)
+        if (has_magnetic_shield(&g_players[i]) == 0)
             continue;
         if (dir != 0) {
             if (a->x < g_players[i].x && g_players[i].x < edge) {
@@ -107,18 +109,16 @@ extern int  g_round;                        /* 0xe342 */
 extern int  g_wind;                         /* 0x515a */
 extern int  cfg_air_viscosity;              /* 0x5180 */
 extern int  g_shooter_has_clear_line;       /* 0xec88 */
-extern struct player *g_player_order[];     /* 0xe4f6 */
-extern struct aim_method *g_method_shooter; /* 0x02e6 */
-extern struct aim_method *g_method_cyborg;  /* 0x02f6 */
-extern arbint player_get_score(struct player *p);   /* 0x2a16:0819 */
-extern void ai_pick_weapon(struct player *p);       /* 0x11b5:0abc */
-extern void ai_solve_shot(struct player *p);        /* 0x34b2:000a */
+extern struct Player *g_player_order[];     /* 0xe4f6 */
+extern struct aim_method *g_ai_type_ptrs[]; /* 0x02e2 */
+extern void ai_pick_weapon(struct Player *p);       /* 0x11b5:0abc */
+extern void ai_solve_shot(struct Player *p);        /* 0x34b2:000a */
 
 /* choose_target (24c8:018a): weigh grudges, score lead, shields, blocked line. */
-struct player *choose_target(struct player *p)
+struct Player *choose_target(struct Player *p)
 {
     int idx;
-    struct player *nearest;
+    struct Player *nearest;
     long lead;
     int scores[10];
     register int i;
@@ -131,7 +131,7 @@ struct player *choose_target(struct player *p)
                 score += p->hits[i] * 3;
             else
                 score += p->hits[i] * 5;
-            lead = to_int(player_get_score(&g_players[i]) - player_get_score(p));
+            lead = bigint_to_int(g_players[i].get_score() - p->get_score());
             score += lead / 2000;
             if (g_players[i].shield_energy != 0)
                 score -= g_players[i].shield_energy / 10 + 1;
@@ -159,14 +159,14 @@ struct player *choose_target(struct player *p)
 }
 
 /* cyborg_aim (24c8:03e3) */
-void cyborg_aim(struct player *p)
+void cyborg_aim(struct Player *p)
 {
-    struct player *old;
+    struct Player *old;
     register int tilt;
 
-    (*g_method_shooter->aim)(p);
+    (*g_ai_type_ptrs[1]->aim)(p);
     if (g_shooter_has_clear_line == 1) {
-        p->method = g_method_shooter;
+        p->method = g_ai_type_ptrs[1];
         ai_pick_weapon(p);
         return;
     }
@@ -182,13 +182,13 @@ void cyborg_aim(struct player *p)
             p->angle = tilt + 95;
         ai_solve_shot(p);
     }
-    p->method = g_method_cyborg;
+    p->method = g_ai_type_ptrs[5];
     ai_pick_weapon(p);
     return;
 }
 
 /* cyborg_after_shot (24c8:0501) */
-void cyborg_after_shot(struct player *p)
+void cyborg_after_shot(struct Player *p)
 {
     if (p->method->after_shot != 0)
         (*p->method->after_shot)(p);

@@ -16,20 +16,20 @@ struct player {
     int  control;                       /* 0x22: 0 = human, >0 = computer type */
     char _pad24[0xca - 0x24];
 };
-extern struct player far *g_tanks[];    /* array of player far*, stride 4 */
+extern struct player far *g_player_order[];    /* array of player far*, stride 4 */
 
-struct control_handler {
-    void (far *step)();                 /* +0 (0x26a) */
-    void (far *after_fire)();           /* +4 (0x26e) */
-    char _pad[0x10 - 8];
+struct ai_type {
+    char _p00[8];
+    void (far *step)();                 /* +0x08 */
+    void (far *after_fire)();           /* +0x0c */
 };
-extern struct control_handler g_control_handlers[];  /* DGROUP 0x026a */
+extern struct ai_type g_ai_types[];     /* 0x0272 */
 
 extern struct player far *g_current_player;  /* 0x5182 */
 extern int g_current_weapon;            /* 0xe344 */
 extern int cfg_maxplayers;              /* 0x50d4 */
 extern int g_turn_active;               /* 0x50d6 */
-extern int g_computer_step_flag;        /* 0x50ec */
+extern int g_dirt_settling;        /* 0x50ec */
 extern int cfg_fast_computers;          /* 0x50ee */
 extern int g_fast_mode;                 /* 0x50f0 */
 extern int g_leave_game;                /* 0x50f6 */
@@ -40,21 +40,21 @@ extern int g_status_y;                  /* 0x518e */
 extern int g_color_panel;               /* 0xef28 */
 extern void (far *g_fill_rect)();       /* 0xef14 (x1, y1, x2, y2, colour) */
 
-extern int  fg_poll();                  /* 31e6:0220 */
-extern int  any_human_alive();          /* 33a1:06aa */
-extern void handle_mass_kill();         /* 33a1:0e84 */
-extern int  round_over();               /* 33a1:0ff5 */
-extern void player_aim_begin();         /* 38b5:0c62 (tank) */
-extern void computer_aim();             /* 21b5:0003 */
-extern int  human_aim_input();          /* 54e7:0533 (a, b, c, d) */
-extern void aim_setup();                /* 38b5:0000 */
-extern void aim_finish();               /* 38b5:0fe1 */
+extern int  kb_poll_scan();                  /* 31e6:0220 */
+extern int  human_is_alive();          /* 33a1:06aa */
+extern void mass_kill_everyone();         /* 33a1:0e84 */
+extern int  round_is_over();               /* 33a1:0ff5 */
+extern void draw_player_status();         /* 38b5:0c62 (tank) */
+extern void computer_turn();             /* 21b5:0003 */
+extern int  pointer_get();          /* 54e7:0533 (a, b, c, d) */
+extern void human_turn();                /* 38b5:0000 */
+extern void apply_guidance();               /* 38b5:0fe1 */
 extern void fire_weapon();              /* 38b5:1102 */
-extern void anim_begin();               /* 2a4a:2a0e */
-extern void anim_step();                /* 2a4a:0b1f */
-extern int  enum_tanks();               /* 3a16:1648 (&idx, &tank) */
-extern void round_cleanup();            /* 323a:017d */
-extern void commit_frame();             /* 42c2:1789 (flag) */
+extern void refresh_all_magnets();               /* 2a4a:2a0e */
+extern void update_projectiles();                /* 2a4a:0b1f */
+extern int  next_living_player();               /* 3a16:1648 (&idx, &tank) */
+extern void draw_wind();            /* 323a:017d */
+extern void hostile_sky_event();             /* 42c2:1789 (flag) */
 extern int  g_field_top;                /* 0xef40 */
 extern void tank_outline();             /* 4855:0373 (defined below) */
 
@@ -70,14 +70,14 @@ int start;
 
     idx = 0;
     g_mass_kill = 0;
-    while (round_over() == 0) {
-        fg_poll();
-        if (cfg_fast_computers != 0 && any_human_alive() == 0)
+    while (round_is_over() == 0) {
+        kb_poll_scan();
+        if (cfg_fast_computers != 0 && human_is_alive() == 0)
             g_fast_mode = 1;
         else
             g_fast_mode = 0;
         if (g_mass_kill != 0) {
-            handle_mass_kill();
+            mass_kill_everyone();
             return;
         }
         if (g_leave_game != 0)
@@ -87,18 +87,18 @@ int start;
         i = start;
         g_turn_active = 1;
         for (j = 0; j < cfg_maxplayers; j++) {
-            cur = g_tanks[i];
+            cur = g_player_order[i];
             if (cur->alive != 0) {
-                player_aim_begin(cur);
+                draw_player_status(cur);
                 if (cur->control > 0) {
-                    computer_aim();
+                    computer_turn();
                 } else {
-                    while (fg_poll() != 0x80)
+                    while (kb_poll_scan() != 0x80)
                         ;
-                    while (human_aim_input(0, 0, 0, 0) != 0)
+                    while (pointer_get(0, 0, 0, 0) != 0)
                         ;
-                    aim_setup();
-                    aim_finish();
+                    human_turn();
+                    apply_guidance();
                 }
                 if (cur->alive != 0)
                     tank_outline(cur, 0);
@@ -106,8 +106,8 @@ int start;
             if (g_mass_kill != 0) {
                 int k;
                 for (k = 0; k <= j; k++)
-                    tank_outline(g_tanks[k], 1);
-                handle_mass_kill();
+                    tank_outline(g_player_order[k], 1);
+                mass_kill_everyone();
                 g_turn_active = 0;
                 return;
             }
@@ -121,17 +121,17 @@ int start;
 
         /* firing phase */
         g_turn_active = 0;
-        g_computer_step_flag = 0;
+        g_dirt_settling = 0;
         g_current_player = 0;
         (*g_fill_rect)(5, g_status_y, g_screen_right - 5, g_field_top - 8,
                        g_color_panel);
-        anim_begin();
+        refresh_all_magnets();
         idx = 0;
-        while (enum_tanks(&idx, &cur) != 0)
+        while (next_living_player(&idx, &cur) != 0)
             tank_outline(cur, 1);
         i = start;
         for (j = 0; j < cfg_maxplayers; j++) {
-            cur = g_tanks[i];
+            cur = g_player_order[i];
             if (cur->alive != 0) {
                 g_current_player = cur;
                 g_current_weapon = g_current_player->weapon;
@@ -141,19 +141,19 @@ int start;
                 i = 0;
         }
         while (g_projectiles_active > 0)
-            anim_step();
+            update_projectiles();
         idx = 0;
-        while (enum_tanks(&idx, &cur) != 0) {
+        while (next_living_player(&idx, &cur) != 0) {
             if (cur->control > 0) {
                 g_current_player = cur;
-                if (g_control_handlers[g_current_player->control].after_fire != 0)
-                    (*g_control_handlers[g_current_player->control].after_fire)
+                if (g_ai_types[g_current_player->control - 1].after_fire != 0)
+                    g_ai_types[g_current_player->control - 1].after_fire
                         (g_current_player);
-                (*g_control_handlers[g_current_player->control].step)(g_current_player);
+                g_ai_types[g_current_player->control - 1].step(g_current_player);
             }
         }
-        round_cleanup();
-        commit_frame(1);
+        draw_wind();
+        hostile_sky_event(1);
         if (++start >= cfg_maxplayers)
             start = 0;
     }
@@ -170,7 +170,7 @@ extern void (far *g_put_pixel)();       /* 0xeef4 (x, y, colour) */
 extern int cfg_sky;                     /* 0x5110 */
 
 extern void draw_sky_pixel();           /* 42c2:1519 (x, y) */
-extern void set_palette();              /* 456b:0005 (index, r, g, b) */
+extern void set_vga_color();              /* 456b:0005 (index, r, g, b) */
 extern void walk_tank_outline();        /* 49d4:0636 (tank, fn) */
 
 /* tank_outline_draw_pixel (4855:02dd): outline callback -- paint colour 0xff on
@@ -206,7 +206,7 @@ int mode;
     if (cfg_sky == 6)
         return;
     if (mode == 0) {
-        set_palette(0xff, 0x3f, 0x3f, 0x3f);
+        set_vga_color(0xff, 0x3f, 0x3f, 0x3f);
         walk_tank_outline(tank, tank_outline_draw_pixel);
     } else {
         walk_tank_outline(tank, tank_outline_erase_pixel);

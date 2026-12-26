@@ -4,7 +4,9 @@
     rebuild.py stage [module...]
                               copy src/* to toolchain/dos/RB, delete old OBJs,
                               write RB\\ALL.BAT (run it in DOSBox: cd \\RB, ALL.BAT)
-    rebuild.py check [-v] [module...]
+    rebuild.py check [-v] [-p] [module...]
+                              -p: also list the module-private data that is not in
+                              place yet, and the names for the link stage
 
 `check` takes function starts from the OBJ's public symbols, finds each function
 in SCORCH.EXE by its bytes, and requires the match to start at a known function
@@ -13,13 +15,15 @@ not ignored:
   * a far call to the same segment must be `90 0e e8 rel16` or `9a`->near form
     with the right target
   * `9b <ESC>` must be the matching `cd 34..3d`
-Relocated words are masked. Every module is built with -a (word alignment),
+Relocated words are masked there, and then checked by addresses.py: each name must
+lead to the one place that carries it in SCORCH.EXE. A wrong name counts as a
+failure (ADR), as does different code (BAD); the exit status is 1 for either. Every module is built with -a (word alignment),
 which pads jump tables, unless its build line says -a-.
 """
 import sys, os, re, struct, glob, shutil
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import omf, exe
+import omf, exe, addresses
 RB = os.path.join(ROOT, "toolchain", "dos", "RB")
 SRC = sorted(glob.glob(os.path.join(ROOT, "src", "*.c")) +
              glob.glob(os.path.join(ROOT, "src", "*.cpp")) +
@@ -174,9 +178,10 @@ def type_info(o, x):
     return False
 
 
-def check(only, verbose):
+def check(only, verbose, private=False):
     syms = symbols(); addrs = sorted(syms)
-    good = {}; bad = []; missing = []; names = set(); dup = []
+    book = addresses.Addresses(IMG, syms, plain)
+    good = {}; bad = []; missing = []; dup = []
     for m, p in modules():
         name = os.path.splitext(os.path.basename(p))[0]
         if only and name not in only:
@@ -201,18 +206,21 @@ def check(only, verbose):
         uniq = [(b - a, h[0] - a) for (n, a, b, si), (h, c) in zip(fs, hits) if len(h) == 1 and not virtual(si)]
         ref = max(uniq)[1] if uniq else None
         where = {}
-        for (n, a, b, si), (h, c) in zip(fs, hits):
+        for (n, a, b, si), (h, c), (f, *_) in zip(fs, hits, functions(o, full=True)):
             if virtual(si):
                 h = [x for x in h if next((q for q in addrs if q > x), 0) - x == b - a
                      or type_info(o, x + b - a)] or h
-            named = [x for x in h if syms[x][1] == n]
+            # the pair in cxxnames.txt counts more than an equal name
+            named = [x for x in h if x in book.cxx and book.cxx[x][1] == f] or [x for x in h if syms[x][1] == n]
             if named:
                 where[n] = named[0]
             elif len(h) == 1:
                 where[n] = h[0]
             elif h and ref is not None:
                 where[n] = min(h, key=lambda x: abs(x - ref - a))
-        for (n, a, b, si), (h, calls) in zip(fs, hits):
+        placed = []
+        for (n, a, b, si), (h, calls), full in zip(fs, hits, functions(o, full=True)):
+            whole = b
             if n not in where:
                 bad.append((name, n, "code differs")); continue
             x = where[n]; err = None; note = ""
@@ -223,8 +231,6 @@ def check(only, verbose):
                 else:
                     e = 5 if IMG[off] == 0x90 else 4
                     got = off + e + struct.unpack_from("<h", IMG, off + e - 2)[0]
-                if got in syms and syms[got][1] != tgt and where.get(tgt) != got:
-                    names.add((tgt, syms[got][1], name))
                 if tgt in where and where[tgt] != got:
                     err = "call at +%x goes to %s, not %s" % (site - a, syms.get(got, ("?", hex(got)))[1], tgt)
             nx = next((q for q in addrs if q > x), None)
@@ -257,12 +263,15 @@ def check(only, verbose):
             if err:
                 bad.append((name, n, err)); continue
             if x in good and virtual(si):
+                placed.append((si, a, whole, x, n, full[0], True))
                 continue
             if x in good:
                 bad.append((name, n, "same place as %s" % good[x][1])); continue
             good[x] = (name, n, b - a)
+            placed.append((si, a, whole, x, n, full[0], virtual(si)))
             if verbose:
                 print("ok  %-13s %-32s %s %5d %s" % (name, n, syms[x][0], b - a, note))
+        book.module(name, o, placed)
     for x, name, n, k, gap in dup:
         if x in good:
             continue                # the kept copy is checked in full in its own module
@@ -274,17 +283,28 @@ def check(only, verbose):
         print("BAD %-13s %-32s %s" % t)
     for n in missing:
         print("NO OBJ", n)
-    if verbose:
-        for t in sorted(names):
-            print("NAME %s is %s (in %s)" % t)
+    wrong = book.finish()
+    for t in wrong:
+        print("ADR", t)
     print("%d functions byte-exact, %d bytes; %d not matching; %d modules without OBJ" %
           (len(good), sum(v[2] for v in good.values()), len(bad), len(missing)))
+    print("%d addresses checked: %d names lead to more than one place, %d differences from the symbol "
+          "list or the public names, %d other" % (book.count, book.two, book.names, len(wrong) - book.two - book.names))
+    if private:
+        print("own data sections that do not lie in one piece (base in 5f38: references, offsets in our section):")
+        for m, sec, parts in book.private_gaps():
+            print("  %-12s %-6s %s" % (m, sec, "; ".join("%04x: %d, %x-%x" % p for p in parts)))
+        print("%d of %d sections with references" % (len(book.private_gaps()), len(book.own)))
+        print("%d function names whose C or C++ form differs from the definition (link stage):" % len(book.linkage))
+        for t in sorted(book.linkage):
+            print("  %s: %s" % t)
     if not only:
         # the game's functions: all below the Fastgraph segments, without the runtime (1000)
         game = {x for x, (at, n) in syms.items() if "1000" < at[:4] < "565b" and at not in UNLISTED}
         extra = [syms[x][1] for x in good if x not in game]
         print("%d of %d game functions byte-exact, %d bytes; besides them: %s" %
               (len(game & set(good)), len(game), sum(good[x][2] for x in game & set(good)), ", ".join(extra) or "none"))
+    return not (bad or missing or wrong)
 
 
 if __name__ == "__main__":
@@ -292,4 +312,5 @@ if __name__ == "__main__":
         stage(sys.argv[2:])
     else:
         a = sys.argv[2:]
-        check([x for x in a if x != "-v"], "-v" in a)
+        done = check([x for x in a if x[0] != "-"], "-v" in a, "-p" in a)
+        sys.exit(0 if done else 1)

@@ -9,18 +9,18 @@
  */
 
 extern unsigned (*g_get_pixel)();       /* 0xeef8 (unsigned: jae) */
-extern int g_field_xmin;                /* 0xef42 */
-extern int g_field_xmax;                /* 0xef3c */
-extern int g_field_ymin;                /* 0xef40 */
+extern int g_field_left;                /* 0xef42 */
+extern int g_field_right;                /* 0xef3c */
+extern int g_field_top;                /* 0xef40 */
 extern int g_path_blocked;              /* 0xcc9a */
 extern int g_path_count;                /* 0xcc9c */
 
 clear_path_pixel(x, y)
 int x, y;
 {
-    if (x < g_field_xmin || x > g_field_xmax)
+    if (x < g_field_left || x > g_field_right)
         return 0;
-    if (y < g_field_ymin)
+    if (y < g_field_top)
         return 0;
     if ((*g_get_pixel)(x, y) < 0x69) {
         g_path_blocked = 1;

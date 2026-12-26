@@ -528,7 +528,7 @@ void bigint_divmod(const arbint &a, const arbint &b, arbint &q, arbint &r)
     m = nx - ny;
 
     /* scale both, so that the highest bit of the divisor is set */
-    unsigned scale = (unsigned)(0x10000L / (unsigned)(dy[0] + 1));
+    unsigned scale = (unsigned)(0x10000UL / (unsigned)(dy[0] + 1));
     unsigned *source_x = dx;
     unsigned carry;
 
@@ -734,7 +734,7 @@ int operator>(const arbint &a, const arbint &b)
 }
 
 /* bigint_to_int (1af7:27d8) */
-int to_int(const arbint &a)
+int bigint_to_int(const arbint &a)
 {
     if (a.d->size == 1)
         return a.d->digit[0];
@@ -744,7 +744,7 @@ int to_int(const arbint &a)
 }
 
 /* bigint_to_long (1af7:2827) */
-long to_long(const arbint &a)
+long bigint_to_long(const arbint &a)
 {
     if (a.d->size == 1)
         return a.d->digit[0];

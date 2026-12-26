@@ -58,55 +58,55 @@ extern int  g_color_dark_edge;      /* 0xef30 */
 extern int  g_color_text;           /* 0xef22 */
 extern int  g_sell_qty_ctrl;        /* 0xec72 */
 extern int  g_sell_price_ctrl;      /* 0xec74 */
-extern void draw_item_value();      /* 1f71:0135: x, y, value */
-extern void set_text_color();       /* 3ea1:028f */
-extern void credit_player();        /* 1089:0166: player, long amount */
-extern void adjust_quantity();      /* 3f19:58e6: dlg, ctrl, delta */
+extern void draw_item_icon_shaded();      /* 1f71:0135: x, y, value */
+extern void set_draw_color();       /* 3ea1:028f */
+extern void player_add_cash();        /* 1089:0166: player, long amount */
+extern void spinner_step();      /* 3f19:58e6: dlg, ctrl, delta */
 
 extern int  g_color_panel;          /* 0xef28 */
 extern int  g_sell_qty_index;       /* 0xec6c: items[] index of the amount ctrl */
 extern int  g_sell_done;            /* 0xec70 */
 extern struct splayer far *g_sell_player;  /* 0xec78 */
 
-extern long  format_offer_amount();  /* 3e50:00f0 */
+extern long  long_to_string_commas();  /* 3e50:00f0 */
 extern int   sprintf();              /* 0000:5754 */
 extern int   text_width();           /* 4589:0b87 */
 extern void  draw_text();            /* 4589:0684: x, y, far string */
 
-extern char far *g_sell_fmt_num;     /* 0x20bc: far-ptr format variable */
-extern char far *g_sell_fmt_line;    /* 0x2348: far-ptr format variable */
+extern char far *g_msg_dollars;     /* 0x20bc: far-ptr format variable */
+extern char far *g_msg_offer;    /* 0x2348: far-ptr format variable */
 extern char      g_sell_label[];     /* 0x614c: near "For sale" style string */
-extern char      g_sell_buf_num[];   /* 0xe15e: formatted amount */
-extern char      g_sell_buf_line[];  /* 0xe05e: full offer line */
+extern char      g_text_buffer2[];   /* 0xe15e: formatted amount */
+extern char      g_text_buffer[];  /* 0xe05e: full offer line */
 
 /* --- sell_item_dialog (40f5:0350) support --------------------------------- */
 extern int  g_item_parachute;        /* 0xd554 */
 extern int  g_screen_right;          /* 0xef3e */
 extern int  g_screen_bottom;         /* 0xef3a */
-extern char far *g_sell_title;       /* 0x234c: far-ptr string variable */
-extern char far *g_sell_fmt2;        /* 0x2340: far-ptr format variable */
-extern char far *g_sell_spin_label;  /* 0x2344: far-ptr string variable */
-extern char far *g_sell_btn1;        /* 0x2350: far-ptr string variable */
-extern char far *g_sell_btn2;        /* 0x2354: far-ptr string variable */
+extern char far *g_msg_sell_equipment;       /* 0x234c: far-ptr string variable */
+extern char far *g_msg_amount_in_stock;        /* 0x2340: far-ptr format variable */
+extern char far *g_msg_quantity_to_sell;  /* 0x2344: far-ptr string variable */
+extern char far *g_msg_accept;        /* 0x2350: far-ptr string variable */
+extern char far *g_msg_reject;        /* 0x2354: far-ptr string variable */
 extern char      g_sell_fmt3[];      /* 0x6153: near format string */
 
-extern void tk_default();            /* 3f19:17d0: default handler far-ptr */
-extern void tk_handler_5c8d();       /* 3f19:5c8d */
-extern void win_cb_f1c();            /* 0dbc:0874 */
-extern void win_begin();             /* 0dbc:05f0 */
-extern void win_commit();            /* 0dbc:2aee: (player) */
+extern void dialog_ok();            /* 3f19:17d0: default handler far-ptr */
+extern void dialog_close_action();       /* 3f19:5c8d */
+extern void shop_animate_palette();            /* 0dbc:0874 */
+extern void shop_draw_cash();             /* 0dbc:05f0 */
+extern void shop_update_cash_bars();            /* 0dbc:2aee: (player) */
 
-extern struct win far *tk_open();    /* 3f19:00e2 */
-extern int  tk_add_label();          /* 3f19:2577 */
-extern int  tk_add_spinner();        /* 3f19:2cd1 */
-extern int  tk_add_edit();           /* 3f19:2a9b */
-extern void tk_add_key();            /* 3f19:2862 */
-extern void tk_set_font();           /* 3f19:36db */
-extern void tk_set_bounds();         /* 3f19:019c */
-extern void tk_show();               /* 3f19:2c62 */
-extern void tk_set_focus();          /* 3f19:4808 */
-extern void tk_run();                /* 3f19:045d */
-extern void tk_free();               /* 3f19:024c */
+extern struct win far *dialog_create();    /* 3f19:00e2 */
+extern int  dialog_add_label();          /* 3f19:2577 */
+extern int  dialog_add_spinner();        /* 3f19:2cd1 */
+extern int  dialog_add_button();           /* 3f19:2a9b */
+extern void dialog_add_key();            /* 3f19:2862 */
+extern void dialog_fit_size();           /* 3f19:36db */
+extern void dialog_center();         /* 3f19:019c */
+extern void dialog_center_widget();               /* 3f19:2c62 */
+extern void dialog_spread_widgets();          /* 3f19:4808 */
+extern void dialog_run();                /* 3f19:045d */
+extern void dialog_destroy();               /* 3f19:024c */
 
 /* sell_offer (40f5:0005): cash the player is offered for the sell panel's lot. */
 long sell_offer()
@@ -128,11 +128,11 @@ struct win far *dlg;
     long offer;
 
     offer = sell_offer();
-    sprintf(g_sell_buf_num, g_sell_fmt_num, format_offer_amount(offer));
-    sprintf(g_sell_buf_line, g_sell_label, g_sell_fmt_line, g_sell_buf_num);
-    width = text_width(g_sell_buf_line);
+    sprintf(g_text_buffer2, g_msg_dollars, long_to_string_commas(offer));
+    sprintf(g_text_buffer, g_sell_label, g_msg_offer, g_text_buffer2);
+    width = text_width(g_text_buffer);
     x = (dlg->x2 - dlg->x - width) >> 1;
-    draw_text(dlg->x + x, dlg->y + 0x44, g_sell_buf_line);
+    draw_text(dlg->x + x, dlg->y + 0x44, g_text_buffer);
 }
 
 /* sell_dialog_draw (40f5:0110): paint the sell panel -- two raised-edge lines
@@ -146,11 +146,11 @@ struct win far *dlg;
     (*g_hline)(dlg->x + 5, dlg->x2 - 5,
                dlg->y + dlg->items[g_sell_qty_ctrl]->ybase + 3,
                g_color_dark_edge);
-    draw_item_value(dlg->items[g_sell_price_ctrl]->f48 + dlg->x - 13,
+    draw_item_icon_shaded(dlg->items[g_sell_price_ctrl]->f48 + dlg->x - 13,
                     dlg->y + dlg->items[g_sell_price_ctrl]->f4a, g_sell_item);
-    draw_item_value(dlg->items[g_sell_price_ctrl]->f4c + dlg->x + 2,
+    draw_item_icon_shaded(dlg->items[g_sell_price_ctrl]->f4c + dlg->x + 2,
                     dlg->y + dlg->items[g_sell_price_ctrl]->f4a, g_sell_item);
-    set_text_color(g_color_text);
+    set_draw_color(g_color_text);
     sell_draw_offer(dlg);
 }
 
@@ -160,10 +160,10 @@ int sell_quantity_changed(dlg)
 struct win far *dlg;
 {
     if ((int)dlg->items[g_sell_qty_index]->value != g_sell_quantity) {
-        set_text_color(g_color_panel);
+        set_draw_color(g_color_panel);
         sell_draw_offer(dlg);
         g_sell_quantity = (int)dlg->items[g_sell_qty_index]->value;
-        set_text_color(g_color_text);
+        set_draw_color(g_color_text);
         sell_draw_offer(dlg);
     }
     return 0;
@@ -174,7 +174,7 @@ struct win far *dlg;
 int sell_accept()
 {
     g_sell_player->inv[g_sell_item] -= g_sell_quantity;
-    credit_player(g_sell_player, sell_offer());
+    player_add_cash(g_sell_player, sell_offer());
     g_sell_done = 1;
     return 1;
 }
@@ -187,10 +187,10 @@ int key;
 {
     switch (dlg->items[key]->key_code) {
     case 0xffb8:
-        adjust_quantity(dlg, g_sell_qty_index, 1);
+        spinner_step(dlg, g_sell_qty_index, 1);
         break;
     case 0xffb0:
-        adjust_quantity(dlg, g_sell_qty_index, -1);
+        spinner_step(dlg, g_sell_qty_index, -1);
         break;
     }
     return 0;
@@ -207,12 +207,12 @@ int key;
  * problem all along -- PATTERNS.md pattern 15.  The 1995 source uses a SEPARATE
  * pointer variable for each far-pointer field store, each assigned `= win`
  * first:
- *       w1 = win; w1->on_f1c  = win_cb_f1c;        (field 0x1c, temps bp-0xc/-0xe)
+ *       w1 = win; w1->on_f1c  = shop_animate_palette;        (field 0x1c, temps bp-0xc/-0xe)
  *       w2 = win; w2->on_change = sell_quantity_changed; (0x18, bp-0x10/-0x12)
  *       w3 = win; w3->on_draw = sell_dialog_draw;  (0x14, bp-0x14/-0x16)
- *   and a FOURTH pointer for tk_set_bounds, declared in an INNER BLOCK so it
+ *   and a FOURTH pointer for dialog_center, declared in an INNER BLOCK so it
  *   lands at bp-0x1a/-0x1c, below the hidden FP temp at bp-0x18:
- *       { struct win far *w4; w4 = win; tk_set_bounds(w4, 0,0, right,bottom); }
+ *       { struct win far *w4; w4 = win; dialog_center(w4, 0,0, right,bottom); }
  *   That makes the frame `enter 0x1c` (28 bytes).  The direct field READ
  *   `win->items[ctrl_accept]` stays a direct les (pattern 15 is per-variable:
  *   a pointer copied to its own slot before use is a separate C variable).
@@ -237,50 +237,50 @@ int item;
     g_sell_done = 0;
     g_sell_quantity = 1;
 
-    win = tk_open(0, 0, 0, 0);
+    win = dialog_create(0, 0, 0, 0);
     w1 = win;
-    w1->on_f1c = win_cb_f1c;
+    w1->on_f1c = shop_animate_palette;
     w2 = win;
     w2->on_change = sell_quantity_changed;
     w3 = win;
     w3->on_draw = sell_dialog_draw;
 
-    g_sell_qty_ctrl = tk_add_label(win, 0x14, 5, g_sell_title, tk_default);
-    g_sell_price_ctrl = tk_add_label(win, 0xa, 0x17, g_weapons[item].name, tk_default);
+    g_sell_qty_ctrl = dialog_add_label(win, 0x14, 5, g_msg_sell_equipment, dialog_ok);
+    g_sell_price_ctrl = dialog_add_label(win, 0xa, 0x17, g_weapons[item].name, dialog_ok);
 
-    sprintf(g_sell_buf_line, g_sell_fmt3, g_sell_fmt2, player->inv[item]);
-    ctrl_offer = tk_add_label(win, 0xa, 0x26, g_sell_buf_line, tk_default);
+    sprintf(g_text_buffer, g_sell_fmt3, g_msg_amount_in_stock, player->inv[item]);
+    ctrl_offer = dialog_add_label(win, 0xa, 0x26, g_text_buffer, dialog_ok);
 
-    g_sell_qty_index = tk_add_spinner(win, 0xa, 0x35, g_sell_spin_label, tk_default,
+    g_sell_qty_index = dialog_add_spinner(win, 0xa, 0x35, g_msg_quantity_to_sell, dialog_ok,
                                       1.0, 1.0, (double)player->inv[item], 1.0, 0);
 
-    ctrl_accept = tk_add_edit(win, 0xa, 0x55, -1, -1, g_sell_btn1, tk_default, 0, sell_accept);
-    ctrl_dec = tk_add_edit(win, win->items[ctrl_accept]->f48 + 0xa, 0x55, -1, -1,
-                           g_sell_btn2, tk_default, 0, tk_handler_5c8d);
+    ctrl_accept = dialog_add_button(win, 0xa, 0x55, -1, -1, g_msg_accept, dialog_ok, 0, sell_accept);
+    ctrl_dec = dialog_add_button(win, win->items[ctrl_accept]->f48 + 0xa, 0x55, -1, -1,
+                           g_msg_reject, dialog_ok, 0, dialog_close_action);
 
-    tk_add_key(win, 0x48, tk_default, 0xffb8, sell_dialog_key);
-    tk_add_key(win, 0x50, tk_default, 0xffb0, sell_dialog_key);
+    dialog_add_key(win, 0x48, dialog_ok, 0xffb8, sell_dialog_key);
+    dialog_add_key(win, 0x50, dialog_ok, 0xffb0, sell_dialog_key);
 
-    tk_set_font(win, 0xa);
+    dialog_fit_size(win, 0xa);
     {
         struct win far *w4;     /* bp-0x1a/-0x1c (below the hidden temp) */
 
         w4 = win;
-        tk_set_bounds(w4, 0, 0, g_screen_right, g_screen_bottom);
+        dialog_center(w4, 0, 0, g_screen_right, g_screen_bottom);
     }
 
-    tk_show(win, g_sell_qty_ctrl);
-    tk_show(win, ctrl_offer);
-    tk_show(win, g_sell_price_ctrl);
-    tk_show(win, g_sell_qty_index);
+    dialog_center_widget(win, g_sell_qty_ctrl);
+    dialog_center_widget(win, ctrl_offer);
+    dialog_center_widget(win, g_sell_price_ctrl);
+    dialog_center_widget(win, g_sell_qty_index);
 
-    tk_set_focus(win, &ctrl_accept, 2);
-    tk_run(win, 1);
-    tk_free(win);
+    dialog_spread_widgets(win, &ctrl_accept, 2);
+    dialog_run(win, 1);
+    dialog_destroy(win);
 
     if (g_sell_done) {
-        win_begin();
-        win_commit(g_sell_player);
+        shop_draw_cash();
+        shop_update_cash_bars(g_sell_player);
         if (player->inv[g_item_parachute] <= 0 && player->f28 != 0)
             player->f28 = 0;
     }

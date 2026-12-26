@@ -12,6 +12,8 @@ import sys, struct
 
 # Borland FP-emulator fixups: TLINK uses them to turn `9b <ESC>` into `cd <int>`.
 FP_FIXUPS = ("FIDRQQ", "FIERQQ", "FICRQQ", "FISRQQ", "FIARQQ", "FIWRQQ")
+# second fixup of an FP instruction with a segment override: a constant, not an address
+FP_SECOND = ("FJCRQQ", "FJSRQQ", "FJARQQ")
 
 
 def records(data):
@@ -39,6 +41,7 @@ class Obj:
         self.exts = [""]            # 1-based external names
         self.pubs = []              # (name, segment index from 0, offset)
         self.farptrs = {}           # (segment index, offset) -> (kind, target, displacement)
+        self.refs = []              # every fixup: dict(seg, at, loc, rel, kind, target, disp)
         self.virt = []              # indexes in segs of the virtual segments
         self._parse(data)
 
@@ -129,6 +132,7 @@ class Obj:
                 continue
             locat = struct.unpack_from(">H", body, p)[0]; p += 2  # big-endian in OMF
             loc = (locat >> 10) & 0xF
+            rel = not locat & 0x4000            # M = 0: relative to the next instruction
             data_off = locat & 0x3FF
             fixdat = body[p]; p += 1
             F = (fixdat >> 7) & 1
@@ -138,7 +142,7 @@ class Obj:
             targt = fixdat & 3
             if F == 0 and frame <= 2:         # F0/F1/F2 carry a datum; F4/F5 do not
                 _, p = read_index(body, p)   # frame datum
-            ext = None
+            ext = datum = None
             if T == 0:
                 datum, p = read_index(body, p)   # target datum (T0/T1/T2)
                 if targt == 0 and datum >= 0x4000:
@@ -155,6 +159,10 @@ class Obj:
             base = ledata_off + data_off
             if ext in FP_FIXUPS:
                 self.segs[segi]["fpfix"][base] = ext
+            else:
+                # target: 2 = external name, 0 = segment index from 0, 1 = group
+                self.refs.append(dict(seg=segi, at=base, loc=loc, rel=rel, kind=targt, disp=disp,
+                                      target=ext if targt == 2 else datum - 1 if T == 0 else None))
             if loc == 3 and T == 0:           # far pointer: segment (0) or external (2)
                 self.farptrs[(segi, base)] = (targt, ext if targt == 2 else datum - 1, disp)
             for q in range(base, base + size):

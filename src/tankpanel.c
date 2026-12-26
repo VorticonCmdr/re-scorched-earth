@@ -54,14 +54,14 @@
  *    (`g_panel_x+K <= mx && g_panel_x+K2 >= mx`) to match `cmp ax,[bp-2]`.
  *  - mouse helpers named by address (44e7:0147 begin, 0213 refresh, 01c5 end,
  *    0533 button+pos); 0533 takes two `int far *` (the release-poll call passes
- *    two null far pointers).  poll_input (21e6:0220) returns a scancode, 0x80 =
+ *    two null far pointers).  kb_poll_scan (21e6:0220) returns a scancode, 0x80 =
  *    none; NOTE other src/*.c name 21e6:0220 differently (present_frame etc.) --
  *    address is masked so the name does not affect bytes.
- *  - sprintf arg1 (g_move_label @0x2328, a far char*) and the format string
+ *  - sprintf arg1 (g_msg_fuel @0x2328, a far char*) and the format string
  *    (@0x53a0) are masked data; only the push shape matters.
  *  - save/restore screen handle is a long in g_saved_area (0xe6fe low / 0xe700
  *    high); save returns it in dx:ax.
- *  - play_tone(0xc8,0x28) arg order guessed (first arg = last push = 0xc8).
+ *  - beep(0xc8,0x28) arg order guessed (first arg = last push = 0xc8).
  *  - g_move_dirty (0x539e) is the "tank actually moved" flag checked before
  *    tank_settle_after_move; it is cleared to 0 at panel open but SET elsewhere
  *    (probably by tank_move_step); here we only read/clear it.
@@ -92,7 +92,7 @@ extern long g_saved_area;           /* 0xe6fe/0xe700 : save/restore handle    */
 extern int  g_move_dirty;           /* 0x539e : set if the tank actually moved*/
 extern char g_text_buffer[];        /* 0xe05e                                 */
 extern char g_fmt_fuel[];           /* 0x53a0 : sprintf format                */
-extern char far *g_move_label;      /* 0x2328/0x232a                          */
+extern char far *g_msg_fuel;      /* 0x2328/0x232a                          */
 
 /* same-module (seg 3667) forward calls -> far-call-opt */
 extern void draw_move_arrow();      /* 3667:02dc : (x, y, dir)                */
@@ -104,17 +104,17 @@ extern int  tank_can_move();        /* 2a16:06be : (Player far*)              */
 extern int  player_fuel();          /* 2a16:06e9 : (Player far*)              */
 extern long save_screen_area();     /* 3ed0:000d : (x1,y1,x2,y2) -> handle    */
 extern void restore_screen_area();  /* 3ed0:01f4 : (handle)                   */
-extern void fill_rect();            /* 3dab:000b : (x,y,w,h,colour)           */
+extern void draw_raised_box();            /* 3dab:000b : (x,y,w,h,colour)           */
 extern void set_draw_color();       /* 3ea1:028f : (colour)                   */
 extern int  sprintf();              /* 0:5754                                 */
 extern int  draw_text();            /* 4589:0684 : (x,y,text)                 */
-extern void mouse_begin();          /* 44e7:0147                              */
-extern void mouse_refresh();        /* 44e7:0213                              */
-extern void mouse_end();            /* 44e7:01c5                              */
-extern int  mouse_button();         /* 44e7:0533 : (int far*x, int far*y)     */
-extern int  poll_input();           /* 21e6:0220 : -> scancode, 0x80 = none   */
-extern void recolor_landscape();    /* 3912:0465                              */
-extern void play_tone();            /* 4571:0007 : (freq, dur)                */
+extern void pointer_show();          /* 44e7:0147                              */
+extern void pointer_update();        /* 44e7:0213                              */
+extern void pointer_hide();            /* 44e7:01c5                              */
+extern int  pointer_get();         /* 44e7:0533 : (int far*x, int far*y)     */
+extern int  kb_poll_scan();           /* 21e6:0220 : -> scancode, 0x80 = none   */
+extern void draw_all_tanks();    /* 3912:0465                              */
+extern void beep();            /* 4571:0007 : (freq, dur)                */
 
 void tank_move_panel()
 {
@@ -129,29 +129,29 @@ void tank_move_panel()
     g_move_dirty = 0;
     g_saved_area = save_screen_area(g_panel_x, g_field_top,
                                     g_panel_x + 0x70, g_field_top + 0x14);
-    fill_rect(g_panel_x,        g_field_top, 0x12, 0x14, g_color_panel);
-    fill_rect(g_panel_x + 0x5c, g_field_top, 0x12, 0x14, g_color_panel);
-    fill_rect(g_panel_x + 0x13, g_field_top, 0x48, 0x14, g_color_panel);
+    draw_raised_box(g_panel_x,        g_field_top, 0x12, 0x14, g_color_panel);
+    draw_raised_box(g_panel_x + 0x5c, g_field_top, 0x12, 0x14, g_color_panel);
+    draw_raised_box(g_panel_x + 0x13, g_field_top, 0x48, 0x14, g_color_panel);
     set_draw_color(g_color_text);
-    sprintf(g_text_buffer, g_fmt_fuel, g_move_label, player_fuel(g_current_player));
+    sprintf(g_text_buffer, g_fmt_fuel, g_msg_fuel, player_fuel(g_current_player));
     draw_text(g_panel_x + 0x18, g_field_top + 5, g_text_buffer);
     draw_move_arrow(g_panel_x + 5,    g_field_top + 0xa, -1);
     draw_move_arrow(g_panel_x + 0x69, g_field_top + 0xa, 1);
-    mouse_begin();
+    pointer_show();
 
     for (;;) {
-        while (poll_input() != 0x80)
+        while (kb_poll_scan() != 0x80)
             ;
-        while (mouse_button((int far *)0, (int far *)0) != 0)
+        while (pointer_get((int far *)0, (int far *)0) != 0)
             ;
         key = 0;
         do {
-            mouse_refresh();
-            key = poll_input();
+            pointer_update();
+            key = kb_poll_scan();
             if (key == 0x80)
                 key = 0;
             if (key == 0) {
-                if (mouse_button(&mx, &my) != 0) {
+                if (pointer_get(&mx, &my) != 0) {
                     if (g_field_top <= my && g_field_top + 0x14 >= my) {
                         if (g_panel_x + 0x14 <= mx && g_panel_x + 0x50 >= mx)
                             key = 1;
@@ -167,23 +167,23 @@ void tank_move_panel()
         switch (key) {
         case 1:
         case 0x20:
-            mouse_end();
+            pointer_hide();
             restore_screen_area(g_saved_area);
             if (g_move_dirty != 0)
                 tank_settle_after_move();
-            recolor_landscape();
+            draw_all_tanks();
             return;
         case 0x4b:
             if (player_fuel(g_current_player) == 0
                     || g_current_player->x < g_field_left + 9)
-                play_tone(0xc8, 0x28);
+                beep(0xc8, 0x28);
             else if (tank_move_step(-1))
                 return;
             break;
         case 0x4d:
             if (player_fuel(g_current_player) == 0
                     || g_current_player->x > g_field_right - 9)
-                play_tone(0xc8, 0x28);
+                beep(0xc8, 0x28);
             else if (tank_move_step(1))
                 return;
             break;
@@ -304,14 +304,14 @@ int dir;
     (*g_fill_rect)(g_panel_x + 0x18, g_field_top + 5, g_panel_x + 0x59, g_field_top + 0x10,
                    g_color_panel);
     set_draw_color(g_color_text);
-    sprintf(g_text_buffer, "%s: %d", g_move_label, player_fuel(g_current_player));
+    sprintf(g_text_buffer, "%s: %d", g_msg_fuel, player_fuel(g_current_player));
     draw_text(g_panel_x + 0x18, g_field_top + 5, g_text_buffer);
     if (cfg_status_bar != 0)
         status_draw_fuel(g_current_player, 1);
     if (cfg_sound != 0)
         speaker_off();
     if (fell != 0) {
-        mouse_end();
+        pointer_hide();
         restore_screen_area(g_saved_area);
         drop_tanks();
         settle_after_shot();
@@ -338,11 +338,11 @@ void tank_settle_after_move()
                 n++;
         if (n >= 4) {
             if (moved != 0)
-                play_tone(20, 5);
+                beep(20, 5);
             return;
         }
         moved = 1;
-        play_tone(30, 0);
+        beep(30, 0);
         erase_tank(g_current_player);
         g_current_player->f12 = 0;
         g_current_player->f14 = 0;

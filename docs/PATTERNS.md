@@ -711,6 +711,17 @@ expanded although `-v` is on), ANSI parameter lists, file name `.cpp`.
 - **A real far call (`9a`) to a function that lies in the same Ghidra segment**: the
   segment holds two modules. Example: `popcorn_hit` behind player.cpp.
 
+- **Comparing a char with a number in C++:** `*p != 99` widens a plain `char` to `int`
+  (`mov al,[bx]; cbw; cmp ax,63`), even with a cast or a `const char`. The byte compare
+  `cmp byte [bx],63` needs `signed char *p` (or unsigned). C does it for all three.
+  Example: `tank_pixel_list`.
+- **`new`/`delete` in a module that looks like C** means that it was C++: the call goes to
+  0:1e97 (`new[]`), 0:1c5a (`new`), 0:164f (`delete[]`) or 0:1639 (`delete`), not to
+  `malloc` 0:3340 or `free` 0:3236. The bytes are the same, only the address check shows it.
+  Examples: `flame.cpp`, `strutil.cpp`, `crumble_pixels` (`delete[]`).
+- **A table that seems to start one record early** is `t[n - 1]`: the compiler folds the
+  constant into the address. Examples: `g_ai_types[type - 1]`, `g_shield_widoff[count + i + 1]`.
+
 ## Differences that are not source errors
 
 | What you see | Reason |
@@ -723,6 +734,7 @@ expanded although `-v` is on), ANSI parameter lists, file name `.cpp`.
 
 `cmpfn.py` ignores addresses. A match therefore does not prove that a global's name
 or address is right, and choosing the wrong function in a masked call is not detected.
+`tools/rebuild.py check` does detect both (`ADR` lines).
 
 ## Parked functions worth another try
 

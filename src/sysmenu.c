@@ -21,7 +21,7 @@ struct dialog {
     struct widget *widgets[1];          /* +0x20 */
 };
 
-extern int  g_trace_count;              /* 0x50f8: shot traces on screen */
+extern int  g_traces_on_screen;              /* 0x50f8: shot traces on screen */
 extern int  g_in_round;                 /* 0x50e2 */
 extern int  g_mass_kill;                /* 0xe1e2 */
 extern int  g_game_running;             /* 0x51a0 */
@@ -38,8 +38,8 @@ extern int  g_screen_right, g_screen_bottom;
 extern int  g_field_left, g_field_right, g_field_top, g_field_bottom;
 extern char *g_msg_system_menu;         /* 0x2224 */
 extern char *g_msg_clear_screen;        /* 0x2228 */
-extern char *g_msg_mass_kill;           /* 0x222c */
-extern char *g_msg_quit;                /* 0x2230 */
+extern char *g_msg_mass_kill_button;           /* 0x222c */
+extern char *g_msg_quit_game;                /* 0x2230 */
 extern char *g_msg_reassign;            /* 0x2238 */
 extern char *g_msg_reassign_teams;      /* 0x223c */
 extern char *g_msg_save_game;           /* 0x2240 */
@@ -85,7 +85,7 @@ int ask_yes_no();
 /* sysmenu_can_clear (4891:0001) */
 int sysmenu_can_clear()
 {
-    return g_trace_count;
+    return g_traces_on_screen;
 }
 
 /* sysmenu_can_mass_kill (4891:0016): during a round, once */
@@ -192,7 +192,7 @@ void system_menu()
     w2->on_draw = sysmenu_draw_line;
     dialog_add_button(w, 10, row + 5, -1, -1, g_msg_clear_screen, sysmenu_can_clear, 0,
                       sysmenu_button);
-    dialog_add_button(w, 10, row * 2 + 5, -1, -1, g_msg_mass_kill, sysmenu_can_mass_kill, 1,
+    dialog_add_button(w, 10, row * 2 + 5, -1, -1, g_msg_mass_kill_button, sysmenu_can_mass_kill, 1,
                       sysmenu_button);
     dialog_add_button(w, 10, row * 3 + 5, -1, -1, g_msg_reassign, sysmenu_can_reassign, 3,
                       sysmenu_button);
@@ -210,7 +210,7 @@ void system_menu()
                       sysmenu_button);
     dialog_add_button(w, x, row * 3 + 5, -1, -1, g_msg_new_game, sysmenu_can_new_game, 4,
                       sysmenu_button);
-    dialog_add_button(w, x, row * 4 + 5, -1, -1, g_msg_quit, dialog_ok, 2, sysmenu_button);
+    dialog_add_button(w, x, row * 4 + 5, -1, -1, g_msg_quit_game, dialog_ok, 2, sysmenu_button);
     dialog_fit_size(w, 10);
     dialog_center_widget(w, 0);
     w3 = w;
@@ -313,7 +313,7 @@ void clear_traces()
             if (c >= 0x6e && c <= 0x77)
                 draw_sky_pixel(x, y);
         }
-    g_trace_count = 0;
+    g_traces_on_screen = 0;
     return;
 }
 

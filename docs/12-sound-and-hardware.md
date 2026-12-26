@@ -112,7 +112,7 @@ At the start, `4b59:0063` speeds up the PC's timer 200 times, from 18.2 to about
 
 - The game uses only normal DOS memory (the first 640 KB). It has no EMS or XMS calls.
 - All large blocks come from Borland's `new`. The stack is 10 KB (`5f38:519a`).
-- **If memory runs out** the program stops at once (`4ed0:0454` calls `abort`). For some extras this is switched off first, and the game carries on without them. One example is the sky: if its buffer does not fit, the plain sky is used (`42c2:00ff`).
+- **If memory runs out** the program stops at once (`4f15:0004` calls `abort`). For some extras this is switched off first, and the game carries on without them. One example is the sky: if its buffer does not fit, the plain sky is used (`42c2:00ff`).
 - **Small Memory** (`LOWMEM`, `5f38:510a`) gives up one block, the texture for large nuclear blasts (`33a1:1061`). The texture is also not made in modes with fewer than 256 colours.
 
 ## Other hardware

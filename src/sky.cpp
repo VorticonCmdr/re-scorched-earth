@@ -9,7 +9,7 @@ extern int  g_is_cavern;                /* 0x50d8 */
 extern int  cfg_sky;                    /* 0x5110 */
 extern double g_pixel_aspect;           /* 0x6e5a */
 extern int  g_dirt_red, g_dirt_green, g_dirt_blue;      /* 0xdd4c */
-extern unsigned char g_palette_copy[][3];       /* 0xdd5e: the real colours while the sky is black */
+extern unsigned char g_shadow_palette[][3];       /* 0xdd5e: the real colours while the sky is black */
 extern int  g_color_text;               /* 0xef22 */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  g_field_bottom;             /* 0xef38 */
@@ -22,7 +22,7 @@ extern void (*g_put_pixel)(int x, int y, int color);            /* 0xeef4 */
 extern void (*g_palette_upload)(int first, int count);          /* 0xeefc */
 extern void (*g_palette_set_entry)(int i, int red, int green, int blue);        /* 0xef08 */
 
-extern char *g_msg_none;                /* 0x20dc */
+extern char *g_msg_random;                /* 0x20dc */
 extern char *g_msg_sky_plain;           /* 0x22fc */
 extern char *g_msg_sky_shaded;          /* 0x2300 */
 extern char *g_msg_sky_stars;           /* 0x2304 */
@@ -107,10 +107,10 @@ public:
 void setup_sky();
 void set_shadow_color(int i, int red, int green, int blue, int now);
 
-int  g_no_cavern = 0;                   /* 0x621a: 1 = Random never gives a cavern */
+int  g_setting_up_file_land = 0;                   /* 0x621a: 1 = Random never gives a cavern */
 char *g_sky_names[8] = {                /* 0x621c */
     g_msg_sky_plain, g_msg_sky_shaded, g_msg_sky_stars, g_msg_sky_storm,
-    g_msg_sky_sunset, g_msg_sky_cavern, g_msg_sky_black, g_msg_none
+    g_msg_sky_sunset, g_msg_sky_cavern, g_msg_sky_black, g_msg_random
 };
 int  g_sky_was_random = 0;              /* 0x623c */
 int  *g_star_factors = 0;               /* 0x623e */
@@ -191,7 +191,7 @@ void setup_sky()
         g_sky_was_random = 1;
     again:
         cfg_sky = random_below(6);
-        if (g_no_cavern != 0 && cfg_sky == 5)
+        if (g_setting_up_file_land != 0 && cfg_sky == 5)
             goto again;
     }
     if (cfg_sky == 5)
@@ -394,9 +394,9 @@ void setup_sky()
 /* set_shadow_color (42c2:0a26) */
 void set_shadow_color(int i, int red, int green, int blue, int now)
 {
-    g_palette_copy[i][0] = red;
-    g_palette_copy[i][1] = green;
-    g_palette_copy[i][2] = blue;
+    g_shadow_palette[i][0] = red;
+    g_shadow_palette[i][1] = green;
+    g_shadow_palette[i][2] = blue;
     if (now != 0)
         set_vga_color(i, red, green, blue);
     return;
@@ -413,13 +413,13 @@ void black_sky_show(int show)
         count = 0x69;
         if (show != 0) {
             for (i = 0; i < 40; i++)
-                (*g_palette_set_entry)(i, g_palette_copy[i + 110][0],
-                                       g_palette_copy[i + 110][1],
-                                       g_palette_copy[i + 110][2]);
+                (*g_palette_set_entry)(i, g_shadow_palette[i + 110][0],
+                                       g_shadow_palette[i + 110][1],
+                                       g_shadow_palette[i + 110][2]);
             (*g_palette_upload)(110, 40);
             for (i = 0; i < count; i++)
-                (*g_palette_set_entry)(i, g_palette_copy[i][0], g_palette_copy[i][1],
-                                       g_palette_copy[i][2]);
+                (*g_palette_set_entry)(i, g_shadow_palette[i][0], g_shadow_palette[i][1],
+                                       g_shadow_palette[i][2]);
         } else {
             for (i = 0; i < 40; i++)
                 (*g_palette_set_entry)(i, 0, 0, 0);

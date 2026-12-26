@@ -27,7 +27,7 @@ struct dialog {
 struct player { char _p00[0xca]; };
 
 extern struct player g_players[];       /* 0xd568 */
-extern struct { char _p00[12]; } g_teams[];     /* 0xe2c8 */
+extern struct { char _p00[12]; } g_player_keys[];     /* 0xe2c8 */
 extern int  cfg_maxplayers;             /* 0x50d4 */
 extern int  g_round;                    /* 0xe342 */
 extern int  cfg_maxrounds;                /* 0x5160 */
@@ -38,7 +38,7 @@ extern int  g_file_answer;              /* 0xec54 */
 extern int  g_file_field;               /* 0xec56 */
 extern int  g_file_has_name;            /* 0xec58 */
 extern char g_file_name[];              /* 0xec5a */
-extern char *g_msg_restore_failed;      /* 0x239c */
+extern char *g_msg_cannot_open;      /* 0x239c */
 extern char *g_msg_file;                /* 0x23c8 */
 extern char *g_msg_ask_overwrite;       /* 0x23cc */
 extern char *g_msg_cannot_save;         /* 0x23d4 */
@@ -212,7 +212,7 @@ void save_game()
     fwrite(&version, 2, 1, f);
     fwrite(&size, 2, 1, f);
     fwrite(&cfg_maxplayers, 2, 1, f);
-    fwrite(g_teams, 12, cfg_maxplayers, f);
+    fwrite(g_player_keys, 12, cfg_maxplayers, f);
     for (i = 0; i < cfg_maxplayers; i++)
         player_save(&g_players[i], f);
     fwrite(&g_round, 2, 1, f);
@@ -243,7 +243,7 @@ void load_game()
     f = fopen(name, "rb");
     if (f == 0) {
         beep(200, 40);
-        show_error_message(g_msg_restore_failed, name);
+        show_error_message(g_msg_cannot_open, name);
         return;
     }
     fread(signature, 1, 6, f);
@@ -263,7 +263,7 @@ void load_game()
         return;
     }
     fread(&cfg_maxplayers, 2, 1, f);
-    fread(g_teams, 12, cfg_maxplayers, f);
+    fread(g_player_keys, 12, cfg_maxplayers, f);
     for (i = 0; i < cfg_maxplayers; i++)
         player_load(&g_players[i], f);
     fread(&g_round, 2, 1, f);

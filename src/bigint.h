@@ -29,8 +29,8 @@ arbint operator%(const arbint &a, const arbint &b);     /* 1af7:2430 */
 arbint operator/(const arbint &a, const arbint &b);     /* 1af7:2526 */
 int operator<(const arbint &a, const arbint &b);        /* 1af7:25c9 */
 int operator>(const arbint &a, const arbint &b);        /* 1af7:26d0 */
-int to_int(const arbint &a);                            /* 1af7:27d8 */
-long to_long(const arbint &a);                          /* 1af7:2827 */
+int bigint_to_int(const arbint &a);                            /* 1af7:27d8 */
+long bigint_to_long(const arbint &a);                          /* 1af7:2827 */
 char *bigint_to_string(const arbint &a);                /* 1aa8:003b */
 extern "C" int memcmp(const void *a, const void *b, unsigned n);
 

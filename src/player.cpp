@@ -24,7 +24,7 @@ struct Color {
     int  red, green, blue;
 };
 
-extern AiType g_ai_types[];             /* 0x0262 */
+extern AiType g_ai_types[];             /* 0x0272 */
 extern Weapon g_weapons[];              /* 0x11f6 */
 extern int  g_item_count;               /* 0x1bb6 */
 extern char *g_msg_unknown;             /* 0x2090 */
@@ -52,13 +52,13 @@ extern Player g_players[];              /* 0xd568 */
 extern int  g_shot_deflected;           /* 0xdd52 */
 extern Player *g_deflecting_player;     /* 0xdd54 */
 extern int  g_tanks_settling;           /* 0xdd5c */
-extern unsigned char g_palette[256][3]; /* 0xdd5e */
+extern unsigned char g_shadow_palette[256][3]; /* 0xdd5e */
 extern char g_text_buffer[];            /* 0xe05e */
 extern int  g_status_power_x;           /* 0xe9d6 */
 extern int  g_status_angle_label_x;     /* 0xe9d8 */
 extern int  g_status_angle_x;           /* 0xe9da */
 extern int  g_status_name_x;            /* 0xe9dc */
-extern int  g_status_max_x;             /* 0xe9ea */
+extern int  g_status_max_power_x;             /* 0xe9ea */
 extern int  g_color_text;               /* 0xef22 */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  cfg_sound;                  /* 0xef46 */
@@ -361,7 +361,7 @@ void player_draw_max_power(Player *p)
             (*g_fill_rect)(g_status_power_x, g_status_y + 12, g_status_angle_label_x - 1,
                            g_status_y + 23, g_color_panel);
             set_draw_color(g_color_text);
-            draw_text(g_status_max_x, g_status_y + 12, g_text_buffer);
+            draw_text(g_status_max_power_x, g_status_y + 12, g_text_buffer);
         }
     }
     return;
@@ -611,7 +611,7 @@ char *player_type_name(Player *p, int reveal)
     }
     if (p->type_hidden == -2 && reveal == 0)
         return g_msg_unknown;
-    return g_ai_types[p->computer_type].name;
+    return g_ai_types[p->computer_type - 1].name;
 }
 
 /* player_set_palette (3a16:18d0) */
@@ -674,9 +674,9 @@ void contrast_check_pixel(int x, int y)
     c = (*g_get_pixel)(x, y);
     if (c < 80)
         return;
-    if ((g_palette[c][0] - g_current_player->red) * (g_palette[c][0] - g_current_player->red)
-        + (g_palette[c][1] - g_current_player->green) * (g_palette[c][1] - g_current_player->green)
-        + (g_palette[c][2] - g_current_player->blue) * (g_palette[c][2] - g_current_player->blue)
+    if ((g_shadow_palette[c][0] - g_current_player->red) * (g_shadow_palette[c][0] - g_current_player->red)
+        + (g_shadow_palette[c][1] - g_current_player->green) * (g_shadow_palette[c][1] - g_current_player->green)
+        + (g_shadow_palette[c][2] - g_current_player->blue) * (g_shadow_palette[c][2] - g_current_player->blue)
         <= 100)
         g_contrast_count++;
     return;

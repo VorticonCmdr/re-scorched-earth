@@ -1,6 +1,6 @@
-/* config.c -- scorch.cfg handling (Ghidra segment 246a).
+/* config.cpp -- scorch.cfg handling (Ghidra segment 246a).
  *
- *     BCC -c -ml -N -v config.c        (-N on)
+ *     BCC -c -ml -N -v -vi config.cpp        (-N on)
  *
  * Reconstructed COMPLETE in segment order (obj offset = EXE addr - 0xb):
  * config_open, config_open_file, config_close, config_get_value,
@@ -27,43 +27,41 @@ extern FILE *g_config_file;     /* 0aa4: open config FILE*, 0 when closed */
 extern int g_config_exists;     /* 0aa8: result of file_exists for the config */
 extern char g_line[0x80];       /* cc9e: 128-byte line/result buffer */
 
-extern void free();             /* 0:164f */
-extern char *string_new_copy(); /* 3f15:000e */
-extern FILE *fopen();            /* 0:45a2 */
-extern int fclose();            /* 0:40d0 */
-extern int file_exists();        /* 246a:0470 (intra-module) */
-extern char *strchr();           /* 0:57de */
-extern char *strrchr();          /* 0:598c */
-extern char *strcpy();           /* 0:584d */
-extern char *strcat();           /* 0:579f */
-extern int stricmp();            /* 0:581d */
-extern char *fgets();            /* 0:4261 */
-extern int fputs();              /* 0:45fb */
-extern int fseek();              /* 0:488e */
-extern int access();             /* 0:3f2f */
-extern int unlink();             /* 0:2212 */
-extern int rename();             /* 0:55cf */
-extern int sprintf();            /* 0:5754 */
-extern int vsprintf();           /* 0:577a */
-extern void pointer_show();      /* 54e7:0147 */
-extern void show_error_message(); /* 400b:033a (printf-style box) */
+extern "C" char *string_new_copy(...); /* 3f15:000e */
+extern "C" FILE *fopen(...);            /* 0:45a2 */
+extern "C" int fclose(...);            /* 0:40d0 */
+extern "C" int file_exists(...);        /* 246a:0470 (intra-module) */
+extern "C" char *strchr(...);           /* 0:57de */
+extern "C" char *strrchr(...);          /* 0:598c */
+extern "C" char *strcpy(...);           /* 0:584d */
+extern "C" char *strcat(...);           /* 0:579f */
+extern "C" int strcmp(...);            /* 0:581d */
+extern "C" char *fgets(...);            /* 0:4261 */
+extern "C" int fputs(...);              /* 0:45fb */
+extern "C" int fseek(...);              /* 0:488e */
+extern "C" int access(...);             /* 0:3f2f */
+extern "C" int unlink(...);             /* 0:2212 */
+extern "C" int rename(...);             /* 0:55cf */
+extern "C" int sprintf(...);            /* 0:5754 */
+extern "C" int vsprintf(...);           /* 0:577a */
+extern "C" void pointer_show(...);      /* 54e7:0147 */
+extern "C" void show_error_message(...); /* 400b:033a (printf-style box) */
 
-extern char *g_err_rename_fmt;   /* 23d0: "cannot rename" message */
-extern char *g_err_create_fmt;   /* 239c: "cannot create" message */
+extern char *g_msg_cannot_rename;   /* 23d0: "cannot rename" message */
+extern char *g_msg_cannot_open;   /* 239c: "cannot create" message */
 
 /* config_open (246a:000b): remember the config file name and whether it exists. */
 config_open(name)
 char *name;
 {
-    free(g_config_name);
+    delete[] g_config_name;
     g_config_name = string_new_copy(name);
     return (g_config_exists = file_exists(g_config_name));
 }
 
 /* config_open_file (246a:0055): open the config file in the given mode, but only
  * if a name is set, it is not already open, and the file exists. */
-void config_open_file(mode)
-char *mode;
+void config_open_file(char *mode)
 {
     if (g_config_name == 0 || g_config_file != 0)
         return;
@@ -83,8 +81,7 @@ void config_close()
 
 /* config_get_value (246a:00d4): scan the config file for a KEY=value line and
  * return the value text (into the shared line buffer); empty string if absent. */
-char *config_get_value(key)
-char *key;
+char *config_get_value(char *key)
 {
     char *eq;
     char *nl;
@@ -98,7 +95,7 @@ char *key;
         if ((int)g_line[0] != ';') {
             if ((eq = strchr(g_line, '=')) != 0) {
                 *eq = 0;
-                if (stricmp(key, g_line) == 0) {
+                if (strcmp(key, g_line) == 0) {
                     nl = strchr(eq + 1, '\n');
                     if (nl != 0)
                         *nl = 0;
@@ -116,8 +113,7 @@ char *key;
  * `line` ("KEY=value"), copying the file through a .bak.  No real caller, and it
  * carries a bug: the matched line is rewritten with only the key (the value is
  * dropped). */
-int config_set_value(line)
-char *line;
+int config_set_value(char *line)
 {
     FILE *fp;
     FILE *fout;
@@ -144,7 +140,7 @@ char *line;
         fclose(fp);
         return 0;
     }
-    if (stricmp(p, eq + 1) == 0)
+    if (strcmp(p, eq + 1) == 0)
         return 0;
     strcpy(buf, g_config_name);
     p = strrchr(buf, '.');
@@ -165,7 +161,7 @@ char *line;
         if ((int)buf[0] != ';') {
             if ((p = strchr(buf, '=')) != 0) {
                 *p = 0;
-                if (stricmp(line, buf) == 0)
+                if (strcmp(line, buf) == 0)
                     sprintf(buf, "%s\n", line);   /* bug: value dropped */
                 else
                     *p = '=';
@@ -190,8 +186,7 @@ int config_set_valuef(char *fmt, ...)
 }
 
 /* file_exists (246a:0470): true when access() reports the file is present. */
-int file_exists(name)
-char *name;
+int file_exists(char *name)
 {
     return access(name, 0) == 0;
 }
@@ -214,14 +209,14 @@ FILE *config_create()
         unlink(g_line);
         if (rename(g_config_name, g_line) == -1) {
             pointer_show();
-            show_error_message(g_err_rename_fmt, g_config_name, g_line);
+            show_error_message(g_msg_cannot_rename, g_config_name, g_line);
             return 0;
         }
     }
     f = fopen(g_config_name, "w");
     if (f == 0) {
         pointer_show();
-        show_error_message(g_err_create_fmt, g_config_name);
+        show_error_message(g_msg_cannot_open, g_config_name);
     } else {
         g_config_exists = 1;
     }
@@ -232,7 +227,7 @@ FILE *config_create()
 void config_free()
 {
     config_close();
-    free(g_config_name);
+    delete[] g_config_name;
     g_config_name = 0;
     g_config_exists = 0;
 }

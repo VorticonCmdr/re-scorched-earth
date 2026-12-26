@@ -1,6 +1,6 @@
-/* walkline.c -- Bresenham line walker (Ghidra segment 271b).
+/* walkline.cpp -- Bresenham line walker (Ghidra segment 271b).
  *
- *     BCC -c -ml -N -v walkline.c      (-N on; DOS name WALKLINE.C)
+ *     BCC -c -ml -N -v -vi walkline.cpp      (-N on; DOS name WALKLINE.C)
  *
  * Segment 271b is the tank-death effects module, reconstructed COMPLETE in
  * segment order: tank_dies (0005), death_siren (03b5), static_ball_pixel (0427),
@@ -25,10 +25,10 @@
  */
 
 extern int   cfg_sound;             /* 0xef46 */
-extern int   (*g_palette_set_block)();  /* 0xef00 : (first, count) */
-extern void  sound();               /* 0:a281 */
-extern void  delay();               /* 0:9af6 */
-extern void  nosound();             /* 4571:0168 */
+extern int   (*g_palette_read)(...);  /* 0xef00 : (first, count) */
+extern "C" void  sound(...);               /* 0:a281 */
+extern "C" void  delay(...);               /* 0:9af6 */
+extern "C" void  speaker_off(...);             /* 4571:0168 */
 extern int   g_field_left;          /* 0xef42 */
 extern int   g_field_right;         /* 0xef3c */
 extern int   g_field_top;           /* 0xef40 */
@@ -37,70 +37,67 @@ extern int   g_walls_wrap;          /* 0x510e : 1 for Wrap-around walls */
 extern int   g_ball_cx;             /* 0xce34 : static-ball centre x */
 extern int   g_ball_cy;             /* 0xce36 : static-ball centre y */
 extern int   g_ball_color;          /* 0xce38 : the ball's pixel colour */
-extern int   random_below();        /* 2bf9:048b */
-extern int   (*g_get_pixel)();      /* 0xeef8 */
-extern void  (*g_put_pixel)();      /* 0xeef4 */
-extern void  restore_sky_pixel();   /* 32c2:1519 */
-extern int   (*g_palette_rotate)();  /* 0xef04 : (first, count) */
-extern void  set_player_palette();   /* 3014:19e5 */
-extern unsigned char *grab_tank_pixels();  /* 39d4:0177 : (p, &count) -> far buf */
-extern void  scatter_tank_pixels();  /* 27d2:0392 : (x, y, buf, count, 0) */
-extern void  crumble_pixels();       /* 27d2:004a : (x, y, buf, count) */
-extern void  free();                 /* 0:164f */
-extern void  set_draw_color();       /* 3ea1:028f */
-extern void  set_explosion_ramp();   /* 456b:0005 : (color, 63, 45, 20) */
-extern void  offset_to_screen();     /* 3dcc:00a1 : (cx, cy, dx, dy, &sx, &sy) */
-extern void  kb_poll_scan();         /* 21e6:0220 */
-extern int   next_living_player();   /* 2a16:1648 : (&pos, &p) */
-extern double distance_squared();    /* 3c70:002b : (x0, y0, x1, y1) */
-extern void  hit_tank();             /* 3912:04b2 : (p, damage, hurt) */
-extern void  walk_disc();            /* 3c70:09ca : (x, y, radius, fn) */
-extern void  mark_dirt_radius();     /* 162c:0078 : (x, radius) */
-extern double sin(), cos(), sqrt();  /* Borland RTL */
+extern "C" int   random_below(...);        /* 2bf9:048b */
+extern int   (*g_get_pixel)(...);      /* 0xeef8 */
+extern void  (*g_put_pixel)(...);      /* 0xeef4 */
+extern "C" void  draw_sky_pixel(...);   /* 32c2:1519 */
+extern int   (*g_palette_rotate)(...);  /* 0xef04 : (first, count) */
+extern "C" void  set_player_palette(...);   /* 3014:19e5 */
+extern "C" unsigned char *tank_pixel_list(...);  /* 39d4:0177 : (p, &count) -> far buf */
+extern "C" void  scatter_pixels(...);  /* 27d2:0392 : (x, y, buf, count, 0) */
+extern "C" void  crumble_pixels(...);       /* 27d2:004a : (x, y, buf, count) */
+extern "C" void  set_draw_color(...);       /* 3ea1:028f */
+extern "C" void  set_vga_color(...);   /* 456b:0005 : (color, 63, 45, 20) */
+extern "C" void  offset_to_screen(...);     /* 3dcc:00a1 : (cx, cy, dx, dy, &sx, &sy) */
+extern "C" void  kb_poll_scan(...);         /* 21e6:0220 */
+extern "C" int   next_living_player(...);   /* 2a16:1648 : (&pos, &p) */
+extern "C" double distance_squared(...);    /* 3c70:002b : (x0, y0, x1, y1) */
+extern "C" void  hit_tank(...);             /* 3912:04b2 : (p, damage, hurt) */
+extern "C" void  walk_disc(...);            /* 3c70:09ca : (x, y, radius, fn) */
+extern "C" void  mark_dirt_radius(...);     /* 162c:0078 : (x, radius) */
+extern "C" double cos(...), sin(...), sqrt(...);  /* Borland RTL */
 
 /* tank_dies callees (all library/other-segment; relocations masked) */
-extern void  draw_text();            /* 4589:0684 */
-extern void  award_kill();           /* 3098:0263 */
-extern void  say_die_comment();      /* 1144:0315 */
-extern void  draw_tank();            /* 3912:0007 */
-extern void  player_damage();        /* 2a16:0fe8 */
-extern void  erase_tank();           /* 3912:015d */
-extern void  beep();                 /* 4571:0007 */
-extern void  explode();              /* 3d1e:015a */
-extern void  funky_explode();        /* 1dce:01b4 */
-extern void  dirt_charge_hit();      /* 15a0:0081 */
-extern void  death_flames();         /* 1d4f:0258 */
-extern void  death_melt();           /* 252c:00c9 */
-extern void  fuzzy_blast_death();    /* 3451:016f */
-extern int   player_shield_percent();/* 2a16:121f */
-extern void  draw_shield();          /* 3912:091b */
-extern void  death_star_burst();     /* 3be7:000f */
-extern void  settle_dirt();          /* 162c:0238 */
-extern void  erase_player_bar();     /* 2ef5:0742 */
-extern void  (*g_draw_label)();      /* 0xef14 : (col, row, ?, ?, ?) */
-extern int   g_death_phase;          /* 0x5188 */
-extern int   g_label_col;            /* 0x518e */
-extern int   g_bar_x1;               /* 0xe9de */
-extern int   g_bar_x0;               /* 0xe9dc */
-extern int   g_label_pal;            /* 0xef28 */
-extern int   g_kill_y;               /* 0x5184 */
-extern int   g_kill_x;               /* 0x5182 */
-extern int   g_num_players;          /* 0x5118 */
-extern int   g_no_repeat_death;      /* 0x50d8 */
-extern int   g_boom_a;               /* 0x1242 */
-extern int   g_boom_b;               /* 0x1276 */
-extern int   g_boom_c;               /* 0x12aa */
-extern struct player *g_death_tank;  /* 0xdd58 (far) */
-extern int   g_show_bars2;           /* 0x5142 */
-extern int   g_bar_base0;            /* 0xe9d6 */
-extern int   g_bar_base1;            /* 0xe9da */
-extern int   g_bar_base2;            /* 0xe9ea */
-extern int   g_bar_base3;            /* 0xe9ee */
+extern "C" void  draw_text(...);            /* 4589:0684 */
+extern "C" void  award_kill(...);           /* 3098:0263 */
+extern "C" void  say_die_comment(...);      /* 1144:0315 */
+extern "C" void  draw_tank(...);            /* 3912:0007 */
+extern "C" void  player_damage(...);        /* 2a16:0fe8 */
+extern "C" void  erase_tank(...);           /* 3912:015d */
+extern "C" void  beep(...);                 /* 4571:0007 */
+extern "C" void  explode(...);              /* 3d1e:015a */
+extern "C" void  funky_explode(...);        /* 1dce:01b4 */
+extern "C" void  dirt_charge_hit(...);      /* 15a0:0081 */
+extern "C" void  death_flames(...);         /* 1d4f:0258 */
+extern "C" void  death_melt(...);           /* 252c:00c9 */
+extern "C" void  fuzzy_blast_death(...);    /* 3451:016f */
+extern "C" int   player_shield_percent(...);/* 2a16:121f */
+extern "C" void  draw_shield(...);          /* 3912:091b */
+extern "C" void  death_star_burst(...);     /* 3be7:000f */
+extern "C" void  settle_dirt(...);          /* 162c:0238 */
+extern "C" void  erase_player_bar(...);     /* 2ef5:0742 */
+extern void  (*g_fill_rect)(...);      /* 0xef14 : (col, row, ?, ?, ?) */
+extern int   cfg_play_mode;          /* 0x5188 */
+extern int   g_status_y;            /* 0x518e */
+extern int   g_status_name_right;               /* 0xe9de */
+extern int   g_status_name_x;               /* 0xe9dc */
+extern int   g_color_panel;            /* 0xef28 */
+extern struct player *g_current_player; /* 0x5182 */
+extern int   cfg_talking_tanks;          /* 0x5118 */
+extern int   g_is_cavern;      /* 0x50d8 */
+struct weapon { char _p00[0x18]; int radius; char _p1a[0x1a]; };
+extern struct weapon g_weapons[];       /* 0x11f6 */
+extern struct player *g_dying_tank;  /* 0xdd58 (far) */
+extern int   cfg_status_bar;           /* 0x5142 */
+extern int   g_status_power_x;            /* 0xe9d6 */
+extern int   g_status_angle_x;            /* 0xe9da */
+extern int   g_status_max_power_x;            /* 0xe9ea */
+extern int   g_status_battery_x;            /* 0xe9ee */
 
-void death_siren();                  /* defined below */
-void death_static_ball();            /* defined below */
-void walk_line();                    /* defined below */
-void tank_fly_apart();               /* defined below */
+void death_siren(int color);                  /* defined below */
+void death_static_ball(int x, int y);            /* defined below */
+void walk_line(int x0, int y0, int x1, int y1, int (*fn)(int x, int y));                    /* defined below */
+void tank_fly_apart(struct player *p);               /* defined below */
 
 struct player {
     char _a[0x0e];
@@ -120,22 +117,21 @@ struct player {
 /* tank_dies (271b:0005): run the death sequence for a destroyed tank -- draw its
  * name label and award the kill, then pick one of a dozen random death effects,
  * and finally redraw the scoreboard bars. */
-void tank_dies(p)
-struct player *p;
+void tank_dies(struct player *p)
 {
     int tx, ty;
     int death_type;
     struct player *q;
     int pi;
 
-    if (g_death_phase == 0 || g_death_phase == 2) {
-        (*g_draw_label)(g_bar_x0, g_label_col, g_bar_x1 - 1,
-                        g_label_col + 0xb, g_label_pal);
+    if (cfg_play_mode == 0 || cfg_play_mode == 2) {
+        (*g_fill_rect)(g_status_name_x, g_status_y, g_status_name_right - 1,
+                        g_status_y + 0xb, g_color_panel);
         set_draw_color(p->color);
-        draw_text(g_bar_x0, g_label_col, p->name);
+        draw_text(g_status_name_x, g_status_y, p->name);
     }
-    award_kill(g_kill_x, g_kill_y, p);
-    if (g_num_players > 1 || p->field_22 != 0)
+    award_kill(g_current_player, p);
+    if (cfg_talking_tanks > 1 || p->field_22 != 0)
         say_die_comment(p);
     tx = p->x;
     ty = p->y;
@@ -146,7 +142,7 @@ struct player *p;
     mark_dirt_radius(tx, 0x10);
     do {
         death_type = random_below(0xb);
-    } while (g_no_repeat_death != 0 && death_type == 8);
+    } while (g_is_cavern != 0 && death_type == 8);
     switch (death_type) {
     case 0:
         death_siren(p->color);
@@ -155,23 +151,23 @@ struct player *p;
         break;
     case 1:
         death_siren(p->color);
-        explode(tx, ty, g_boom_a, 1);
+        explode(tx, ty, g_weapons[1].radius, 1);
         erase_tank(p);
         break;
     case 2:
         death_siren(p->color);
-        explode(tx, ty, g_boom_a, 0);
+        explode(tx, ty, g_weapons[1].radius, 0);
         delay(0x64);
-        explode(tx, ty, g_boom_b, 1);
+        explode(tx, ty, g_weapons[2].radius, 1);
         erase_tank(p);
         break;
     case 3:
         death_siren(p->color);
-        explode(tx, ty, g_boom_a, 0);
+        explode(tx, ty, g_weapons[1].radius, 0);
         delay(0x64);
-        explode(tx, ty, g_boom_b, 0);
+        explode(tx, ty, g_weapons[2].radius, 0);
         delay(0x64);
-        explode(tx, ty, g_boom_c, 1);
+        explode(tx, ty, g_weapons[3].radius, 1);
         erase_tank(p);
         break;
     case 4:
@@ -185,9 +181,9 @@ struct player *p;
         erase_tank(p);
         break;
     case 6:
-        g_death_tank = p;
+        g_dying_tank = p;
         dirt_charge_hit(tx, ty);
-        g_death_tank = 0;
+        g_dying_tank = 0;
         break;
     case 7:
         erase_tank(p);
@@ -211,18 +207,18 @@ struct player *p;
         break;
     }
     settle_dirt();
-    if (g_death_phase == 1) {
+    if (cfg_play_mode == 1) {
         pi = p->field_a0;
-        erase_player_bar(pi * 6 + g_bar_base0, g_label_col + 1,
-                         pi * 6 + g_bar_base0 + 5, g_label_col + 0xa, pi);
-        (*g_draw_label)(pi * 0xb + g_bar_base1, g_label_col,
-                        (pi + 1) * 0xb + g_bar_base1 - 1, g_label_col + 0xb,
-                        g_label_pal);
-        if (g_show_bars2 != 0) {
-            erase_player_bar(pi * 6 + g_bar_base2, g_label_col + 0xd,
-                             pi * 6 + g_bar_base2 + 5, g_label_col + 0x16, pi);
-            erase_player_bar(pi * 6 + g_bar_base3, g_label_col + 0xd,
-                             pi * 6 + g_bar_base3 + 5, g_label_col + 0x16, pi);
+        erase_player_bar(pi * 6 + g_status_power_x, g_status_y + 1,
+                         pi * 6 + g_status_power_x + 5, g_status_y + 0xa, pi);
+        (*g_fill_rect)(pi * 0xb + g_status_angle_x, g_status_y,
+                        (pi + 1) * 0xb + g_status_angle_x - 1, g_status_y + 0xb,
+                        g_color_panel);
+        if (cfg_status_bar != 0) {
+            erase_player_bar(pi * 6 + g_status_max_power_x, g_status_y + 0xd,
+                             pi * 6 + g_status_max_power_x + 5, g_status_y + 0x16, pi);
+            erase_player_bar(pi * 6 + g_status_battery_x, g_status_y + 0xd,
+                             pi * 6 + g_status_battery_x + 5, g_status_y + 0x16, pi);
         }
     }
     return;
@@ -230,8 +226,7 @@ struct player *p;
 
 /* death_siren (271b:03b5): cycle the dying tank's eight colours 40 times with a
  * rising 1000..4000 Hz tone (or a short delay when sound is off). */
-void death_siren(color)
-int color;
+void death_siren(int color)
 {
     int c;
     int freq;
@@ -243,7 +238,7 @@ int color;
         if (freq > 4000)
             freq = 1000;
         c = color;
-        (*g_palette_set_block)(c, 8);
+        (*g_palette_read)(c, 8);
         (*g_palette_rotate)(c, 8);
         if (cfg_sound)
             sound(freq);
@@ -251,14 +246,13 @@ int color;
             delay(5);
     }
     if (cfg_sound)
-        nosound();
+        speaker_off();
     return;
 }
 
 /* static_ball_pixel (271b:0427): plot one crackle pixel (1 time in 4), following
  * wrap-around walls, clipped to the playing field. */
-void static_ball_pixel(x, y)
-int x, y;
+void static_ball_pixel(int x, int y)
 {
     if (y < g_field_top || y > g_field_bottom)
         return;
@@ -277,8 +271,7 @@ int x, y;
 
 /* static_ball_mirror (271b:04a3): walk_line callback -- plot the point in all four
  * quadrants around the ball centre. */
-int static_ball_mirror(x, y)
-int x, y;
+int static_ball_mirror(int x, int y)
 {
     static_ball_pixel(g_ball_cx + x, g_ball_cy + y);
     static_ball_pixel(g_ball_cx + x, g_ball_cy - y);
@@ -289,19 +282,17 @@ int x, y;
 
 /* static_ball_erase_pixel (271b:050e): walk-disc callback -- turn the ball's
  * colour back into sky. */
-void static_ball_erase_pixel(x, y)
-int x, y;
+void static_ball_erase_pixel(int x, int y)
 {
     if ((*g_get_pixel)(x, y) == g_ball_color)
-        restore_sky_pixel(x, y);
+        draw_sky_pixel(x, y);
     return;
 }
 
 /* death_static_ball (271b:0543): a crackling ball of radius 45..104 grows from
  * the dead tank in colour-250, drawing rings with static_ball_mirror, then does
  * 20 damage to every living tank inside it, and finally erases itself. */
-void death_static_ball(x, y)
-int x, y;
+void death_static_ball(int x, int y)
 {
     int pos;
     struct player *p;
@@ -315,7 +306,7 @@ int x, y;
     deg = 0;
     g_ball_color = 250;
     set_draw_color(g_ball_color);
-    set_explosion_ramp(g_ball_color, 0x3f, 0x2d, 0x14);
+    set_vga_color(g_ball_color, 0x3f, 0x2d, 0x14);
     g_ball_cx = x;
     g_ball_cy = y;
     for (radius = 5; radius < max_radius; radius += 2) {
@@ -324,8 +315,8 @@ int x, y;
 
         for (step = 0; step < 4; step++) {
             angle = (double)deg * 0.017453293;
-            offset_to_screen(0, 0, (int)(radius * sin(angle)),
-                             (int)(radius * cos(angle)), &sx, &sy);
+            offset_to_screen(0, 0, (int)(radius * cos(angle)),
+                             (int)(radius * sin(angle)), &sx, &sy);
             deg += random_below(30);
             if (deg > 90)
                 deg -= 90;
@@ -333,7 +324,7 @@ int x, y;
                 sound(10000);
             walk_line(0, 0, sx, sy, static_ball_mirror);
             if (cfg_sound)
-                nosound();
+                speaker_off();
         }
         kb_poll_scan();
     }
@@ -350,9 +341,7 @@ int x, y;
 
 /* walk_line(x0, y0, x1, y1, fn): step a Bresenham line from (x0,y0) to (x1,y1),
  * calling fn(x, y) at each point; stop early as soon as fn returns 0. */
-void walk_line(x0, y0, x1, y1, fn)
-int x0, y0, x1, y1;
-int (*fn)();
+void walk_line(int x0, int y0, int x1, int y1, int (*fn)(int x, int y))
 {
     int x, y;               /* [bp-2], [bp-4] : current point */
     int sx, sy;             /* [bp-6], [bp-8] : diagonal step sign */
@@ -408,29 +397,27 @@ int (*fn)();
 
 /* tank_fly_apart (271b:081b): death effect / Mass Kill -- grab the tank's pixels
  * and scatter them off the field, then free the buffer. */
-void tank_fly_apart(p)
-struct player *p;
+void tank_fly_apart(struct player *p)
 {
     int count;
     unsigned char *pixels;
 
     set_player_palette(p);
-    pixels = grab_tank_pixels(p, &count);
-    scatter_tank_pixels(p->x, p->y, pixels, count, 0);
-    free(pixels);
+    pixels = tank_pixel_list(p, &count);
+    scatter_pixels(p->x, p->y, pixels, count, 0);
+    delete[] pixels;
     return;
 }
 
 /* tank_crumble (271b:0884): like tank_fly_apart, but the pixels trickle down into
  * a heap (unused in the shipped game). */
-void tank_crumble(p)
-struct player *p;
+void tank_crumble(struct player *p)
 {
     int count;
     unsigned char *pixels;
 
-    pixels = grab_tank_pixels(p, &count);
+    pixels = tank_pixel_list(p, &count);
     crumble_pixels(p->x, p->y, pixels, count);
-    free(pixels);
+    delete[] pixels;
     return;
 }

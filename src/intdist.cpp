@@ -9,7 +9,7 @@
 #include <string.h>
 #include "bigint.h"
 
-struct player {                             /* stride 0xca */
+struct Player {                             /* stride 0xca */
     char _p00[0x0e];
     int  x;                                 /* +0x0e */
     int  y;                                 /* +0x10 */
@@ -22,6 +22,8 @@ struct player {                             /* stride 0xca */
     char _pa6[0x10];
     char *name;                             /* +0xb6 */
     char _pba[0x10];
+
+    arbint get_score();         /* 3a16:0819 */
 };
 struct font { char _p[0x4e]; int line_height; };
 struct dialog {
@@ -32,7 +34,7 @@ struct dialog {
     struct font *title_font;                /* +0x20 */
 };
 
-extern struct player *g_identified_player;  /* 0xd080 */
+extern struct Player *g_identified_player;  /* 0xd080 */
 extern int  cfg_team_mode;                  /* 0x50ea */
 extern int  g_id_win_x;                     /* 0x4fc8: -1 = centre */
 extern int  g_id_win_y;                     /* 0xd084 */
@@ -42,19 +44,18 @@ extern int  g_color_light_edge;             /* 0xef2e */
 extern int  g_color_dark_edge;              /* 0xef30 */
 extern int  g_color_black;                  /* 0xef2c */
 extern int  g_color_text;                   /* 0xef22 */
-extern char *g_msg_energy;                  /* 0x220c */
+extern char *g_msg_power;                  /* 0x220c */
 extern char *g_msg_dollars;                 /* 0x20bc */
 extern char *g_msg_score;                   /* 0x226c */
-extern char *g_msg_ok;                      /* 0x232c */
+extern char *g_msg_identify_tank;                      /* 0x232c */
 extern char g_text_buffer[];                /* 0xe05e */
 extern void (*g_hline)(int x1, int x2, int y, int color);               /* 0xef0c */
 extern void (*g_fill_rect)(int x1, int y1, int x2, int y2, int color);  /* 0xef14 */
 
 extern double sqrt(double x);
-extern int  next_living_player(int *pos, struct player **out);          /* 0x1a16:1648 */
-extern arbint player_get_score(struct player *p);                       /* 0x1a16:0819 */
-extern char *player_type_name(struct player *p, int flag);              /* 0x1a16:1715 */
-extern void draw_tank_icon(struct player *p, int x, int y, int color);  /* 0x39d4:0007 */
+extern int  next_living_player(int *pos, struct Player **out);          /* 0x1a16:1648 */
+extern char *player_type_name(struct Player *p, int flag);              /* 0x1a16:1715 */
+extern void draw_tank_icon(struct Player *p, int x, int y, int color);  /* 0x39d4:0007 */
 extern int  text_width(char *s);                                        /* 0x4589:0b87 */
 extern void draw_text(int x, int y, char *fmt, ...);                    /* 0x4589:0684 */
 extern void draw_sunken_frame(int x1, int y1, int x2, int y2);          /* 0x3dab:0180 */
@@ -82,11 +83,11 @@ int int_distance(int x1, int y1, int x2, int y2)
 
 /* nearest_tank (2fa0:0091): the living player nearest to (x,y) but closer than
  * maxdist, or null. */
-struct player *nearest_tank(int x, int y, int maxdist)
+struct Player *nearest_tank(int x, int y, int maxdist)
 {
     int iter;
-    struct player *best;
-    struct player *p;
+    struct Player *best;
+    struct Player *p;
     register int threshold;     /* si */
     register int d;             /* di */
 
@@ -106,7 +107,7 @@ struct player *nearest_tank(int x, int y, int maxdist)
 /* identify_tank_draw (2fa0:0123): name bar, tank, energy, score, type, team */
 void identify_tank_draw(struct dialog *w)
 {
-    struct player *p;
+    struct Player *p;
     char money[64];
     int y, dx;
 
@@ -125,9 +126,9 @@ void identify_tank_draw(struct dialog *w)
     draw_sunken_frame(w->x2 - dx, y + 5, w->x2 - 4, y + 16);
     set_draw_color(g_color_text);
     draw_text(w->x1 + dx + 4, y + 5, p->name);
-    sprintf(g_text_buffer, "%s: %d", g_msg_energy, p->health);
+    sprintf(g_text_buffer, "%s: %d", g_msg_power, p->health);
     draw_text(w->x1 + 6, y + 17, g_text_buffer);
-    strcpy(money, bigint_to_string(player_get_score(p)));
+    strcpy(money, bigint_to_string(p->get_score()));
     sprintf(g_text_buffer, g_msg_dollars, money);
     draw_text(w->x1 + 6, y + 29, "%s: %s", g_msg_score, g_text_buffer);
     draw_text(w->x1 + 6, y + 41, player_type_name(p, 0));
@@ -160,7 +161,7 @@ void identify_tank(int x, int y)
     } else {
         win = dialog_create(g_id_win_x, g_id_win_y, g_id_win_x + 100, g_id_win_y + h);
     }
-    ctrl = dialog_add_label(win, 0, 5, g_msg_ok, dialog_ok);
+    ctrl = dialog_add_label(win, 0, 5, g_msg_identify_tank, dialog_ok);
     dialog_center_widget(win, ctrl);
     w2 = win;
     w2->on_draw = identify_tank_draw;

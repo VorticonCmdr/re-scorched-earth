@@ -61,8 +61,7 @@ struct player {                     /* stride 0xca */
 extern struct player g_players[];   /* 0xd568 */
 extern int  cfg_maxplayers;         /* 0x50d4 */
 extern int  g_shooter_has_clear_line;           /* 0xec88 */
-extern struct aim_method far *g_method_shooter; /* 0x02e6 */
-extern struct aim_method far *g_method_tosser;  /* 0x02ee */
+extern struct aim_method far *g_ai_type_ptrs[]; /* 0x02e2 */
 extern void walk_line(int x1, int y1, int x2, int y2, int (far *step)(int, int));
                                     /* 0x171b:0733 */
 extern void tosser_aim(struct player far *p);           /* 0x3b6b:0007 */
@@ -111,11 +110,11 @@ void shooter_aim(struct player far *p)
     else
         g_shooter_has_clear_line = 1;
     if (n == 0) {
-        p->method = g_method_tosser;
+        p->method = g_ai_type_ptrs[3];
         tosser_aim(p);
         return;
     }
-    if (p->method != g_method_shooter)
+    if (p->method != g_ai_type_ptrs[1])
         p->method = 0;
     best = 10000;
     target = &g_players[enemies[0]];
@@ -155,7 +154,7 @@ void shooter_aim(struct player far *p)
 /* shooter_after_shot (420d:0380) */
 void shooter_after_shot(struct player far *p)
 {
-    if (p->method != 0 && p->method != g_method_shooter)
+    if (p->method != 0 && p->method != g_ai_type_ptrs[1])
         (*p->method->after_shot)(p);
     return;
 }

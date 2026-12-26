@@ -9,10 +9,10 @@
 
 #include <dos.h>
 
-extern int  g_sound_level;             /* 0xef46: 0 = off, 1 = PC speaker */
-extern void sound_tone(unsigned freq); /* 0:a281  start a speaker tone */
+extern int  cfg_sound;             /* 0xef46: 0 = off, 1 = PC speaker */
+extern void sound(unsigned freq); /* 0:a281  start a speaker tone */
 extern int  rand();                     /* 0:1fa5 */
-extern void delay_ticks(unsigned ms);  /* 0:9af6  busy-wait */
+extern void delay(unsigned ms);  /* 0:9af6  busy-wait */
 void speaker_off(void);         /* 5571:0168 (same module, forward) */
 
 /* beep (5571:0007): a speaker tone of the given frequency for the given time,
@@ -21,11 +21,11 @@ beep(freq, ms)
 unsigned freq;
 unsigned ms;
 {
-    if (g_sound_level == 0)
+    if (cfg_sound == 0)
         return;
-    if (g_sound_level == 1) {
-        sound_tone(freq);
-        delay_ticks(ms);
+    if (cfg_sound == 1) {
+        sound(freq);
+        delay(ms);
         speaker_off();
     }
 }

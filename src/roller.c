@@ -48,8 +48,8 @@ extern int (*g_put_pixel)(int x, int y, int color);  /* eef4 */
 extern unsigned (*g_get_pixel)(int x, int y);        /* eef8 */
 
 /* ---- the weapon table: stride 0x34, first word is the blast radius ------- */
-struct weapon { int radius; char _rest[0x34 - 2]; };
-extern struct weapon g_weapon_table[];   /* 120e */
+struct weapon { char _p00[0x18]; int radius; char _p1a[0x1a]; };
+extern struct weapon g_weapons[];        /* 11f6 */
 
 /* ---- a tank ------------------------------------------------------------- */
 struct Player {
@@ -97,7 +97,7 @@ roller_hit(int x, int y)   /* K&R implicit int */
     if (x < g_field_left || x > g_field_right)
         return;
 
-    radius = g_weapon_table[g_current_weapon].radius;
+    radius = g_weapons[g_current_weapon].radius;
 
     /* a direct, non-shield hit on a tank: blow up and damage it, done. */
     if (g_hit_player != 0 && g_hit_was_shield == 0) {
@@ -200,7 +200,7 @@ int roller_step()
     register int x;   /* si: working column */
     register int y;   /* di: working row */
 
-    radius = g_weapon_table[g_current_weapon].radius;
+    radius = g_weapons[g_current_weapon].radius;
     oy = y = (int)g_projectiles[g_projectile_index].y;
     ox = x = (int)g_projectiles[g_projectile_index].x;
     dir = g_projectiles[g_projectile_index].dir;

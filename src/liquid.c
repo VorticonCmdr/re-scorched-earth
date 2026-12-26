@@ -31,7 +31,7 @@ extern int  g_flicker_blue;             /* 0x5680 */
 extern int  g_liquid_color;             /* 0xe702 */
 extern struct point g_liquid_points[];  /* 0xe704: every 20th drop burns */
 extern struct drop g_drops[];           /* 0xe754: 1 to 100 */
-extern int  g_drop_free;                /* 0xe9b2 */
+extern int  g_liquid_free;                /* 0xe9b2 */
 extern int  g_drop_next;                /* 0xe9b4 */
 extern int  g_drop_wrapped;             /* 0xe9b6 */
 extern int  g_liquid_point_count;       /* 0xe9b8 */
@@ -61,7 +61,7 @@ liquid_alloc_drop()
 {
     int d;
 
-    if (g_drop_free == 0)
+    if (g_liquid_free == 0)
         return -1;
     if (g_drop_wrapped == 0) {
         d = g_drop_next;
@@ -76,7 +76,7 @@ liquid_alloc_drop()
         }
         d = g_drop_next;
     }
-    g_drop_free--;
+    g_liquid_free--;
     return d;
 }
 
@@ -148,7 +148,7 @@ int hit_x, hit_y;
     }
     min_x = max_x = g_impact_x;
     min_y = max_y = g_impact_y;
-    g_drop_free = 99;
+    g_liquid_free = 99;
     g_drop_next = 2;
     g_drop_wrapped = 0;
     g_liquid_head = 1;
@@ -233,7 +233,7 @@ int hit_x, hit_y;
                 else
                     g_liquid_head = g_drops[g_liquid_head].next;
                 g_drops[d].next = -1;
-                g_drop_free++;
+                g_liquid_free++;
             } else
                 ;
         } else

@@ -8,7 +8,7 @@
  *   otherwise the flag is disarmed.
  */
 
-extern int   g_firewall_fail_count;     /* 0x1d7a */
+extern int   g_firewall_count;     /* 0x1d7a */
 extern int   g_firewall_flag;           /* 0x1d74 */
 extern char  g_firewall_var[];          /* 0x1d7c ("FIREWALL_FATAL") */
 
@@ -17,7 +17,7 @@ extern void  abort();                   /* 0:1563 */
 
 firewall_count()
 {
-    g_firewall_fail_count++;
+    g_firewall_count++;
     if (g_firewall_flag) {
         if (getenv(g_firewall_var) == 0)
             g_firewall_flag = 0;
@@ -42,7 +42,7 @@ extern FILE *g_debug_file;              /* 0x1d76 */
 extern struct category *g_debug_categories[];   /* 0xcd4a: by first letter */
 
 extern void  debug_printf(char *fmt, ...);      /* 0x3e60:000d */
-extern int   stricmp();                 /* 0:581d */
+extern int   strcmp();                 /* 0:581d */
 extern char *strdup();                  /* 0:5876 */
 extern char *strtok();                  /* 0:59d9 */
 extern void *malloc();                  /* 0:3340 */
@@ -61,10 +61,10 @@ void firewall_summary()
 {
     if (g_debug_file != 0)
         fclose(g_debug_file);
-    if (g_firewall_fail_count != 0) {
+    if (g_firewall_count != 0) {
         fprintf(stderr, "****************************************\n");
-        fprintf(stderr, "** %d firewall%s triggered!\n", g_firewall_fail_count,
-                g_firewall_fail_count == 1 ? " was" : "s were");
+        fprintf(stderr, "** %d firewall%s triggered!\n", g_firewall_count,
+                g_firewall_count == 1 ? " was" : "s were");
         fprintf(stderr, "****************************************\n");
     }
     return;
@@ -101,7 +101,7 @@ int debug_category_on(char *name)
         return 0;
     }
     for (c = g_debug_categories[isupper(*name) ? tolower(*name) : *name]; c != 0; c = c->next)
-        if (stricmp(c->name, name) == 0)
+        if (strcmp(c->name, name) == 0)
             return 1;
     return 0;
 }
@@ -159,7 +159,7 @@ void debug_open_log()
     opt = getenv("DEBUG_OPT");
     if (opt == 0)
         return;
-    if (stricmp(opt, "*") == 0)
+    if (strcmp(opt, "*") == 0)
         g_debug_all = 1;
     else
         debug_parse_categories(opt);

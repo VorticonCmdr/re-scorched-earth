@@ -47,7 +47,7 @@ extern int  count_enemies_by_side();    /* 2276:01e7 (p, int *left, int *right) 
 extern int  solve_power();              /* 2e50:05e9 (p, target_x, target_y, flag) */
 extern void ai_pick_weapon();           /* 21b5:0abc (p) */
 extern int  random_below();             /* 3bf9:048b */
-extern int  ai_consider_target(struct player far *p, struct player far *t);  /* 2a16:198d */
+extern int  is_enemy(struct player far *p, struct player far *t);  /* 2a16:198d */
 extern void ai_correct_aim(struct player far *p);   /* 4b6b:033c, defined below */
 
 /* sign of a coordinate difference, computed in double like the 1995 code */
@@ -128,7 +128,7 @@ struct player far *p;
         return;
     }
     if (g_hit_player != 0 && g_hit_player->alive != 0 &&
-        ai_consider_target(p, g_hit_player) != 0) {
+        is_enemy(p, g_hit_player) != 0) {
         p->ai_target = g_hit_player;
         return;
     }

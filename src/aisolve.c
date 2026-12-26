@@ -48,13 +48,13 @@ extern int   projectile_apex_y(int fire_y, int angle, int power);
 extern int   cfg_maxplayers;        /* 0x50d4 */
 extern struct player g_players[];   /* 0xd568 : records of 0xca bytes */
 extern int   random_below(int n);   /* 2bf9:048b */
-extern void  ai_finish_aim(struct player far *p);   /* 11b5:0abc */
-extern int   ai_targets_blocked();  /* 23a1:0ff5 */
-extern void  ai_abandon(struct player far *p);      /* 2ef5:029a */
+extern void  ai_pick_weapon(struct player far *p);   /* 11b5:0abc */
+extern int   round_is_over();  /* 23a1:0ff5 */
+extern void  player_retreat(struct player far *p);      /* 2ef5:029a */
 extern struct player far *g_hit_player;        /* 0xe1e4 : tank the last shot hit */
 extern struct player far *g_deflecting_player; /* 0xdd54 : tank that deflected it */
 extern int   g_shot_deflected;                 /* 0xdd52 */
-extern int   ai_consider_target(struct player far *p, struct player far *t);  /* 2a16:198d */
+extern int   is_enemy(struct player far *p, struct player far *t);  /* 2a16:198d */
 extern void  ai_correct_aim(struct player far *p);  /* 4b6b:033c */
 
 ai_solve_shot(p)
@@ -149,15 +149,15 @@ struct player far *p;
                     flag = 1;
             }
             if (flag == 0) {
-                if (ai_targets_blocked() == 0)
-                    ai_abandon(p);
+                if (round_is_over() == 0)
+                    player_retreat(p);
                 return;
             }
             spoiler_aim(p);
             return;
         }
     }
-    return ai_finish_aim(p);
+    return ai_pick_weapon(p);
 }
 
 /* spoiler_after_shot (44b2:02f3): after the shot lands, keep aiming at whatever
@@ -172,12 +172,12 @@ struct player far *p;
         return;
     }
     if (g_hit_player != 0 && g_hit_player->alive != 0 &&
-        ai_consider_target(p, g_hit_player) != 0) {
+        is_enemy(p, g_hit_player) != 0) {
         p->ai_target = g_hit_player;
         return;
     }
     if (g_shot_deflected != 0 &&
-        ai_consider_target(p, g_deflecting_player) != 0) {
+        is_enemy(p, g_deflecting_player) != 0) {
         p->ai_target = g_deflecting_player;
         return;
     }

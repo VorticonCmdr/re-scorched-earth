@@ -71,7 +71,7 @@ extern int  cfg_scoring;                /* 0x5148 */
 extern long cfg_initial_cash;           /* 0x516a */
 extern int  g_living_players;           /* 0xe340 */
 extern char *g_msg_ok;                  /* 0x2318 */
-extern char *g_msg_teams;               /* 0x2358 */
+extern char *g_msg_configure_teams;               /* 0x2358 */
 extern char g_text_buffer[];            /* 0xe05e */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  g_color_light_edge;         /* 0xef2e */
@@ -308,7 +308,7 @@ void configure_teams_dialog()
     w = dialog_create(0, 0, 0, 0);
     w2 = w;
     w2->f0c = 1;
-    dialog_add_label(w, 0, 5, g_msg_teams, dialog_ok);
+    dialog_add_label(w, 0, 5, g_msg_configure_teams, dialog_ok);
     w3 = w;
     w3->on_draw = teams_dialog_draw;
     x = 10;

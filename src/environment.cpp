@@ -29,7 +29,7 @@ extern int  g_setting_up_file_land;     /* 0x621a */
 extern int  g_draw_color;               /* 0x6e2a */
 extern int  g_dirt_red, g_dirt_green, g_dirt_blue;      /* 0xdd4c.. */
 extern char g_text_buffer[];            /* 0xe05e */
-extern int  g_mountain_count;           /* 0xe1ea */
+extern int  g_mountains_available;           /* 0xe1ea */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  g_color_black;              /* 0xef2c */
 extern int  g_field_bottom;             /* 0xef38 */
@@ -236,7 +236,7 @@ void setup_round_environment()
         if (random_below(100) < 40)
             g_wind *= 2;
     }
-    if (cfg_sky == 5 || random_unit() * 100.0 > cfg_mtn_percent || g_mountain_count == 0) {
+    if (cfg_sky == 5 || random_unit() * 100.0 > cfg_mtn_percent || g_mountains_available == 0) {
         set_dirt_color_mask(0);
         g_terrain = &g_random_land;
     } else {

@@ -21,7 +21,7 @@
 #include <stdlib.h>
 
 extern int (*g_put_pixel)();        /* 0xeef4 */
-extern int g_erase_color;           /* 0xef28 */
+extern int g_color_panel;           /* 0xef28 */
 
 draw_icon_pixels(x, y, xoff, yoff, width, data, color, shaded)
 int x, y, xoff, yoff, width;
@@ -50,7 +50,7 @@ int color, shaded;
             }
         } else {
             if (*p != 0)
-                (*g_put_pixel)(px, py, g_erase_color);
+                (*g_put_pixel)(px, py, g_color_panel);
         }
         px++;
         p++;

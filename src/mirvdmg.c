@@ -16,9 +16,9 @@
  *    [[block-scope-local-allocation]].
  *  - `dist` is not a separate double: `dx = sqrt(dx*dx+dy*dy);` reuses dx's slot
  *    (keeps enter at 0x18).
- *  - tail is `return restore_after_flash();` (declared int) for the single
+ *  - tail is `return settle_after_shot();` (declared int) for the single
  *    trailing eb00 that converges with the early `if (g_mirv_hits==0) return;`;
- *    a bare `restore_after_flash(); return;` adds a dead eb02.  [[exit-jump-idiom]]
+ *    a bare `settle_after_shot(); return;` adds a dead eb02.  [[exit-jump-idiom]]
  * Called once all warheads of a MIRV volley have landed (g_mirv_hits of them,
  * their x/y recorded in g_mirv_landed[]).  It:
  *   1. picks the blast radius: for a MIRV-type weapon (its hit_fn == mirv_hit)
@@ -30,9 +30,9 @@
  *      blacks palette entries 0..24 and uploads;
  *   4. for every landed warhead, damages every living tank within radius by
  *      (int)((radius-dist)*g_mirv_damage/radius) * (g_current_weapon+1),
- *      capped to 110 if over 100, via apply_shield_hit; then redraws the blast
- *      with plot_cluster(...,draw_sky_pixel);
- *   5. clears g_mirv_hits and calls restore_after_flash.
+ *      capped to 110 if over 100, via hit_tank; then redraws the blast
+ *      with walk_disc(...,draw_sky_pixel);
+ *   5. clears g_mirv_hits and calls settle_after_shot.
  *
  * Segment 35d5 has 3 functions (mirv_apply_damage 0009, mirv_hit 0239,
  * mirv_split 041b); reconstruct ONLY the leading one here.  mirv_hit is
@@ -61,7 +61,7 @@
  *  - weapon.p18 (+0x18) is the field dirt.c calls dirt_radius / funky.c calls
  *    spread; here it doubles as a g_mirv_radius[] index (MIRV case) or the raw
  *    radius (else).  g_mirv_radius is int[2] at 0x529e.
- *  - snd_raw/frame_delay/sound_silence/restore_after_flash named by address
+ *  - sound/delay/speaker_off/settle_after_shot named by address
  *    only (likely Borland sound()/delay() and two game helpers).
  */
 
@@ -110,13 +110,13 @@ extern double sqrt();
 extern void mirv_hit(int, int);             /* 35d5:0239 */
 
 /* other-module / RTL helpers (far calls; bytes are masked relocations) */
-extern void draw_sky_pixel(int, int);       /* 42c2:1519 (plot_cluster cb)   */
-extern int  apply_shield_hit();             /* 3912:04b2 (Player*,int,int)   */
-extern int  plot_cluster();                 /* 3c70:09ca (x,y,r,cb)          */
-extern void snd_raw();                      /* 0:a281   (Borland sound?)     */
-extern void frame_delay();                  /* 0:9af6   (Borland delay?)     */
-extern void sound_silence();                /* 4571:0168                     */
-extern int  restore_after_flash();          /* 1a4a:23f8                     */
+extern void draw_sky_pixel(int, int);       /* 42c2:1519 (walk_disc cb)   */
+extern int  hit_tank();             /* 3912:04b2 (Player*,int,int)   */
+extern int  walk_disc();                 /* 3c70:09ca (x,y,r,cb)          */
+extern void sound();                      /* 0:a281   (Borland sound?)     */
+extern void delay();                  /* 0:9af6   (Borland delay?)     */
+extern void speaker_off();                /* 4571:0168                     */
+extern int  settle_after_shot();          /* 1a4a:23f8                     */
 
 void mirv_apply_damage()
 {
@@ -142,15 +142,15 @@ void mirv_apply_damage()
     for (si = 1; si < nflash; si++) {
         if (cfg_sound != 0) {
             if (si % 10 == 5)
-                snd_raw(100);
+                sound(100);
             if (si % 10 == 0)
-                snd_raw(200);
+                sound(200);
         }
         (*g_palette_rotate)(200, 40);
-        frame_delay(5);
+        delay(5);
     }
     if (cfg_sound != 0)
-        sound_silence();
+        speaker_off();
     for (si = 0; si < 25; si++)
         (*g_palette_set_entry)(si, 0, 0, 0);
     (*g_palette_upload)(200, 40);
@@ -170,14 +170,14 @@ void mirv_apply_damage()
                 dmg = (g_current_weapon + 1) * dmg;
                 if (dmg > 100)
                     dmg = 110;
-                apply_shield_hit(&g_players[di], dmg, 1);
+                hit_tank(&g_players[di], dmg, 1);
             }
         }
-        plot_cluster(g_mirv_landed[si].x, g_mirv_landed[si].y, radius,
+        walk_disc(g_mirv_landed[si].x, g_mirv_landed[si].y, radius,
                      draw_sky_pixel);
     }
     g_mirv_hits = 0;
-    return restore_after_flash();
+    return settle_after_shot();
 }
 
 struct projectile {                 /* stride 0x6c */
@@ -201,12 +201,12 @@ struct hit_target { char _p0[0xa2]; int health; /* +0xa2 */ };
 extern struct projectile far *g_projectiles;    /* 0xceb8 */
 extern int  g_projectile_index;     /* 0xe4da */
 extern int  g_mirv_count[2];        /* 0x52a2: 5, 9 */
-extern int  g_mirv_spacing[2];      /* 0x52a6 */
+extern int  g_mirv_spread[2];      /* 0x52a6 */
 extern int  g_mirv_warheads_left;   /* 0xcebc */
 extern struct hit_target far *g_hit_player;     /* 0xe1e4 */
 extern int  g_hit_was_shield;       /* 0xe1e8 */
-extern int  g_shot_e34a[];          /* 0xe34a */
-extern int  g_shot_e412[];          /* 0xe412 */
+extern int  g_shot_drawn_x[];          /* 0xe34a */
+extern int  g_shot_drawn_y[];          /* 0xe412 */
 extern void beep();                 /* 0x4571:0007 */
 extern void player_damage();        /* 0x2a16:0fe8 */
 extern void draw_disc_ring();       /* 0x3c70:0590 */
@@ -234,7 +234,7 @@ void mirv_hit(int x, int y)
 
             beep(1000, 10);
             t = g_hit_player;
-            apply_shield_hit(t, 10, 0);
+            hit_tank(t, 10, 0);
             return;
         }
         player_damage(g_hit_player, g_hit_player->health, 1);
@@ -250,19 +250,19 @@ void mirv_hit(int x, int y)
         (*g_palette_rotate)(200, 40);
     }
     if (cfg_sound != 0)
-        snd_raw(100);
+        sound(100);
     for (i = 1; i <= radius; i++) {
         if (cfg_sound != 0) {
             if (i % 2 != 0)
-                snd_raw(100);
+                sound(100);
             else
-                snd_raw(200);
+                sound(200);
         }
         color = 220 - i * 20 / radius;
         draw_disc_ring(x, y, i, color + 1, 240, color);
     }
     if (cfg_sound != 0)
-        sound_silence();
+        speaker_off();
     mark_dirt_radius(x, radius);
     if (cfg_play_mode != 0)
         mirv_apply_damage();
@@ -285,11 +285,11 @@ void mirv_split(register int shot)
         flags = 0;
     beep(100, 15);
     for (i = 0; i < n; i++) {
-        off = g_mirv_spacing[g_weapons[g_current_weapon].p18] * (i - (n + 1) / 2);
+        off = g_mirv_spread[g_weapons[g_current_weapon].p18] * (i - (n + 1) / 2);
         if (off != 0)
             spawn_projectile(g_projectiles[shot].f2a, g_projectiles[shot].f26,
                              g_projectiles[shot].f2e, g_projectiles[shot].f24, flags,
-                             g_shot_e34a[shot], g_shot_e412[shot],
+                             g_shot_drawn_x[shot], g_shot_drawn_y[shot],
                              g_projectiles[shot].x + off, g_projectiles[shot].y);
     }
     return;

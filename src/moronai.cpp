@@ -25,7 +25,7 @@ struct player {
 
 extern int g_weapon_count;          /* 0xe4f0 */
 extern int random_below(int n);          /* 2bf9:048b */
-extern void aim_clear_sides(struct player *p, int *left, int *right);      /* 1276:01e7 (p, *left_ok, *right_ok) */
+extern void count_enemies_by_side(struct player *p, int *left, int *right);      /* 1276:01e7 (p, *left_ok, *right_ok) */
 extern int barrel_is_clear(struct player *p, int *dist);   /* 1276:0286 0 forces the Baby Missile */
 
 void moron_pick_weapon(struct player *p);
@@ -81,7 +81,7 @@ void moron_aim(struct player *p)
     int bad;                /* si */
 
     p->power = (random_below(p->field_a2) + 1) * 10;
-    aim_clear_sides(p, &ok_a, &ok_b);
+    count_enemies_by_side(p, &ok_a, &ok_b);
     do {
         bad = 0;
         p->angle = random_below(0xb5);

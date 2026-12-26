@@ -47,14 +47,14 @@ extern int                g_shot_drawn_y[100]; /* 0xe412 */
 extern struct player far *g_hit_player;       /* 0xe1e4 */
 extern int                g_hit_was_shield;   /* 0xe1e8 */
 
-extern void   play_tone();        /* 4571:0007 */
-extern void   draw_hit_flash();   /* 3912:04b2 */
-extern void   apply_hit();        /* 2a16:0fe8 */
-extern void   explode_at();       /* 3d1e:015a */
-extern void   recolor_landscape();/* 3912:0465 */
-extern int    launch_projectile();/* 1a4a:0763 */
-extern double fp_cos();           /* 0000:1204 */
-extern double fp_sin();           /* 0000:13d1 */
+extern void   beep();        /* 4571:0007 */
+extern void   hit_tank();   /* 3912:04b2 */
+extern void   player_damage();        /* 2a16:0fe8 */
+extern void   explode();       /* 3d1e:015a */
+extern void   draw_all_tanks();/* 3912:0465 */
+extern int    spawn_projectile();/* 1a4a:0763 */
+extern double sin();           /* 0000:1204 */
+extern double cos();           /* 0000:13d1 */
 
 void leapfrog_hit(x, y)
 int x;
@@ -73,23 +73,23 @@ int y;
     if (g_hit_player != 0) {
         if (g_hit_was_shield != 0) {
             struct player far *p;
-            play_tone(0x3e8, 0xa);
+            beep(0x3e8, 0xa);
             p = g_hit_player;
-            draw_hit_flash(p, 0xa, 0);
+            hit_tank(p, 0xa, 0);
             goto after_blast;
         }
-        apply_hit(g_hit_player, g_hit_player->field_a2, 1);
+        player_damage(g_hit_player, g_hit_player->field_a2, 1);
     }
-    explode_at(x, y, power, 0);
+    explode(x, y, power, 0);
 after_blast:
 
     if (hops == 0)
         return;
 
-    recolor_landscape();
+    draw_all_tanks();
     newspeed = g_projectiles[g_projectile_index].field_56 / g_leap_speed_divisor;
     angle = g_projectiles[g_projectile_index].field_5e;
-    new_idx = launch_projectile(
+    new_idx = spawn_projectile(
         g_projectiles[g_projectile_index].field_2a,
         g_projectiles[g_projectile_index].field_26,
         g_projectiles[g_projectile_index].field_2e,
@@ -97,8 +97,8 @@ after_blast:
         0,
         g_shot_drawn_x[g_projectile_index],
         g_shot_drawn_y[g_projectile_index],
-        fp_sin(angle) * newspeed,
-        fp_cos(angle) * newspeed);
+        cos(angle) * newspeed,
+        sin(angle) * newspeed);
     if (new_idx >= 0) {
         g_projectiles[new_idx].field_54 = hops - 1;
         g_projectiles[new_idx].field_56 = newspeed;

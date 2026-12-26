@@ -38,8 +38,8 @@ extern int  g_color_panel;              /* 0xef28 */
 extern int  g_color_black;              /* 0xef2c */
 extern int  g_screen_bottom;            /* 0xef3a */
 extern int  g_screen_right;             /* 0xef3e */
-extern char *g_msg_moron, *g_msg_shooter, *g_msg_poolshark, *g_msg_tosser,
-            *g_msg_chooser, *g_msg_spoiler, *g_msg_cyborg, *g_msg_unknown;      /* 0x209c.. */
+extern char *g_msg_moron_button, *g_msg_shooter_button, *g_msg_poolshark_button, *g_msg_tosser_button,
+            *g_msg_chooser_button, *g_msg_spoiler_button, *g_msg_cyborg_button, *g_msg_unknown_button;      /* 0x209c.. */
 extern char *g_msg_player;              /* 0x21f4 */
 extern char *g_msg_name;                /* 0x2204 */
 extern char *g_msg_done;                /* 0x2278 */
@@ -53,8 +53,8 @@ int  g_setup_last_tank_type = 3;        /* 0x4fe0 */
 int  g_setup_last_page = 1;             /* 0x4fe2 */
 int  g_setup_last_computer_type = 3;    /* 0x4fe4 */
 char *g_setup_type_names[8] = {         /* 0x4fe6 */
-    g_msg_moron, g_msg_shooter, g_msg_poolshark, g_msg_tosser,
-    g_msg_chooser, g_msg_spoiler, g_msg_cyborg, g_msg_unknown
+    g_msg_moron_button, g_msg_shooter_button, g_msg_poolshark_button, g_msg_tosser_button,
+    g_msg_chooser_button, g_msg_spoiler_button, g_msg_cyborg_button, g_msg_unknown_button
 };
 int  g_setup_done_enabled = 0;          /* 0x5006 */
 int  g_setup_idle_count = 0;            /* 0x5008 */
@@ -98,7 +98,7 @@ void player_setup_run();
 Dialog *player_setup_create(int page);
 void set_all_player_palettes();
 int  player_name_taken(Player *p);
-double barrel_scale();
+double barrel_scale_stub();
 
 /* key_has_glyph (3014:000e) */
 int key_has_glyph(int key)
@@ -159,7 +159,7 @@ void setup_players()
         player_setup_run();
         if (g_leave_game != 0)
             return;
-        p->barrel_length = barrel_scale() * g_tank_types[p->tank_type].barrel_length;
+        p->barrel_length = barrel_scale_stub() * g_tank_types[p->tank_type].barrel_length;
         p->turret_dx = g_tank_types[p->tank_type].turret_dx;
         p->turret_dy = g_tank_types[p->tank_type].turret_dy;
         p->half_width = g_tank_types[p->tank_type].half_width;
@@ -238,7 +238,7 @@ void player_setup_draw(Dialog *w)
         tank.y = y;
         tank.barrel_x = tank.barrel_y = 0;
         tank.tank_type = i;
-        tank.barrel_length = barrel_scale() * g_tank_types[i].barrel_length;
+        tank.barrel_length = barrel_scale_stub() * g_tank_types[i].barrel_length;
         tank.turret_dx = g_tank_types[i].turret_dx;
         tank.turret_dy = g_tank_types[i].turret_dy;
         tank.half_width = g_tank_types[i].half_width;
@@ -537,7 +537,7 @@ void player_setup_edit(Player *p)
         erase_tank(g_current_player);
         g_current_player->tank_type = g_setup_dialogs[0]->widgets[g_setup_tank]->value;
         g_current_player->barrel_length =
-            barrel_scale() * g_tank_types[g_current_player->tank_type].barrel_length;
+            barrel_scale_stub() * g_tank_types[g_current_player->tank_type].barrel_length;
         g_current_player->turret_dx = g_tank_types[g_current_player->tank_type].turret_dx;
         g_current_player->turret_dy = g_tank_types[g_current_player->tank_type].turret_dy;
         g_current_player->half_width = g_tank_types[g_current_player->tank_type].half_width;
@@ -715,7 +715,7 @@ int player_name_taken(Player *p)
 }
 
 /* barrel_scale_stub (3014:1bb4) */
-double barrel_scale()
+double barrel_scale_stub()
 {
     return 1.0;
 }
