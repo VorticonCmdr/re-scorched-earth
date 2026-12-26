@@ -8,9 +8,25 @@
  * through interrupt 9.
  */
 
+
+
 typedef int (*kb_hook_fn)();
 
-extern kb_hook_fn g_kb_hook;   /* 0xd0b4: far fn every key passes through */
+unsigned *g_bios_key_head = (unsigned *)0x0040001aL; /* 0x5026: 0040:001a */
+unsigned *g_bios_key_tail = (unsigned *)0x0040001cL; /* 0x502a: 0040:001c */
+int cfg_bios_keyboard = 0;              /* 0x502e */
+int g_kb_mode = 2;                      /* 0x5030: 1 = queue, 2 = keys held down */
+int g_kb_head = 0;                      /* 0x5032 */
+int g_kb_tail = 0;                      /* 0x5034 */
+void interrupt (*g_old_int9)();         /* 0xd0ae */
+int g_key_modifiers;                    /* 0xd0b2 */
+kb_hook_fn g_kb_hook;                   /* 0xd0b4: far fn every key passes through */
+int g_last_scan;                        /* 0xd0b8 */
+int g_key_owner[128];                   /* 0xd0ba */
+int *g_kb_player_keys;                  /* 0xd1ba */
+int g_key_down[128];                    /* 0xd1be */
+int g_kb_scans[128];                    /* 0xd2be */
+int g_kb_mods[128];                     /* 0xd3be */
 
 /* kb_set_hook (31e6:0006): install a new key-filter hook and return the
  * previous one. */
@@ -28,19 +44,7 @@ kb_hook_fn newfn;
 
 #define NO_KEY  0x80
 
-extern unsigned *g_bios_key_head;       /* 0x5026: 0040:001a */
-extern unsigned *g_bios_key_tail;       /* 0x502a: 0040:001c */
-extern int  cfg_bios_keyboard;          /* 0x502e */
-extern int  g_kb_mode;                  /* 0x5030: 1 = queue, 2 = keys held down */
-extern int  g_kb_head, g_kb_tail;       /* 0x5032 */
-extern void interrupt (*g_old_int9)();  /* 0xd0ae */
-extern int  g_key_modifiers;            /* 0xd0b2 */
-extern int  g_last_scan;                /* 0xd0b8 */
-extern int  g_key_owner[128];           /* 0xd0ba */
-extern int  *g_kb_player_keys;             /* 0xd1ba */
-extern int  g_key_down[128];            /* 0xd1be */
-extern int  g_kb_scans[128];            /* 0xd2be */
-extern int  g_kb_mods[128];             /* 0xd3be */
+
 extern int  (*g_raw_key_fn)();          /* 0xf056 */
 extern int  (*g_menu_get_key)();        /* 0x6ff6 */
 
