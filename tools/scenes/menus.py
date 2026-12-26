@@ -20,6 +20,7 @@ def pointer_on(s):
 
 def callbacks(s):
     """functions with the same names are in scenes/menus.rs"""
+    s.set(g_kb_mode=1)                                          # as run_main_menu: keys come from the queue
     def add(n):
         def f(m):
             m.set(COUNTER, signed((m.g(COUNTER) + n) & 0xFFFF)); return 0
@@ -214,7 +215,7 @@ def dialog_two(s):
         s.call("dialog_add_button", W(k), 90, 80, -1, -1, b"Other with ~redraw", ok, 1 - k, F("switch_redraw"))
         s.call("dialog_add_button", W(k), 10, 110, -1, -1, b"~Close", ok, 0, F("as_is" if k else "dialog_close_action"))
         s.call("dialog_add_button", W(k), 90, 110, -1, -1, b"~Same", ok, k, F("switch_redraw"))
-    s.press(40, *scans("borbrobc")); s.call("dialog_run", W(0), 1); dialog(s, 0); dialog(s, 1)
+    s.press(40, *scans("brbobrobc")); s.call("dialog_run", W(0), 1); dialog(s, 0); dialog(s, 1)
     s.press(40, *scans("rc")); s.call("dialog_run", W(0), 1)
     s.press(40, *scans("sc")); s.call("dialog_run", W(0), 1)
     s.press(40, *scans("rc")); s.call("dialog_run", W(0), 0); s.call("dialog_destroy", W(1)); s.call("dialog_destroy", W(0))
@@ -228,4 +229,4 @@ def dialog_numbers(s):
         s.call("dialog_create", 0, 0, 200, 80)
         for d in range(4):
             s.call("dialog_add_spinner", W(k), 10, 5 + 15 * d, b"~%d" % d, F("dialog_ok"), D(v), D(-v), D(v), D(1.0), d)
-        s.call("dialog_open", W(k))
+        s.call("dialog_open", W(k)); s.call("dialog_restore_background", W(k)); s.call("dialog_destroy", W(k))
