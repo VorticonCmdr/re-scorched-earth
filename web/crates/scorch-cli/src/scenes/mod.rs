@@ -217,7 +217,6 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                     return differs(&what);
                 }
             }
-            [] => {}
         }
     }
     Ok(None)
