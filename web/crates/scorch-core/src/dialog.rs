@@ -6,6 +6,7 @@ use crate::draw3d::{draw_raised_box, draw_sunken_frame};
 use crate::exe::Exe;
 use crate::exe::addresses::dialog as at;
 use crate::font::{draw_text, text_width};
+use crate::game::exit_program;
 use crate::initgfx::{exit_graphics, set_draw_color};
 use crate::keytables::{key_to_scancode, scancode_to_char};
 use crate::platform::clock::Work;
@@ -212,7 +213,7 @@ pub fn menu_fatal_error(g: &mut Game, text: &[u8]) {
     exit_graphics(g);
     g.machine.print(text);
     g.machine.print(b"\n");
-    g.machine.exit(1);
+    exit_program(g, 1);
 }
 
 /// `%.*lf`, or a whole number with commas
@@ -980,7 +981,7 @@ pub fn dialog_add_text_field(
     length: i16,
 ) -> i16 {
     if int(text.len()) > length {
-        g.machine.exit(1);
+        exit_program(g, 1);
     }
     let text_x = if label.is_empty() { x } else { after_label(g, label, x) };
     let widget = Widget {
@@ -1392,7 +1393,7 @@ pub fn dialog_switch_to_redraw(g: &mut Game, w: DialogId) {
 /// `dialog_borrow_widget` (4f19:4695): it must have the same number in both dialogs
 pub fn dialog_borrow_widget(g: &mut Game, w: DialogId, src: DialogId, i: i16) {
     if count(g, w) != i {
-        g.machine.exit(1);
+        exit_program(g, 1);
     }
     let widget = g[src].widgets[i];
     g[w].widgets.push(widget);
