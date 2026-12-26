@@ -45,7 +45,8 @@ struct player {
 extern int    g_wall_type;          /* 0x5154 : 3/4 = rubber/spring */
 extern int    g_living_players;     /* 0xe340 */
 extern int    g_field_top;          /* 0xef40 : ceiling row */
-extern char   g_assert_file[];      /* 0x615a : "shark.cpp" */
+
+
 extern int    g_impact_x;           /* 0xe346 : where the last shot ended */
 extern int    g_impact_y;           /* 0xe348 */
 
@@ -84,7 +85,7 @@ struct player far *p;
         if (count > 0)
             ;
         else
-            assert_failed(g_assert_file, 32L);
+            assert_failed("shark.cpp", 32L);
         r = random_below(count);
         target = p;
         while (next_living_player(&cursor, &t) != 0) {
