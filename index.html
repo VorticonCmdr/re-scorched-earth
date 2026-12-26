@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Scorched Earth</title>
+  <script type="module" crossorigin src="./assets/index-BZH8N8Hl.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DQIRJAZm.css">
+</head>
+<body>
+  <main id="start">
+    <h1>Scorched Earth</h1>
+    <p id="status" role="status">Loading …</p>
+    <button id="copy" type="button" hidden>Copy details</button>
+    <div id="choose" hidden>
+      <p>This page has no game files. Choose the files of Scorched Earth 1.5, or drop them here. They stay on your computer.</p>
+      <label>Files <input id="files" type="file" multiple></label>
+      <label>Folder <input id="folder" type="file" webkitdirectory></label>
+    </div>
+    <form id="ready" hidden>
+      <button id="play">Start</button>
+      <label>Graphics
+        <select id="mode">
+          <option value="">as in the settings of the game</option>
+          <option>320x200</option><option>320x240</option><option>320x400</option><option>320x480</option><option>360x480</option>
+          <option>640x400</option><option>640x480</option><option>800x600</option><option>1024x768</option>
+        </select></label>
+      <label><input id="letters" type="checkbox"> Letters as on my keyboard (the game expects a US one)</label>
+      <label><input id="capture" type="checkbox"> Give the mouse to the game (Escape frees it)</label>
+      <p>Gamepad: press one of its buttons before you start. In the game, F1 opens the System Menu, and a right click explains things.</p>
+      <p id="papers"></p>
+      <details>
+        <summary>Saved files</summary>
+        <p>Settings, prices, saved games and screenshots stay in this browser. They have the same form as in DOS.</p>
+        <ul id="saved"></ul>
+        <label>Add files from DOS <input id="import" type="file" multiple></label>
+      </details>
+    </form>
+  </main>
+  <div id="game" hidden>
+    <canvas id="screen" width="360" height="480" tabindex="0" aria-label="Scorched Earth"></canvas>
+    <div id="words" class="spoken" role="status"></div>
+    <div id="bar">
+      <button id="again" type="button" hidden>Play again</button>
+      <span id="touch">
+        <button type="button" data-key="Escape">Esc</button>
+        <button type="button" data-key="F1">Menu</button>
+        <button type="button" data-key="Tab">Tab</button>
+        <button type="button" data-key="Enter">Enter</button>
+        <button type="button" data-key="ArrowLeft" aria-label="Left">◀</button>
+        <button type="button" data-key="ArrowRight" aria-label="Right">▶</button>
+        <button type="button" data-key="ArrowUp" aria-label="Up">▲</button>
+        <button type="button" data-key="ArrowDown" aria-label="Down">▼</button>
+        <button type="button" data-key="Space">Fire</button>
+        <button id="right" type="button" aria-pressed="false">Right click</button>
+        <input id="typing" aria-label="Type here" placeholder="Type here" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </span>
+      <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
+      <button id="full" type="button">Fullscreen</button>
+    </div>
+  </div>
+</body>
+</html>
