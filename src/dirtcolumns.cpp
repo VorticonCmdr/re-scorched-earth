@@ -9,8 +9,9 @@
  * reconstructed so far: alloc_dirt_columns.
  */
 
-extern int **g_dirt_columns;   /* 0xce18 */
-extern int   g_dirt_alloc_flag; /* 0xb26  */
+
+int g_dirt_alloc_flag = 1;              /* 0xb26  */
+int **g_dirt_columns;                   /* 0xce18 */
 extern int   g_screen_right;    /* 0xef3e */
 extern int   g_field_left;      /* 0xef42 */
 extern int   g_field_right;     /* 0xef3c */
