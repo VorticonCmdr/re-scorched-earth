@@ -38,8 +38,17 @@ struct dialog {
 extern struct player g_players[];       /* 0xd568 */
 extern struct player *g_current_player; /* 0x5182 */
 extern struct weapon g_weapons[];       /* 0x11f6 */
-extern unsigned char g_retreat_sprite[7][8];    /* 0x60b8: 6x5 figure with a border */
-extern int  g_retreat_answer;           /* 0xec4a */
+
+unsigned char g_retreat_sprite[7][8] = { /* 0x60b8: 6x5 figure with a border */
+    { 0 },
+    { 0, 1, 1, 1, 1, 1, 0 },
+    { 0, 0, 0, 2, 0 },
+    { 0, 0, 4, 3, 3, 0, 3, 0 },
+    { 0, 4, 4, 3, 3, 3, 3, 0 },
+    { 0, 3, 3, 3, 3, 0 },
+    { 0 }
+};
+int g_retreat_answer;                   /* 0xec4a */
 extern int  g_living_players;           /* 0xe340 */
 extern int  g_wind;                     /* 0x515a */
 extern int  cfg_maxplayers;             /* 0x50d4 */
@@ -52,10 +61,8 @@ extern char *g_msg_retreat3;            /* 0x23c4 */
 extern char *g_msg_yes;                 /* 0x2250 */
 extern char *g_msg_no;                  /* 0x2254 */
 extern int  g_status_y;                 /* 0x518e */
-extern int  g_status_power_x;          /* 0xe9d6 */
-extern int  g_status_angle_x;          /* 0xe9da */
-extern int  g_status_max_power_x;          /* 0xe9ea */
-extern int  g_status_battery_x;           /* 0xe9ee */
+extern int  g_status_x[];                /* 0xe9d4: columns of the first line */
+extern int  g_status2_x[];               /* 0xe9e8: columns of the second line */
 extern int  g_color_white;              /* 0xef26 */
 extern int  g_color_panel;              /* 0xef28 */
 extern int  g_color_light_edge;         /* 0xef2e */
@@ -217,15 +224,15 @@ struct player *p;
             draw_sky_pixel(p->tip_x + j, p->tip_y + i);
     erase_tank(p);
     if (cfg_play_mode == 1) {
-        erase_player_bar(i * 6 + g_status_power_x, g_status_y + 1,
-                         i * 6 + g_status_power_x + 5, g_status_y + 10, i);
-        (*g_fill_rect)(i * 11 + g_status_angle_x, g_status_y,
-                       (i + 1) * 11 + g_status_angle_x - 1, g_status_y + 11, g_color_panel);
+        erase_player_bar(i * 6 + g_status_x[1], g_status_y + 1,
+                         i * 6 + g_status_x[1] + 5, g_status_y + 10, i);
+        (*g_fill_rect)(i * 11 + g_status_x[3], g_status_y,
+                       (i + 1) * 11 + g_status_x[3] - 1, g_status_y + 11, g_color_panel);
         if (cfg_status_bar != 0) {
-            erase_player_bar(i * 6 + g_status_max_power_x, g_status_y + 13,
-                             i * 6 + g_status_max_power_x + 5, g_status_y + 22, i);
-            erase_player_bar(i * 6 + g_status_battery_x, g_status_y + 13,
-                             i * 6 + g_status_battery_x + 5, g_status_y + 22, i);
+            erase_player_bar(i * 6 + g_status2_x[1], g_status_y + 13,
+                             i * 6 + g_status2_x[1] + 5, g_status_y + 22, i);
+            erase_player_bar(i * 6 + g_status2_x[3], g_status_y + 13,
+                             i * 6 + g_status2_x[3] + 5, g_status_y + 22, i);
         }
     }
     explode(p->x, p->y, g_weapons[0].radius, 1);
