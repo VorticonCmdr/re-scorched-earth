@@ -32,12 +32,18 @@ pub fn offset_to_screen(g: &mut Game, cx: i16, cy: i16, dx: i16, dy: i16) -> (i1
     ui_offset_to_screen(g, dx, dy)
 }
 
-/// `ui_offset_to_screen` (4dcc:00ce)
-fn ui_offset_to_screen(g: &Game, dx: i16, dy: i16) -> (i16, i16) {
+/// An offset in pixels of this mode: `ui_offset_to_screen` (4dcc:00ce) and `disc_offset_to_screen` add different centres.
+pub fn scale_offset(g: &Game, dx: i16, dy: i16) -> (i16, i16) {
     let scaled = |d: i16, scale: u16| if scale == 0 { d } else { low_word((i64::from(d) * i64::from(scale)) >> 16) };
     let c = &g.gfxvars;
     let scale_y = if c.aspect_scale_x == 0 { c.aspect_scale_y } else { 0 };
-    (scaled(dx, c.aspect_scale_x) + g.uidisc.ui_center_x, scaled(dy, scale_y) + g.uidisc.ui_center_y)
+    (scaled(dx, c.aspect_scale_x), scaled(dy, scale_y))
+}
+
+/// `ui_offset_to_screen` (4dcc:00ce)
+fn ui_offset_to_screen(g: &Game, dx: i16, dy: i16) -> (i16, i16) {
+    let (x, y) = scale_offset(g, dx, dy);
+    (x + g.uidisc.ui_center_x, y + g.uidisc.ui_center_y)
 }
 
 /// `ui_ring_point` (4dcc:0206)
@@ -56,9 +62,8 @@ fn ui_ring_octants(g: &mut Game, x: i16, y: i16, plot: &mut impl FnMut(&mut Game
     }
 }
 
-/// The steps along an eighth of a circle that `ui_walk_ring` and `ui_walk_disc` share.
-fn walk(g: &mut Game, cx: i16, cy: i16, radius: i16, mut part: impl FnMut(&mut Game, i16, i16)) {
-    (g.uidisc.ui_center_x, g.uidisc.ui_center_y) = (cx, cy);
+/// The steps along an eighth of a circle that all rings and discs share.
+pub fn walk_octant(g: &mut Game, radius: i16, mut part: impl FnMut(&mut Game, i16, i16)) {
     let (mut x, mut y, mut d) = (0, radius * 2, 0);
     while x <= y {
         if x & 1 == 0 {
@@ -76,7 +81,8 @@ fn walk(g: &mut Game, cx: i16, cy: i16, radius: i16, mut part: impl FnMut(&mut G
 
 /// `ui_walk_ring` (4dcc:02d1): circle line
 pub fn ui_walk_ring(g: &mut Game, cx: i16, cy: i16, radius: i16, mut plot: impl FnMut(&mut Game, i16, i16)) {
-    walk(g, cx, cy, radius, |g, x, y| ui_ring_octants(g, x, y, &mut plot));
+    (g.uidisc.ui_center_x, g.uidisc.ui_center_y) = (cx, cy);
+    walk_octant(g, radius, |g, x, y| ui_ring_octants(g, x, y, &mut plot));
 }
 
 /// `ui_draw_ring` (4dcc:034a)
@@ -110,5 +116,6 @@ fn ui_disc_rows_fn(g: &mut Game, x: i16, y: i16, plot: &mut impl FnMut(&mut Game
 
 /// `ui_walk_disc` (4dcc:07d3): every pixel of a disc, some more than once
 pub fn ui_walk_disc(g: &mut Game, cx: i16, cy: i16, radius: i16, mut plot: impl FnMut(&mut Game, i16, i16)) {
-    walk(g, cx, cy, radius, |g, x, y| ui_disc_rows_fn(g, x, y, &mut plot));
+    (g.uidisc.ui_center_x, g.uidisc.ui_center_y) = (cx, cy);
+    walk_octant(g, radius, |g, x, y| ui_disc_rows_fn(g, x, y, &mut plot));
 }

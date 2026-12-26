@@ -2,6 +2,8 @@
 //! and at the end all variables must be equal. Each area of the game has its list of functions in a file of its own.
 
 mod base;
+mod computers;
+mod land;
 mod menus;
 
 use crate::host::{Script, Tones, Waiting};
@@ -22,7 +24,6 @@ type Res<T> = Result<T, Box<dyn Error>>;
 pub enum Arg {
     Int(i16),
     Text(Vec<u8>),
-    #[allow(dead_code, reason = "until the first area with players")]
     Player(PlayerId),
     Double(f64),
     Dialog(DialogId),
@@ -91,7 +92,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 2] = [base::call, menus::call];
+const AREAS: [Call; 4] = [base::call, computers::call, land::call, menus::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -193,8 +194,17 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                 }
             }
             [name, ..] => {
-                let check = if menus::CHECKS.contains(name) { menus::check } else { base::check };
-                if let Some(what) = check(g, &words, right)? {
+                let what = if computers::CHECKS.contains(name) {
+                    computers::check(g, &words, right)?
+                } else if menus::CHECKS.contains(name) {
+                    menus::check(g, &words, right)?
+                } else {
+                    match land::check(g, &words, right)? {
+                        Some(what) => what,
+                        None => base::check(g, &words, right)?,
+                    }
+                };
+                if let Some(what) = what {
                     return differs(&what);
                 }
             }
