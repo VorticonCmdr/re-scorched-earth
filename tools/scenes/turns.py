@@ -90,7 +90,7 @@ def tanks(s):
             change(s, g_walls_wrap=wrap); player(s, i, x=x, y=y, barrel_x=0, barrel_y=0, parachute_open=wrap)
             s.call("update_barrel", P(i)); s.call("draw_tank", P(i), 1, 0); s.call("draw_tank", P(i), 1, 1)
             s.call("draw_tank", P(i), 1, 0); s.call("erase_tank", P(i))
-    s.call("draw_parachute", 180, 100, 9, 0x78); s.call("draw_parachute", 183, 102, 0x78, 9); s.call("draw_parachute", 4, 20, 9, 0x78)
+    s.call("draw_parachute", 180, 100, 9, 0x78); s.call("draw_parachute", 183, 102, 0x78, 9); s.call("draw_parachute", 9, 20, 9, 0x78)
     s.call("draw_barrel_line", 100, 100, 160, 130, 0, 7); s.call("draw_barrel_line", 100, 100, 160, 130, 7, 0x78)
     s.call("draw_barrel_line", -5, 100, 20, 130, 0, 7)
     for i, x, y, facing, angle in ((0, 100, 200, 1, 45), (4, 300, 220, -1, 0), (5, 20, 60, -1, 90)):
@@ -155,14 +155,15 @@ def status_bar(s):
 
 @scene(start=ready())
 def distances(s):
+    current(s, 3)
     r = random.Random(1)
     for a in ((0, 0, 0, 0), (0, 0, 3, 4), (-5, 7, 300, 400), (0, 0, 1, 1)):
         s.call("int_distance", *a)
     for n in range(40):
         s.call("int_distance", *(r.randrange(-50, 500) for _ in range(4)))
         s.line("nearest %d %d %d = %s" % nearest(s, r.randrange(360), r.randrange(480), (5, 60, 999)[n % 3]))
-    for n in range(-1, 8):
-        s.line("nth %d = %s" % (n, pointer(s, s.m.call("target_nth_tank", "h", n)))) if n > 0 else None
+    for n in range(8):
+        s.line("nth %d = %s" % (n, pointer(s, s.m.call("target_nth_tank", "h", n))))
 
 
 def pointer(s, r):

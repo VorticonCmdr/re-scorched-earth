@@ -8,7 +8,7 @@
 //! environment.random_land, environment.scanned_land, environment.terrain, firewall.debug_file, flame.fractal,
 //! game.blast_texture, game.players, game.dying_tank, game.teams, keyboard.old_int9,
 //! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw, meteor.meteor_pixels,
-//! plasma.plasma_texture, play.status_areas, playersetup.setup_dialogs, pointer.arrow, pointer.shape,
+//! plasma.plasma_texture, playersetup.setup_dialogs, pointer.arrow, pointer.shape,
 //! pointer.saved, projectiles.step_hooks, projectiles.draw_shot_fn, projectiles.projectiles,
 //! rankings.rankings_dialogs, shield.shield_types, shop.max_cash, shop.max_interest,
 //! sky.star_factors, sky.sky_row_colors, sky.sky_bitmap, tankpanel.saved_area, videomodes.video_modes
@@ -22,6 +22,7 @@ use scorch_core::choices::{
 };
 use scorch_core::exe::FarPtr;
 use scorch_core::platform::num::int;
+use scorch_core::play::ClickArea;
 use scorch_core::player::{Player, PlayerId, Target};
 use scorch_core::state::Game;
 use scorch_core::table::Table;
@@ -45,6 +46,8 @@ const GAUSS_SPARE: usize = 0xec08;
 const RAND_STATE: usize = 0xc2e6;
 const AI_TYPES: usize = 0x0272;
 const SHIELD_TYPES: usize = 0x616c;
+const CURRENT_SHIELD: usize = 0xe1de;
+const STATUS_AREAS: usize = 0x56ae;
 const PALETTE_BUFFER: usize = 0x6862;
 
 pub struct Snapshot(Vec<u8>);
@@ -158,6 +161,17 @@ impl Snapshot {
             interest: self.big(a + 0xc2),
             shield: place(0xc6, SHIELD_TYPES, 16).unwrap_or_default(),
         }
+    }
+
+    /// The kind that `g_current_shield` points to
+    fn current_shield(&self) -> i16 {
+        self.pointer(DGROUP + CURRENT_SHIELD).map_or(0, |p| int((p - DGROUP - SHIELD_TYPES) / 16))
+    }
+
+    /// `g_status_areas`; only the first `g_status_click_areas` of them count.
+    fn status_area(&self, i: usize) -> ClickArea {
+        let [x1, y1, x2, y2, left_key, right_key] = <[i16; 6]>::take(self.data(STATUS_AREAS + 12 * i));
+        ClickArea { x1, y1, x2, y2, left_key, right_key }
     }
 
     fn team(&self, i: usize) -> Team {
@@ -470,7 +484,6 @@ variables! {
     0xdd5e game.shadow_palette,
     0xe05e game.text_buffer,
     0xe15e game.text_buffer2,
-    0xe1de game.current_shield,
     0xe1e2 game.mass_kill,
     0xe1e4 game.hit_player,
     0xe1e8 game.hit_was_shield,
@@ -795,6 +808,8 @@ impl Snapshot {
         (0..48).for_each(|i| load_item(self, g, i));
         g.game.players = Table::from((0..10).map(|i| self.player(i)).collect::<Vec<_>>());
         g.game.teams = Table::from((0..10).map(|i| self.team(i)).collect::<Vec<_>>());
+        g.game.current_shield = self.current_shield();
+        g.play.status_areas = Table::from((0..11).map(|i| self.status_area(i)).collect::<Vec<_>>());
         g.shop.max_cash = self.big(DGROUP + MAX_CASH);
         g.shop.max_interest = self.big(DGROUP + MAX_INTEREST);
         g.random.table = <[u16; 250]>::take(self.data(RANDOM_TABLE));
@@ -820,6 +835,17 @@ impl Snapshot {
             different(&format!("player {i}"), &format!("{ours:#?}"), &format!("{theirs:#?}"), &mut out);
             let (ours, theirs) = (&g.game.teams[int(i)], &self.team(i));
             different(&format!("team {i}"), &format!("{ours:#?}"), &format!("{theirs:#?}"), &mut out);
+        }
+        if g.game.current_shield != self.current_shield() {
+            out.push(format!("current_shield = {} instead of {}", g.game.current_shield, self.current_shield()));
+        }
+        for (i, area) in g.play.status_areas.iter().enumerate() {
+            different(
+                &format!("status area {i}"),
+                &format!("{area:#?}"),
+                &format!("{:#?}", self.status_area(i)),
+                &mut out,
+            );
         }
         if g.random.table != <[u16; 250]>::take(self.data(RANDOM_TABLE))
             || g.random.index != usize::from(u16::take(self.data(RANDOM_INDEX)))
