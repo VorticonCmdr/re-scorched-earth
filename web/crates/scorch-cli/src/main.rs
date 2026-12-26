@@ -1,0 +1,30 @@
+//! `scorch-cli vectors <folder>`: compares scorch-core with results of the original program, which
+//! `tools/oracle_vectors.py` has written.
+//! `scorch-cli speed`: how fast the 80-bit numbers are.
+#![forbid(unsafe_code)]
+
+mod speed;
+mod vectors;
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let result = match words.as_slice() {
+        ["vectors", folder] => vectors::check(folder),
+        ["speed"] => {
+            speed::print();
+            Ok(true)
+        }
+        _ => Err("usage: scorch-cli vectors <folder> | speed".into()),
+    };
+    match result {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}

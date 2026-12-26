@@ -235,6 +235,7 @@ class Machine:
         if a not in self.hooks:
             self.hooks[a] = []
             self.u.hook_add(UC_HOOK_CODE, self._code, a, a, a)
+            self.u.ctl_flush_tb()                       # code that already ran would not see the hook
         self.hooks[a].append(fn)
 
     def _code(self, u, addr, size, key):

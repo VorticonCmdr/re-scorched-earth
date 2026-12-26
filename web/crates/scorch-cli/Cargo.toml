@@ -1,0 +1,12 @@
+[package]
+name = "scorch-cli"
+description = "Tests of scorch-core against the original program"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+scorch-core = { path = "../scorch-core" }
+
+[lints]
+workspace = true
