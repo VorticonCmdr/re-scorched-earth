@@ -21,7 +21,6 @@ extern void dissolve_all();       /* 0x165a:0027 (w,h,far fn) */
 /* offset_to_screen declared above */
 extern double cos();                /* 0:13d1 */
 extern double sin();                /* 0:1204 */
-extern double g_fuzzy_deg2rad;            /* 0x6274 */
 extern int g_field_top;             /* 0xef40 */
 extern int g_field_bottom;          /* 0xef38 */
 extern int cfg_sound;               /* 0xef46 */
@@ -38,16 +37,16 @@ struct player {
 extern struct player g_players[];   /* 0xd568 : records of 0xca bytes */
 extern int cfg_maxplayers;          /* 0x50d4 */
 extern int g_current_weapon;        /* 0xe344 */
-extern float g_falloff;             /* 0x627c (dword) */
 extern double distance_squared();      /* 0x3c70:002b (x,y,px,py)->double */
 extern double sqrt();               /* 0:0fc8 */
 extern void hit_tank();        /* 0x3912:04b2 (far *p, dmg, flag) */
 
 extern int cfg_sound;      /* 0xef46 */
-extern int g_blast_xmin;    /* 0xecc0 */
-extern int g_blast_ymin;    /* 0xecc2 */
-extern int g_blast_xmax;    /* 0xecc4 */
-extern int g_blast_ymax;    /* 0xecc6 */
+
+int g_blast_xmin;                       /* 0xecc0 */
+int g_blast_ymin;                       /* 0xecc2 */
+int g_blast_xmax;                       /* 0xecc4 */
+int g_blast_ymax;                       /* 0xecc6 */
 extern int g_field_left;    /* 0xef42 */
 extern int g_field_right;   /* 0xef3c */
 extern int g_walls_wrap;     /* 0x510e */
@@ -131,7 +130,7 @@ int x, y;
     for (i = 0x14; i > 5; i--) {
         for (j = 0; j < 4; j++) {
             radius = (double)random_below(0x14 - i + 0x14);
-            angle = (double)random_below(0x168) * g_fuzzy_deg2rad;
+            angle = (double)random_below(0x168) * 0.017453293;
             dx = (int)(cos(angle) * radius);
             dy = (int)(sin(angle) * radius);
             offset_to_screen(x, y, dx, dy, &ex, &ey);
@@ -182,7 +181,7 @@ int x, y, r;
     for (i = r; i > 3; i--) {
         for (j = 0; j < 4; j++) {
             radius = (double)random_below(2 * r - i);
-            angle = (double)random_below(0x168) * g_fuzzy_deg2rad;
+            angle = (double)random_below(0x168) * 0.017453293;
             dx = (int)(cos(angle) * radius);
             dy = (int)(sin(angle) * radius);
             offset_to_screen(x, y, dx, dy, &ex, &ey);
@@ -195,7 +194,7 @@ int x, y, r;
             int dmg;
             dist = sqrt(distance_squared(x, y, g_players[i].x, g_players[i].y));
             if ((double)r > dist) {
-                dmg = (int)((r - dist) * g_falloff / r);
+                dmg = (int)((r - dist) * 1e+02 / r);
                 dmg = (g_current_weapon + 1) * dmg;
                 if (dmg > 0x64)
                     dmg = 0x6e;
