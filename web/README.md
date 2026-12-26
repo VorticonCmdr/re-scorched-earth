@@ -1,7 +1,7 @@
 # Scorched Earth in the browser
 
 Scorched Earth 1.5 (Wendell Hicken, 1995), ported function by function from the DOS program to Rust and WebAssembly. The page reads the
-original files as they are; nothing from the game is stored in this folder. For local use only: ask the author before you publish it.
+original files as they are; nothing from the game is stored in this folder. Online: https://vorticoncmdr.github.io/re-scorched-earth/
 Plan and results: `../port-plan.md`. Rules for the code and what is proven: `PORTING.md`.
 
 ## Tools
@@ -23,9 +23,12 @@ npm run dev          # http://localhost:5173, builds the WASM again when a Rust 
 npm run build        # to dist/, with the files of ../game; SCORCH_BUNDLE_GAME=0 leaves them out
 npm run preview      # serves dist/
 npm run lan          # serves dist/ to the local network on https://<address>:8443; each device warns once about the certificate
+npm run deploy       # builds dist/ and puts it on the branch gh-pages, from which GitHub Pages serves it
 ```
 
 The game's files are read from `../game` and never changed. Without them the page asks for them.
+They are not in the repository, so the page is built on your computer and not by GitHub. GitHub Pages cannot send the headers that shared
+memory needs; `public/sw.js` adds them, after one reload.
 
 - **F1** opens the System Menu (also Alt-S, where the browser allows it). **A right click** in the game explains things.
 - Settings, prices, saved games and screenshots stay in the browser. "Saved files" on the first page gives them out, takes files from DOS and

@@ -1,10 +1,13 @@
 // Builds the WASM: cargo, then wasm-bindgen. `node scripts/wasm.mjs [--debug]`
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit' });
+/** Messages of the libraries name their source files; the home folder does not belong on a public page. */
+const env = { ...process.env, RUSTFLAGS: `${process.env.RUSTFLAGS ?? ''} --remap-path-prefix=${homedir()}=~`.trim() };
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', env });
 
 export function buildWasm({ debug = false } = {}) {
   const local = `${root}target/tools/bin/wasm-bindgen`;

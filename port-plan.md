@@ -544,6 +544,7 @@ or the talk files. Trivial runs (one repeated byte) are ignored. It also compare
 
 1. **Local use only for now.** Before the page goes public: `SCORCH.DOC` invites people to share the shareware version, but says nothing about a
    port derived from the program, so ask the author, Wendell Hicken, first.
+   *Changed on 2026-12-26: the repository and the page (GitHub Pages) are public.*
 2. **The port lives in `web/`** in this repo.
 3. **A 486DX2-66 sets the pace** (default of the speed setting).
 4. **The shareware reminders and the locked triple-turret tank stay.**
