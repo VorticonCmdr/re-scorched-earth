@@ -39,9 +39,10 @@ extern char *g_msg_update_title;                      /* 0x2324 */
 extern char *g_msg_no_kibitzing;            /* 0x231c */
 extern char g_text_buffer[];                /* 0xe05e */
 extern char g_text_buffer2[];               /* 0xe15e */
-extern int  g_update_in_shop;               /* 0xee7a */
-extern int  g_update_x;                     /* 0x681c: -1 = centre */
-extern int  g_update_y;                     /* 0xee7c */
+
+int g_update_x = -1;                    /* 0x681c: -1 = centre */
+int g_update_in_shop;                   /* 0xee7a */
+int g_update_y;                         /* 0xee7c */
 extern int  g_color_light_edge;             /* 0xef2e */
 extern int  g_color_dark_edge;              /* 0xef30 */
 extern int  g_color_text;                   /* 0xef22 */
