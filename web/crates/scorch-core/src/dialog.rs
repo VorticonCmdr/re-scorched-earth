@@ -27,6 +27,14 @@ use crate::vgacolor::set_vga_color;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DialogId(usize);
 
+impl DialogId {
+    /// The dialog that was made as number `i`, from 0
+    #[must_use]
+    pub const fn new(i: usize) -> Self {
+        Self(i)
+    }
+}
+
 /// A widget in `g.dialog.widgets`. Two dialogs can share one (`dialog_borrow_widget`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WidgetId(usize);

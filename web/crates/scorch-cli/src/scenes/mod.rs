@@ -2,10 +2,12 @@
 //! and at the end all variables must be equal. Each area of the game has its list of functions in a file of its own.
 
 mod base;
+mod menus;
 
 use crate::host::{Script, Waiting};
 use crate::pictures::game;
 use crate::snapshot::Snapshot;
+use scorch_core::dialog::DialogId;
 use scorch_core::platform::host::InputEvent;
 use scorch_core::platform::num::low16;
 use scorch_core::player::PlayerId;
@@ -22,6 +24,11 @@ pub enum Arg {
     #[allow(dead_code, reason = "until the first area with players")]
     Player(PlayerId),
     Double(f64),
+    Dialog(DialogId),
+    /// a callback, by its name in C or in the scene
+    Function(String),
+    Ints(Vec<i16>),
+    Texts(Vec<&'static [u8]>),
 }
 
 /// What a function has returned.
@@ -83,7 +90,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 1] = [base::call];
+const AREAS: [Call; 2] = [base::call, menus::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -98,6 +105,12 @@ fn arg(word: &str) -> Res<Arg> {
         ("$", hex) => Arg::Text(bytes(hex)?),
         ("p", number) => Arg::Player(PlayerId::new(number.parse()?)),
         ("d", hex) => Arg::Double(f64::from_bits(u64::from_str_radix(hex, 16)?)),
+        ("w", number) => Arg::Dialog(DialogId::new(number.parse()?)),
+        ("f", name) => Arg::Function(name.into()),
+        ("i", list) => Arg::Ints(list.split(',').map(str::parse).collect::<Result<_, _>>()?),
+        ("t", list) => {
+            Arg::Texts(list.split(',').map(|t| bytes(t).map(|t| &*t.leak())).collect::<Res<_>>()?)
+        }
         _ => Arg::Int(word.parse()?),
     })
 }
@@ -136,6 +149,14 @@ fn play(g: &mut Game, waiting: &Waiting, folder: &Path, text: &str) -> Res<Optio
                     extended = false;
                 }
             },
+            ["input", ns, buttons, dx, dy] => {
+                let events = [
+                    InputEvent::PointerMoved { dx: dx.parse()?, dy: dy.parse()? },
+                    InputEvent::PointerButtons(buttons.parse()?),
+                ];
+                let ns = ns.parse()?;
+                waiting.borrow_mut().extend(events.map(|e| (ns, e)));
+            }
             ["mouse", x, y] => g.machine.pointer.moved = (x.parse()?, y.parse()?),
             ["call", name, args @ ..] => {
                 let args = args.iter().map(|w| arg(w)).collect::<Res<Vec<_>>>()?;
@@ -157,11 +178,13 @@ fn play(g: &mut Game, waiting: &Waiting, folder: &Path, text: &str) -> Res<Optio
                     return differs(&format!("time {spent}"));
                 }
             }
-            _ => {
-                if let Some(what) = base::check(g, &words, right)? {
+            [name, ..] => {
+                let check = if menus::CHECKS.contains(name) { menus::check } else { base::check };
+                if let Some(what) = check(g, &words, right)? {
                     return differs(&what);
                 }
             }
+            [] => {}
         }
     }
     Ok(None)
