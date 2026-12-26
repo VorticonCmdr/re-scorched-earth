@@ -344,7 +344,7 @@ def file(s, name):
 
 @scene(start=game([1, 3, 5]))
 def menu_update_shop(s):
-    start(s); s.press(40, ESC); s.call("show_update", 1); s.press(40, ESC); s.call("show_update", 0)
+    start(s); s.m.set(at("g_current_player"), DS << 16 | at("g_players"), f="<I"); s.press(40, ESC); s.call("show_update", 1); s.press(40, ESC); s.call("show_update", 0)
 
 
 @scene(start=game([1, 3, 5]))
@@ -400,6 +400,7 @@ def menu_config(s):
 
 @scene
 def menu_main(s):
+    s.call("load_config", b"SCORCH.CFG", 0)                     # the port knows the name only from here
     s.set(g_mountains_available=0); callbacks(s); pointer_on(s)
     s.press(1500, *scans("prro")); s.press(1800, *scans("s"), ESC); s.press(2200, *scans("s")); s.call("run_main_menu"); s.compare()
     # with a land from a file, a settings menu, Save Changes; at the end no sound and an invisible bomb icon

@@ -659,6 +659,7 @@ enum Part {
     Value,
 }
 
+/// The original takes each text as a format of `printf`: a `%` that a player has typed shows something else there.
 fn draw_part(g: &mut Game, w: DialogId, i: i16, part: Part, (x, y): (i16, i16), color: i16) {
     set_draw_color(g, color);
     let b = g.widget(w, i);
