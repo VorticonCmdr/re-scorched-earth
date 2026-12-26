@@ -9,13 +9,6 @@
 
 extern double sin();                /* 0:1204 */
 extern double cos();                /* 0:13d1 */
-extern double g_laser_wave_phase;   /* 0x50ae (qword) */
-extern float g_laser_wave_amp;      /* 0x50b6 (dword) */
-extern double g_laser_wave_freq;    /* 0x50ba (qword) */
-extern float g_laser_wave_div;      /* 0x50c2 (dword) */
-extern int g_laser_wave_a[];        /* 0xd508 */
-extern int g_laser_wave_b[];        /* 0xd526 */
-extern int g_laser_wave_pos;              /* 0xd544 */
 extern int (*g_get_pixel)();        /* 0xeef8 */
 extern void draw_sky_pixel();       /* 0x32c2:1519 */
 extern int g_field_top;             /* 0xef40 */
@@ -24,7 +17,6 @@ extern int g_field_left;            /* 0xef42 */
 extern int g_field_right;           /* 0xef3c */
 extern int g_wall_type;             /* 0x5154 */
 extern void (*g_put_pixel)();       /* 0xeef4 */
-extern int g_laser_energy;          /* 0xd506 */
 struct shield;
 extern struct shield *g_shield_ptrs[];  /* 0x61cc: [5] = Super Mag */
 
@@ -40,7 +32,6 @@ extern struct player g_players[];       /* 0xd568, stride 0xca */
 extern struct player far *g_current_player;  /* 0x5182 */
 extern struct player far *g_hit_player;      /* 0xe1e4 */
 
-extern float g_laser_range;         /* 0x50c6 */
 extern int g_current_weapon;        /* 0xe344 */
 struct weapon {
     char _p00[0x18];
@@ -56,7 +47,12 @@ extern void delay();                /* 0000:9af6 */
 extern unsigned char far *g_blast_texture;  /* 0x5104 */
 extern int g_blast_texture_width;          /* 0xe51e */
 extern int g_blast_texture_height;          /* 0xe520 */
-extern int g_plasma_anim;           /* 0x50ac */
+
+int g_plasma_anim = 0;                  /* 0x50ac */
+int g_laser_energy;                     /* 0xd506 */
+int g_laser_wave_a[15];                 /* 0xd508 */
+int g_laser_wave_b[15];                 /* 0xd526 */
+int g_laser_wave_pos;                   /* 0xd544 */
 extern void (*g_palette_rotate)();  /* 0xef04 */
 
 extern int player_shield_percent();   /* 2a16:121f */
@@ -82,12 +78,12 @@ double angle;
     double cx;
     double sx;
 
-    angle = g_laser_wave_phase + angle;
-    sx = sin(angle) * g_laser_wave_amp;
-    cx = cos(angle) * g_laser_wave_amp;
+    angle = 1.570795 + angle;
+    sx = sin(angle) * 3.0;
+    cx = cos(angle) * 3.0;
     for (i = 0; i < 0xf; i++) {
         double t;
-        t = i * g_laser_wave_freq / g_laser_wave_div;
+        t = i * 6.28318 / 15.0;
         t = sin(t);
         g_laser_wave_a[i] = (int)(t * cx);
         g_laser_wave_b[i] = (int)(t * sx);
@@ -250,8 +246,8 @@ double angle;
 
     g_laser_energy = power * 10;
     kind = g_weapons[g_current_weapon].kind;
-    dx = (int)(cos(angle) * g_laser_range + x);
-    dy = (int)(y - sin(angle) * g_laser_range);
+    dx = (int)(cos(angle) * 1e+03 + x);
+    dy = (int)(y - sin(angle) * 1e+03);
     if (player_shield_percent(g_current_player))
         draw_shield(g_current_player, 1);
     switch (kind) {
