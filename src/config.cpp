@@ -22,10 +22,11 @@
 
 typedef struct _iobuf FILE;
 
-extern char *g_config_name;     /* 0aa0: far pointer to the stored config name */
-extern FILE *g_config_file;     /* 0aa4: open config FILE*, 0 when closed */
-extern int g_config_exists;     /* 0aa8: result of file_exists for the config */
-extern char g_line[0x80];       /* cc9e: 128-byte line/result buffer */
+
+char *g_config_name = 0;                /* 0aa0: far pointer to the stored config name */
+FILE *g_config_file = 0;                /* 0aa4: open config FILE*, 0 when closed */
+int g_config_exists = 0;                /* 0aa8: result of file_exists for the config */
+char g_line[0x80];                      /* cc9e: 128-byte line/result buffer */
 
 extern "C" char *string_new_copy(...); /* 3f15:000e */
 extern "C" FILE *fopen(...);            /* 0:45a2 */
@@ -88,7 +89,7 @@ char *config_get_value(char *key)
 
     g_line[0] = 0;
     if (g_config_file == 0)
-        config_open_file("r");
+        config_open_file("rt");
     if (g_config_file == 0)
         return g_line;
     while (fgets(g_line, 0x80, g_config_file) != 0) {
@@ -130,7 +131,7 @@ int config_set_value(char *line)
     if (*p == 0) {
         if (g_config_name == 0)
             return -1;
-        fp = fopen(g_config_name, "a");
+        fp = fopen(g_config_name, "at+");
         if (fp == 0)
             return -1;
         fseek(fp, 0L, 2);
@@ -151,9 +152,9 @@ int config_set_value(char *line)
     unlink(buf);
     if (rename(g_config_name, buf) == -1)
         return -1;
-    if ((fp = fopen(buf, "r")) == 0)
+    if ((fp = fopen(buf, "rt")) == 0)
         return -1;
-    if ((fout = fopen(g_config_name, "w")) == 0) {
+    if ((fout = fopen(g_config_name, "wt")) == 0) {
         fclose(fp);
         return -1;
     }
@@ -213,7 +214,7 @@ FILE *config_create()
             return 0;
         }
     }
-    f = fopen(g_config_name, "w");
+    f = fopen(g_config_name, "w+t");
     if (f == 0) {
         pointer_show();
         show_error_message(g_msg_cannot_open, g_config_name);
