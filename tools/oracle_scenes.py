@@ -280,5 +280,5 @@ if __name__ == "__main__":
             entered |= e; print("%s: %d lines" % (n, lines), flush=True)
     if not names:                                       # what no scene has reached
         missing = sorted(n for n, (seg, o) in functions_of_game().items() if seg * 16 + o not in entered)
-        open(os.path.join(out, "not_reached.txt"), "w").write("\n".join(missing) + "\n")
-        print("%d of %d functions of the game are not reached: not_reached.txt" % (len(missing), len(functions_of_game())))
+        open(os.path.join(out, "not_reached.lst"), "w").write("\n".join(missing) + "\n")
+        print("%d of %d functions of the game are not reached: not_reached.lst" % (len(missing), len(functions_of_game())))

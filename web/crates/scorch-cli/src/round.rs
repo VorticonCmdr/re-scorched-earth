@@ -28,7 +28,7 @@ fn compare(g: &Game, folder: Option<&PathBuf>, name: &str) {
 }
 
 /// Does not return if everything is right: the end of the round ends the program.
-pub fn play(game_folder: &str, seed: &str, types: &str, mode: &str, folder: Option<&str>) -> Res<bool> {
+pub fn play(game_folder: &str, seed: &str, types: &str, mode: &str, folder: Option<&str>, args: &[&str]) -> Res<bool> {
     let types: Vec<i16> = types.bytes().map(|c| i16::from(c) - 0x30).collect();
     if !(2..=10).contains(&types.len()) || types.iter().any(|t| !(1..=7).contains(t)) {
         return Err("types: 2 to 10 digits from 1 to 7".into());
@@ -41,7 +41,10 @@ pub fn play(game_folder: &str, seed: &str, types: &str, mode: &str, folder: Opti
     };
     let folder = folder.map(PathBuf::from);
     let mut shots = 0;
-    let (exe, files) = game(game_folder)?;
+    let (exe, mut files) = game(game_folder)?;
+    if let Some(config) = folder.as_ref().and_then(|f| std::fs::read(f.join("SCORCH.CFG")).ok()) {
+        files.insert("SCORCH.CFG", config);
+    }
     let mut g = Game::new(exe, files, Box::new(Script::default()));
     g.machine.seed = Some(seed.parse()?);
     g.visitor = Some(Box::new(move |g, place| {
@@ -80,5 +83,5 @@ pub fn play(game_folder: &str, seed: &str, types: &str, mode: &str, folder: Opti
         }
         true
     }));
-    game_main(&mut g, &[])
+    game_main(&mut g, &args.iter().map(|a| a.as_bytes().to_vec()).collect::<Vec<_>>())
 }

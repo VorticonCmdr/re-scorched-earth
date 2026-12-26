@@ -90,7 +90,7 @@ pub struct Snapshot(Vec<u8>);
 
 impl Snapshot {
     pub fn new(bytes: Vec<u8>) -> Self {
-        assert_eq!(bytes.len(), 8 + RAM + 0x40000 + 768, "size of the snapshot");
+        assert!(bytes.len() >= 8 + RAM + 0x40000 + 768, "size of the snapshot");
         Self(bytes)
     }
 
@@ -128,6 +128,11 @@ impl Snapshot {
 
     fn screen(&self) -> &[u8] {
         &self.0[8 + RAM..8 + RAM + 0x40000]
+    }
+
+    /// The pixels, if it is a mode of Fastgraph.
+    fn pixels(&self) -> &[u8] {
+        &self.0[8 + RAM + 0x40000 + 768..]
     }
 
     fn player(&self, i: usize) -> Player {
@@ -1160,7 +1165,17 @@ impl Snapshot {
         if time != self.clock() {
             out.push(format!("time {time} instead of {}", self.clock()));
         }
-        for (address, (ours, theirs)) in g.machine.vga.memory().iter().zip(self.screen()).enumerate() {
+        if !self.pixels().is_empty() {
+            let (pixels, width) = (g.machine.vga.pixels(), usize::from(g.machine.vga.mode().width));
+            let differ = pixels.iter().zip(self.pixels()).enumerate().filter(|(_, (ours, theirs))| ours != theirs);
+            let list: Vec<_> = differ.collect();
+            if let Some((i, (ours, theirs))) = list.first() {
+                let (x, y) = (i % width, i / width);
+                out.push(format!("pixel {x},{y}: {ours} instead of {theirs} (the first of {})", list.len()));
+            }
+        }
+        let planes = if self.pixels().is_empty() { self.screen() } else { &[] };
+        for (address, (ours, theirs)) in g.machine.vga.memory().iter().zip(planes).enumerate() {
             if ours != theirs {
                 let (plane, at) = (address >> 16, address & 0xffff);
                 let (x, y) = (at % 90 * 4 + plane, at / 90);

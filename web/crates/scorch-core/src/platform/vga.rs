@@ -264,11 +264,16 @@ impl Vga {
     /// What the monitor shows.
     pub fn frame(&mut self) -> Frame {
         self.changed = false;
+        Frame { width: self.mode.width, height: self.mode.height, pixels: self.pixels(), palette: self.dac }
+    }
+
+    /// The visible pixels, line by line.
+    #[must_use]
+    pub fn pixels(&self) -> Vec<u8> {
         let (width, height) = (self.mode.width, self.mode.height);
         let start = Place { plane: 0, offset: 0 };
         let pixel = |line, column| self.memory[self.address(start, column, line)];
-        let pixels = (0..height).flat_map(|line| (0..width).map(move |column| pixel(line, column))).collect();
-        Frame { width, height, pixels, palette: self.dac }
+        (0..height).flat_map(|line| (0..width).map(move |column| pixel(line, column))).collect()
     }
 
     /// The whole memory, for comparisons with the original.

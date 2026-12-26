@@ -200,7 +200,11 @@ class Machine:
         self.u.reg_write(UC_X86_REG_CS, cs); self.u.reg_write(UC_X86_REG_IP, ip)
 
     # --- time
-    def charge(self, what, n=1): self.count[NAMES.index(what)] += n
+    def charge(self, what, n=1):
+        i = NAMES.index(what)
+        if i < 2:                                       # put and get: the stubs count them in memory
+            a = STUB * 16 + 4 * i; self.wr(a, struct.pack("<I", struct.unpack("<I", self.rd(a, 4))[0] + n))
+        self.count[i] += n
     def now(self):
         a, b = struct.unpack("<II", self.rd(STUB * 16, 8))
         self.count[0] = a; self.count[1] = b
@@ -274,6 +278,15 @@ class Machine:
         video("palette_write", lambda m: m.pal_write(*m.args("2H")))
         video("palette_read", lambda m: m.pal_read(*m.args("2H")))
         video("palette_rotate", lambda m: m.pal_rotate(*m.args("2H")))
+        # the other modes: a model of what Fastgraph draws in them, in `fb` with one byte for each pixel
+        video("fg_driver_init", lambda m: m.fg_init())
+        video("fg_driver_put_pixel", lambda m: m.fg_fill("put", 0, *m.args("2H") * 2, m.args("3H")[2]))
+        video("fg_getpixel", lambda m: m.fg_get(*m.args("2h")))
+        video("fg_driver_hline", lambda m: (lambda x1, x2, y, c: m.fg_fill("hline", abs(x2 - x1) + 1, x1, y, x2, y, c))(*m.args("4h")))
+        video("fg_driver_vline", lambda m: (lambda x, y1, y2, c: m.fg_fill("vline", abs(y2 - y1) + 1, x, y1, x, y2, c))(*m.args("4h")))
+        video("fg_driver_fill_box", lambda m: (lambda x1, y1, x2, y2, c: m.fg_fill("fill", (abs(x2 - x1) + 1) * (abs(y2 - y1) + 1), x1, y1, x2, y2, c))(*m.args("5h")))
+        video("fg_driver_get_image", lambda m: m.fg_get_image(*m.args("4hI")))
+        video("fg_driver_put_image", lambda m: m.fg_put_image(*m.args("2hI")))
         for n in ("kb_poll_scan", "kb_poll_key"):
             H(n, lambda m: m.poll_keys())
         L = lambda off: (LOAD, off)
@@ -322,6 +335,49 @@ class Machine:
     def set_mode(self, mode):
         self.mode = mode
         self.wr(0xA0000, bytes(0x40000))
+        self.ret()
+    # Fastgraph: everything outside of the screen is left out. (Of the original, rectangles and images wrap in memory there;
+    # `outside` counts such calls.)
+    fb = None; outside = 0
+    def fg_init(self):
+        i = self.g("g_graphics_mode"); a = DG + DATA["g_video_modes"] + 0x44 * i
+        name = self.cstr(self.far(struct.unpack("<I", self.rd(a, 4))[0])).decode()
+        self.w, self.h = map(int, name.split("x")); self.fb = bytearray(self.w * self.h)
+        self.wr(a + 4, struct.pack("<HH", self.w, self.h))
+        self.frame_ns = 1_000_000_000 * 800 * (449 if self.h in (200, 400) else 525) // 25175000
+        self.ret()
+    def fg_fill(self, what, n, x1, y1, x2, y2, c):
+        self.charge(what)
+        if n:
+            self.charge(what + "_px", n)
+        x1, x2 = sorted(map(signed, (x1 & 0xFFFF, x2 & 0xFFFF))); y1, y2 = sorted(map(signed, (y1 & 0xFFFF, y2 & 0xFFFF)))
+        if what == "fill" and (x1 < 0 or y1 < 0 or x2 >= self.w or y2 >= self.h):
+            self.outside += 1
+        x1 = max(x1, 0); x2 = min(x2, self.w - 1)
+        if x1 <= x2:
+            for y in range(max(y1, 0), min(y2, self.h - 1) + 1):
+                self.fb[y * self.w + x1:y * self.w + x2 + 1] = bytes([c & 0xFF]) * (x2 - x1 + 1)
+        self.ret()
+    def fg_get(self, x, y):
+        self.charge("get"); inside = 0 <= x < self.w and 0 <= y < self.h
+        self.outside += not inside
+        self.ret(self.fb[y * self.w + x] if inside else 0)
+    def fg_get_image(self, x1, y1, x2, y2, buf):
+        x1, x2 = sorted((x1, x2)); y1, y2 = sorted((y1, y2)); w, h = x2 - x1 + 1, y2 - y1 + 1
+        self.charge("image"); self.charge("image_px", w * h)
+        if x1 < 0 or y1 < 0 or x2 >= self.w or y2 >= self.h:
+            self.outside += 1
+        rows = [bytes(self.fb[y * self.w + x] if 0 <= x < self.w and 0 <= y < self.h else 0 for x in range(x1, x2 + 1)) for y in range(y1, y2 + 1)]
+        self.wr(self.far(buf), struct.pack("<HH", w, h) + b"".join(rows)); self.ret()
+    def fg_put_image(self, x0, y0, buf):
+        a = self.far(buf); w, h = struct.unpack("<HH", self.rd(a, 4)); d = self.rd(a + 4, w * h)
+        self.charge("image"); self.charge("image_px", w * h)
+        if x0 < 0 or y0 < 0 or x0 + w > self.w or y0 + h > self.h:
+            self.outside += 1
+        for j in range(max(0, -y0), min(h, self.h - y0)):
+            i, k = max(0, -x0), min(w, self.w - x0)
+            if i < k:
+                self.fb[(y0 + j) * self.w + x0 + i:(y0 + j) * self.w + x0 + k] = d[j * w + i:j * w + k]
         self.ret()
     def plane(self, p): return 0xA0000 + (p & 3) * 0x10000
     def hline(self, x1, x2, y, c):
