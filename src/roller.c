@@ -41,7 +41,8 @@ extern int    g_hit_was_shield; /* e1e8: 1 if the shot struck a shield        */
 extern int    g_wall_type;      /* 5154: wall behaviour in effect             */
 extern int    g_projectile_index; /* e4da: projectile being updated           */
 extern double g_step_time;      /* ceac: velocity->position factor per step   */
-extern double g_step_accum;     /* 6110: sub-step accumulator (UNCERTAIN name) */
+
+double g_step_accum = 0.0;              /* 6110: sub-step accumulator (UNCERTAIN name) */
 
 /* ---- the graphics driver function pointers (far) ------------------------- */
 extern int (*g_put_pixel)(int x, int y, int color);  /* eef4 */
