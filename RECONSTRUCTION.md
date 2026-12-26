@@ -36,7 +36,7 @@ python3 tools/diag.py MODULE FUNCTION   # where a function differs, resynchronis
 
 `check` is the authority for the count. It finds each function in the EXE by its
 bytes, requires it to end where the next one starts, and verifies the target of
-every near call instead of excusing it. State on 2026-12-25: **862 functions,
+every near call instead of excusing it. State on 2026-12-26: **862 functions,
 244,881 bytes, 0 differences**. That is 859 functions
 of `ghidra/game_symbols.txt`, the interrupt handlers `timer_isr` and `kb_isr` (861),
 and `dialog_ok`, 10 bytes behind the jump table of `dialog_run` that the list does
@@ -80,33 +80,64 @@ Mistakes in the source that the masked comparison had hidden: sin and cos swappe
 `setup_items` looked up wrong item names, `award_kill` in walkline got a wrong player,
 arrays with a base one record off (`g_ai_types`, `g_shield_ptrs`, `g_weapons`).
 
-### Open for the data stage
+### Data check
 
-`check -p` lists the module-private data that does not line up. The sections below lie in
-several pieces in the EXE, so something is missing or misplaced between them (bases in
-`5f38`):
+`check` also compares the data (`tools/layout.py`). State on 2026-12-26: **39,131 bytes of
+initialised data, 0 differences; 0 private sections in more than one piece; 1,044 data names,
+each defined in exactly one module; 0 failures**. Uninitialised data has no bytes in the EXE, so
+its size, order and place are checked. The addresses inside the data are checked like those in
+the code.
 
-| Module | Section | Pieces at | What to add or move |
-|---|---|---|---|
-| comments | `_DATA` | 0019, 0128 | data between the strings and the rest |
-| config | `_DATA` | 0aaa-0aaf | the open modes are `rt`, `at`, `wt`, `w+`, not `r`, `a`, `w` |
-| environment | `_BSS` | d494, d4dc | variables between or in another order |
-| firewall | `_DATA` | 1d87, 1d8b, 1dd8 | order of the strings and variables |
-| font | `_DATA` | 70e2, 94e8 | the glyph data between them |
-| game | `_DATA` | 502e-5160 (11 pieces) | public variables that the module declares `extern` |
-| game | `_BSS` | d568-dc2a (5 pieces) | the same; `g_players` starts at d568 |
-| guidance | `_DATA` | 31f2, 31f4, 3224 | order of the wave tables; `g_wave_count` starts at 4 |
-| items | `_DATA` | 1bba, 1bbf | texts of the `find_item` message (file name `equip...`) |
-| play | `_DATA` | 56ae, 56af | one byte more before the second part ("... in TankPlays...") |
-| playersetup | `_BSS` | d088, d08c | order of the variables |
-| random | `_BSS` | 5ce8, ea10, ec06 | order; 5ce8 is initialised data in the EXE |
+`tools/datamap.txt` says where the data of each module lies. The borders are proven by these
+rules:
 
-Contents and start values that also differ: filedlg 612b (`ab`, not `wb`), environment
-5036-503a (0x26, 0x19, 0x11), game 50ee, 50f4, 51a2 and mainmenu 6310 (1, not 0),
-pointer 7036/7038 (0xb4, 0xf0), and the constants lineoff 6210 and tankicon 67cc.
-Most public data is still only declared `extern`, so it has to be defined.
+- **Link order.** TLINK places `_DATA` and `_BSS` of the modules in the order of their code
+  segments. Each module must start where the one before ends, so one wrong length shows up.
+- **Private data.** String literals, constants and static variables can only be used by their
+  own module. Their users prove which module a place belongs to.
+- **Variables before literals.** In one file, the compiler puts all initialised variables first,
+  in the order of definition, and then the literals in the order of the functions. Tested with
+  six small files (variables between functions, static members, static locals, C and C++).
 
-For the link stage:
+What follows from them:
+
+| Place | Module | Evidence |
+|---|---|---|
+| 1f84-31f3 | `messages.c` (new, no code) | A table of 289 pointers and their texts. No module uses the texts directly, and it lies between funky and guidance. |
+| 6b66-6e15 | `videomodes.c` (new, no code) | Nine records and their names, between uidisc and digits |
+| 6e26-6e61, eef4-ef47 | `gfxvars.c` (new, no code) | Only variables, used by many modules, between digits and dbgprintf |
+| 322c-3249, cf90-d07f | `sineland.cpp` (split from guidance) | `g_wave_count` lies behind the constants of guidance, so it is from another file. Its code (2e50:0ee9) follows directly after that of guidance. |
+| 1c6e | projectiles | A `double` 1.0 that nothing refers to. It lies behind the constant 200.0 of droptanks, so it is the first variable of the next module. |
+| 0b20 | dirt | An `int` 0 without a reference. It lies behind the last literal of digger. |
+| cece-cf5d | firewall | `g_debug_categories[c - 'a']`: the code holds cd4a, which is cece minus 4 * 97 (the letter a). |
+
+The file names of the new modules are ours. Unused variables are called `g_unused_ADDRESS`.
+Unused messages are named after their text.
+
+**The outer borders.** Library data lies before and after that of the game:
+
+- 0090: Borland's startup data ends before it. The strings of bigintio start there.
+- 99b8: the text `Fastgraph V4.02` starts there. The last game table, `g_scan_to_char`, has 84
+  words before it, which is the limit that `scancode_to_char` checks (0a8h bytes).
+- ca82: Borland's startup code clears the uninitialised data from there.
+- f75a: `lib_exit_common` uses this variable, directly behind the last one of font.
+
+**Library data, so not defined in `src/`:** `g_gfx_x` and `g_gfx_y` (99fe, 9a00) are Fastgraph's
+own graphics position, not globals of the game:
+
+- They lie inside Fastgraph's data, 70 bytes behind its version text.
+- `fg_setmode`, `fg_draw`, `fg_getimage` and `fg_putimage` use them.
+- No game module can own them. `gfxpos`, whose `gfx_set_position` stores into them, has no
+  initialised data at all: that of tankpanel ends at 53ae and that of aiplayer starts at 53ae.
+  All other game modules lie between 0090 and 99b8 without a gap.
+
+`_streams` and `_ctype` belong to Borland's library. For these four names `check` tests that they
+lie outside all game modules and that library code uses them; otherwise it reports a failure.
+
+The symbol list `ghidra/game_symbols.txt` is not in git. Correction found here: the tank table
+is `g_tank_types` at 6730 with 7 records; `g_tank_shapes` (673e) was its pixel pointer.
+
+### Open for the link stage
 
 - 273 references use the C name of a function that is defined with a C++ name, or the
   reverse (`check -p` lists them). They lead to the right function, but would not link.
@@ -254,7 +285,9 @@ running cmpfn. (Cost ~8 wrong conclusions on death_star_burst before caught.)
 | clearpath (`2276`) | 6/6 COMPLETE | Line-of-fire tests. `barrel_clear_distance` looks down because it adds the sine (original bug). |
 | dbgprintf (`4e60`) | 4/4 COMPLETE | Developer output. No `-N`. |
 | drawicon (`2f71`) | 6/6 COMPLETE | icons.cpp in the original. Icons are `char [125]`; a struct would be padded to 126 by `-a`. |
-| guidance (`2e50`) | 8/8 COMPLETE | `src/guidance.cpp`. Heat, horizontal, vertical and Lazy Boy guidance. |
+| sineland (`2e50:0ee9`) | 2/2 COMPLETE | `src/sineland.cpp`. Land from sine waves; unused. Own file, see "Data check". |
+| messages, videomodes, gfxvars | no code, data COMPLETE | See "Data check". |
+| guidance (`2e50`) | 6/6 COMPLETE | `src/guidance.cpp`. Heat, horizontal, vertical and Lazy Boy guidance. |
 | teams (`4a4c`) | 20/20 COMPLETE | `src/teams.cpp`. The Team class and the teams dialog. |
 | meteor (`3581`) | 5/5 COMPLETE | Stars sky meteor: circle arithmetic in 16.16 fixed point (union of long and two words). |
 | droptanks (`2975`) | 4/4 COMPLETE | `src/droptanks.cpp`. Falling tanks and parachutes. |

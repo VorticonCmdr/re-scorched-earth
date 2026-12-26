@@ -48,7 +48,7 @@ Certain file names are **bold**.
 | `2a4a` | Firing and flight of shots |
 | `2d0b` | "FIREWALL" error checks |
 | `2d4f`, `2dce` | Flames; Funky Bomb |
-| `2e50` | Guidance and exact power calculation |
+| `2e50` | Guidance and exact power calculation; from `0ee9` on the unused sine land, which is a file of its own |
 | `2f71` | **icons.cpp** |
 | `2fa0` | Identify Tank |
 | `2ff4` | Description of an item |

@@ -9,9 +9,11 @@ datamap.txt says where each module's data lies. For each module
     bytes, so its place and size are what can be checked)
   * every data name of the game must be defined in exactly one module
 """
-import os, re
+import bisect, os, re
 import omf
 DG = 0x4F380
+# opcodes with a direct address (mod 0, r/m 6; mov ax), or indexed by si, di, bx
+OPERAND = re.compile(rb"[\xa0-\xa3]|[\x00-\x3b\x80-\x8b\xc4-\xc7\xf6\xf7\xfe\xff][\x06\x0e\x16\x1e\x26\x2e\x36\x3e\x80-\xbf]|[\xb8-\xbf]")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
@@ -40,6 +42,7 @@ class Layout:
         self.bad = []           # (module, what)
         self.defs = {}          # name -> [(module, address)]
         self.objs = {}
+        self.users = {}         # library data -> the library functions that use it
         self.bytes = self.fixed = self.differ = 0
 
     def sections(self, name, o):
@@ -125,7 +128,10 @@ class Layout:
         self.names = 0
         for (n, kind), at in sorted(book.refs.items()):
             a = min(at) - DG
-            if kind != "data" or not at or n in lib or n in RUNTIME:
+            if kind != "data" or not at or n in lib:
+                continue
+            if n in RUNTIME:
+                self.library(n, a)
                 continue
             self.names += 1
             d = self.defs.get(n, [])
@@ -139,6 +145,24 @@ class Layout:
                 self.bad.append((d[0][0], "%s is defined in %s" % (n, ", ".join(x[0] for x in d))))
         return self.bad
 
+    def library(self, n, a):
+        """Is the data at `a` really a library's?"""
+        if self.owner(a) != "?":
+            self.bad.append((self.owner(a), "%s (%04x) lies in this module, so it is not library data" % (n, a)))
+        # an instruction of a lib_ function with this address as its operand
+        syms = sorted((k, v[1]) for k, v in self.book.syms.items())
+        starts = [k for k, x in syms]
+        users = set()
+        for m in OPERAND.finditer(self.img[:DG]):
+            # tables are used with the address of their second byte or a later entry, too
+            if m.end() + 2 <= DG and 0 <= int.from_bytes(self.img[m.end():m.end() + 2], "little") - a < 2:
+                f = syms[max(0, bisect.bisect(starts, m.start()) - 1)][1]
+                if f.startswith("lib_"):
+                    users.add(f)
+        if not users:
+            self.bad.append(("?", "%s (%04x) is used by no library function" % (n, a)))
+        self.users[n] = sorted(users)
+
     def owner(self, a):
         for m, *ps in self.map:
             if any(p and p[0] <= a < p[1] for p in ps):
@@ -146,5 +170,7 @@ class Layout:
         return "?"
 
 
-# data of the Borland library that the game's code refers to
-RUNTIME = {"__stklen", "__streams", "__ctype"}
+# Data that src/ refers to but does not define, because it belongs to a library: Borland's
+# (_streams, _ctype) and Fastgraph's graphics position. A name is accepted only if it lies
+# outside the data of all game modules and code of the library uses its address, see library().
+RUNTIME = {"__streams", "__ctype", "_g_gfx_x", "_g_gfx_y"}

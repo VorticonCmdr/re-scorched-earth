@@ -802,3 +802,11 @@ were the last entries, and all three were source errors. Add a row with columns
   `cond ? '\1' : '\0'`; with `return cond != 0;` the value goes through `ax`. Example: `is_negative`.
 - **Two functions with exception tables that differ in one length byte:** look at the type
   information behind the module. It holds the original class name (`arbint`, `CommentGenerator`).
+- **Order of the data in one file:** initialised variables come first, in the order of
+  definition; then all string and floating-point literals, in the order of the functions. A
+  variable behind literals belongs to another file. Example: `g_wave_count` (`sineland.cpp`).
+- **`for (t = f(a); t; t = f(b))`** puts the literals of the third part before those of the loop
+  body; with `while` and the call at the end of the body they come after them. The code is the same.
+  Example: `debug_parse_categories`.
+- **A constant has several spellings:** the last bytes of a `double` show how many digits the
+  source had. Examples: `45 * 0.017453293` (`tankicon.cpp`), `57.29577951` (`lineoff.cpp`).

@@ -108,7 +108,7 @@ The code compares colour numbers directly:
 
 ## Tanks
 
-`g_tank_shapes` (`5f38:673e`) has 6 records of 0x12 bytes: pointer to the pixels, pointer to a name, barrel length, turret position (x, y), half width, height. The pixels are triples of signed bytes: x, y, colour offset. The byte 63h (`c`) ends the list.
+`g_tank_types` (`5f38:6730`) has 7 records of 0x12 bytes. The pixels are triples of signed bytes: x, y, colour offset. The byte 63h (`c`) ends the list.
 
 | Tank type | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|

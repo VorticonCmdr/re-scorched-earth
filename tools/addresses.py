@@ -15,7 +15,7 @@ from the OBJ (name + displacement) and from SCORCH.EXE (the address), and
 
 Module-private data (string literals, static variables) has no name in the OBJ. If a
 module's section does not lie in one piece, private_gaps() lists the pieces: that is
-work for the data stage, not an error in a name.
+an error in the module's data (layout.py), not in a name.
 """
 import os, re, struct
 import omf
