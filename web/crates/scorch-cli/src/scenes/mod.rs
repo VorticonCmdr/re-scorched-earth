@@ -3,12 +3,13 @@
 
 mod base;
 
-use crate::host::{Script, Waiting};
+use crate::host::{Script, Tones, Waiting};
 use crate::pictures::game;
 use crate::snapshot::Snapshot;
 use scorch_core::platform::host::InputEvent;
 use scorch_core::platform::num::low16;
 use scorch_core::player::PlayerId;
+use scorch_core::savearea::{restore_screen_area, save_screen_area};
 use scorch_core::state::Game;
 use std::error::Error;
 use std::path::Path;
@@ -111,7 +112,8 @@ fn hash(g: &Game) -> u32 {
 }
 
 /// Returns the first difference of a scene.
-fn play(g: &mut Game, waiting: &Waiting, folder: &Path, text: &str) -> Res<Option<String>> {
+fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: &str) -> Res<Option<String>> {
+    let mut saved = None;
     let mut extended = false;
     for (number, line) in text.lines().enumerate() {
         let short: String = line.chars().take(200).collect();
@@ -136,6 +138,20 @@ fn play(g: &mut Game, waiting: &Waiting, folder: &Path, text: &str) -> Res<Optio
                     extended = false;
                 }
             },
+            ["tones", theirs @ ..] => {
+                let ours: Vec<String> = tones.borrow().iter().map(|(t, d)| format!("{t},{d}")).collect();
+                if ours != theirs {
+                    return differs(&ours.join(" "));
+                }
+            }
+            ["save", x1, y1, x2, y2] => {
+                saved = Some(save_screen_area(g, x1.parse()?, y1.parse()?, x2.parse()?, y2.parse()?));
+            }
+            ["restore"] => {
+                if let Some(area) = saved.take() {
+                    restore_screen_area(g, area);
+                }
+            }
             ["mouse", x, y] => g.machine.pointer.moved = (x.parse()?, y.parse()?),
             ["call", name, args @ ..] => {
                 let args = args.iter().map(|w| arg(w)).collect::<Res<Vec<_>>>()?;
@@ -179,8 +195,8 @@ pub fn check(folder: &str, game_folder: &str, names: &[&str]) -> Res<bool> {
         let text = std::fs::read_to_string(f.path())?;
         let (exe, files) = game(game_folder)?;
         let host = Script::default();
-        let waiting = host.waiting();
-        let difference = play(&mut Game::new(exe, files, Box::new(host)), &waiting, folder, &text)?;
+        let lists = (host.waiting(), host.tones());
+        let difference = play(&mut Game::new(exe, files, Box::new(host)), &lists, folder, &text)?;
         println!("scene {scene:16} {:5} lines, {}", text.lines().count(), difference.as_deref().unwrap_or("equal"));
         good &= difference.is_none();
         count += 1;
