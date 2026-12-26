@@ -14,6 +14,8 @@ use crate::table::Table;
 pub struct PlayerId(i16);
 
 impl PlayerId {
+    pub const NOBODY: Self = Self(-1);
+
     #[must_use]
     pub const fn new(i: i16) -> Self {
         Self(i)

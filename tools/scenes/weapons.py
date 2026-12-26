@@ -266,8 +266,13 @@ def death(name, call, seed):
             aim(s, n, n); walls(s, wall); s.set(cfg_sound=n & 1)
             call(s, n)
             s.call("settle_after_shot")
-        for x in (6, 354):
-            aim(s, 2, 3); walls(s, WRAP); player(s, 2, x=x); call(s, 2)
+        # as near to the edges as a tank can be
+        for x in (12, 347) * 4:
+            aim(s, 2, 3); walls(s, WRAP); player(s, 2, x=x, tip_x=get(s, 2, "tip_x") - get(s, 2, "x") + x)
+            # Beyond the right edge the original looks for the stars and clouds behind the end of its table. This sky has none.
+            if x == 347:
+                s.set(cfg_sky=1)
+            call(s, 2)
     f.__name__ = name; f.__module__ = __name__
     scene(f, arena(seed=seed))
 
