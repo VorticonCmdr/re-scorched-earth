@@ -22,11 +22,7 @@ struct player { char _pad0[0xe]; int x; /* +0x0e */ };
 
 extern struct weapon g_weapons[];           /* 0x11f6, stride 0x34 */
 extern int           g_current_weapon;      /* 0xe344 */
-extern int           g_riot_radius[2];      /* 0x60f8 */
-extern int           g_riot_half_angle[2];  /* 0x60fc */
 extern double        g_explosion_scale;     /* 0x50da */
-extern int           g_riot_min_col;        /* 0xec50 */
-extern int           g_riot_max_col;        /* 0xec52 */
 extern struct player far *g_current_player;  /* 0x5182 */
 
 extern int  current_aim_angle();    /* 0x3912:0ad4 */
@@ -35,6 +31,13 @@ extern void set_vga_color();        /* 0x456b:0005 */
 extern void beep();                 /* 0x4571:0007 */
 extern void mark_dirt_radius();     /* 0x162c:0078 */
 extern void mark_dirt_columns();    /* 0x162c:0104 */
+
+int g_riot_radius[2] = { 36, 60 };      /* 0x60f8 */
+int g_riot_half_angle[2] = { 45, 60 };  /* 0x60fc */
+int g_riot_match;                       /* 0xec4c: only pixels of this colour, -1 all */
+int g_riot_color;                       /* 0xec4e: 0x78 restores the sky */
+int g_riot_min_col;                     /* 0xec50 */
+int g_riot_max_col;                     /* 0xec52 */
 
 riot_charge_fire(x, y)
 int x, y;
@@ -77,8 +80,7 @@ extern int  g_field_right;          /* 0xef3c */
 extern int  g_field_top;            /* 0xef40 */
 extern int  g_field_bottom;         /* 0xef38 */
 extern int  g_walls_wrap;           /* 0x510e */
-extern int  g_riot_match;           /* 0xec4c: only pixels of this colour, -1 all */
-extern int  g_riot_color;           /* 0xec4e: 0x78 restores the sky */
+
 extern int  (*g_get_pixel)();       /* 0xeef8 */
 extern int  (*g_put_pixel)();       /* 0xeef4 */
 extern void draw_sky_pixel();       /* 0x32c2:1519 */
