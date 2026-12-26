@@ -17,10 +17,6 @@ typedef struct {
 
 extern Weapon  g_weapons[];         /* 0x11f6 */
 extern int     cfg_free_market;     /* 0x514a */
-extern int     g_sell_quantity;     /* 0xec6e */
-extern int     g_sell_item;         /* 0xec76 */
-extern double  g_sell_factor;       /* 0x613c: 0.8 -> 0.65 under FREE_MARKET */
-extern double  g_sell_factor_free;  /* 0x6144: 0.65 */
 
 struct item {
     char   _a[0x0e];
@@ -56,17 +52,12 @@ extern void (*g_hline)();           /* 0xef0c: x1, x2, y, colour */
 extern int  g_color_light_edge;     /* 0xef2e */
 extern int  g_color_dark_edge;      /* 0xef30 */
 extern int  g_color_text;           /* 0xef22 */
-extern int  g_sell_qty_ctrl;        /* 0xec72 */
-extern int  g_sell_price_ctrl;      /* 0xec74 */
 extern void draw_item_icon_shaded();      /* 1f71:0135: x, y, value */
 extern void set_draw_color();       /* 3ea1:028f */
 extern void player_add_cash();        /* 1089:0166: player, long amount */
 extern void spinner_step();      /* 3f19:58e6: dlg, ctrl, delta */
 
 extern int  g_color_panel;          /* 0xef28 */
-extern int  g_sell_qty_index;       /* 0xec6c: items[] index of the amount ctrl */
-extern int  g_sell_done;            /* 0xec70 */
-extern struct splayer far *g_sell_player;  /* 0xec78 */
 
 extern long  long_to_string_commas();  /* 3e50:00f0 */
 extern int   sprintf();              /* 0000:5754 */
@@ -75,7 +66,6 @@ extern void  draw_text();            /* 4589:0684: x, y, far string */
 
 extern char far *g_msg_dollars;     /* 0x20bc: far-ptr format variable */
 extern char far *g_msg_offer;    /* 0x2348: far-ptr format variable */
-extern char      g_sell_label[];     /* 0x614c: near "For sale" style string */
 extern char      g_text_buffer2[];   /* 0xe15e: formatted amount */
 extern char      g_text_buffer[];  /* 0xe05e: full offer line */
 
@@ -88,7 +78,16 @@ extern char far *g_msg_amount_in_stock;        /* 0x2340: far-ptr format variabl
 extern char far *g_msg_quantity_to_sell;  /* 0x2344: far-ptr string variable */
 extern char far *g_msg_accept;        /* 0x2350: far-ptr string variable */
 extern char far *g_msg_reject;        /* 0x2354: far-ptr string variable */
-extern char      g_sell_fmt3[];      /* 0x6153: near format string */
+
+double g_sell_factor = 0.8;             /* 0x613c: 0.8 -> 0.65 under FREE_MARKET */
+double g_sell_factor_free = 0.65;       /* 0x6144: 0.65 */
+int g_sell_qty_index;                   /* 0xec6c: items[] index of the amount ctrl */
+int g_sell_quantity;                    /* 0xec6e */
+int g_sell_done;                        /* 0xec70 */
+int g_sell_qty_ctrl;                    /* 0xec72 */
+int g_sell_price_ctrl;                  /* 0xec74 */
+int g_sell_item;                        /* 0xec76 */
+struct splayer *g_sell_player;          /* 0xec78 */
 
 extern void dialog_ok();            /* 3f19:17d0: default handler far-ptr */
 extern void dialog_close_action();       /* 3f19:5c8d */
@@ -129,7 +128,7 @@ struct win far *dlg;
 
     offer = sell_offer();
     sprintf(g_text_buffer2, g_msg_dollars, long_to_string_commas(offer));
-    sprintf(g_text_buffer, g_sell_label, g_msg_offer, g_text_buffer2);
+    sprintf(g_text_buffer, "%s: %s", g_msg_offer, g_text_buffer2);
     width = text_width(g_text_buffer);
     x = (dlg->x2 - dlg->x - width) >> 1;
     draw_text(dlg->x + x, dlg->y + 0x44, g_text_buffer);
@@ -248,7 +247,7 @@ int item;
     g_sell_qty_ctrl = dialog_add_label(win, 0x14, 5, g_msg_sell_equipment, dialog_ok);
     g_sell_price_ctrl = dialog_add_label(win, 0xa, 0x17, g_weapons[item].name, dialog_ok);
 
-    sprintf(g_text_buffer, g_sell_fmt3, g_msg_amount_in_stock, player->inv[item]);
+    sprintf(g_text_buffer, "%s: %d", g_msg_amount_in_stock, player->inv[item]);
     ctrl_offer = dialog_add_label(win, 0xa, 0x26, g_text_buffer, dialog_ok);
 
     g_sell_qty_index = dialog_add_spinner(win, 0xa, 0x35, g_msg_quantity_to_sell, dialog_ok,
