@@ -11,15 +11,16 @@
 
 #include <stdlib.h>
 
-extern unsigned char *g_plasma_texture;     /* 0xe9c0 */
-extern int g_pd_x0;     /* 0xe9c4 */
-extern int g_pd_y0;     /* 0xe9c6 */
-extern int g_pd_x1;     /* 0xe9c8 */
-extern int g_pd_y1;     /* 0xe9ca */
-extern int g_pd_w;      /* 0xe9cc */
-extern int g_pd_h;      /* 0xe9ce */
-extern int g_pd_color;  /* 0xe9d0: first palette entry */
-extern int g_pd_range;  /* 0xe9d2: number of values */
+
+unsigned char *g_plasma_texture;        /* 0xe9c0 */
+int g_pd_x0;                            /* 0xe9c4 */
+int g_pd_y0;                            /* 0xe9c6 */
+int g_pd_x1;                            /* 0xe9c8 */
+int g_pd_y1;                            /* 0xe9ca */
+int g_pd_w;                             /* 0xe9cc */
+int g_pd_h;                             /* 0xe9ce */
+int g_pd_color;                         /* 0xe9d0: first palette entry */
+int g_pd_range;                         /* 0xe9d2: number of values */
 extern void (*g_put_pixel)(int x, int y, int color);    /* 0xeef4 */
 
 extern void offset_to_screen(int x, int y, int dx, int dy, int *outx, int *outy);  /* 0x3dcc:00a1 */
