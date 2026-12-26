@@ -203,7 +203,7 @@ char *g_names_play_mode[3] = {                                  /* 0x62f4 */
 char *g_names_teams[4] = {                                      /* 0x6300 */
     g_msg_none, g_msg_standard, g_msg_corporate, g_msg_vicious
 };
-int  g_quiet_sky = 0;                   /* 0x6310: 1 = no box while the sky is made */
+int  g_quiet_sky = 1;                   /* 0x6310: 1 = no box while the sky is made */
 int  cfg_graphics_mode_saved = 0;       /* 0x6312 */
 int  g_settings_unsaved = 0;            /* 0x6314 */
 int  g_menu_spacing[2] = { 25, 17 };    /* 0x6316 */
