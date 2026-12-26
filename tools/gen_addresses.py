@@ -8,7 +8,7 @@
 Names and places come from the OBJ files and datamap.txt, which `rebuild.py check` proves against SCORCH.EXE; types
 come from the definitions in src/. The file has no values: the port reads them from the player's SCORCH.EXE.
 Texts and numbers that have no name in C get one: LIT_ and NUM_ with their number in the module."""
-import bisect, os, re, struct, sys
+import bisect, math, os, re, struct, sys
 import layout, omf, rebuild
 DG = layout.DG; IMG = rebuild.IMG
 OUT = os.path.join(rebuild.ROOT, "web", "crates", "scorch-core", "src", "exe", "addresses.rs")
@@ -93,7 +93,7 @@ def collect():
             n, t = items[p]
             if t is None:
                 missing.append("%s: %s" % (name, n)); t = "Bytes"
-            size = q - p
+            size = q - p if n not in LENGTH or t not in SIZE else LENGTH[n] * SIZE[t]
             if n.startswith("LIT_"):
                 size = min(size, is_text(place[0] + p)[1] + 1)
             rows.append((n, place[0] + p, t, size // SIZE.get(t, 1)))
@@ -109,12 +109,14 @@ def extent(pubs, k, private, end, types):
     """end of a named item: records and arrays are referred to in their middle, single numbers are not"""
     p, n = pubs[k]; nxt = pubs[k + 1][0] if k + 1 < len(pubs) else end
     t = types.get(n)
+    if n in LENGTH and t in SIZE:
+        return p + LENGTH[n] * SIZE[t]
     if ARRAY.get(n) or t in ("Text", "Bytes", None):
         return nxt if k + 1 < len(pubs) else ARRAY_END.get(n, nxt)
     return p + SIZE[t]
 
 
-ARRAY = {}; ARRAY_END = {}
+ARRAY = {}; ARRAY_END = {}; LENGTH = {}
 
 
 def arrays():
@@ -123,6 +125,9 @@ def arrays():
         s = open(path, encoding="latin1").read()
         for x in re.finditer(r"\b(\w+)\s*\)?\s*\[", s):
             ARRAY[x[1]] = True
+        # with all lengths in the source: texts may follow without a name of their own
+        for x in re.finditer(r"^(?:unsigned |static )*\w+\s+(\w+)((?:\s*\[\d+\])+)\s*=", s, re.M):
+            LENGTH[x[1].upper()] = LENGTH[x[1]] = math.prod(map(int, re.findall(r"\d+", x[2])))
 
 
 def text(rows):
