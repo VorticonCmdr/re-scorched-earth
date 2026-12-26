@@ -30,8 +30,9 @@ extern int  g_can_reassign;             /* 0x519e */
 extern int  cfg_team_mode;              /* 0x50ea */
 extern int  cfg_sound;                  /* 0xef46 */
 extern int  cfg_fly_sound;              /* 0x5146 */
-extern int  g_saved_fly_sound;          /* 0x648e: -1 = not saved yet */
-extern int  g_yes_no_answer;            /* 0xee46 */
+
+int g_saved_fly_sound = -1;             /* 0x648e: -1 = not saved yet */
+int g_yes_no_answer;                    /* 0xee46 */
 extern int  g_color_light_edge;         /* 0xef2e */
 extern int  g_color_dark_edge;          /* 0xef30 */
 extern int  g_screen_right, g_screen_bottom;
