@@ -3,7 +3,7 @@
 #![expect(unused_variables, reason = "not ported yet")]
 
 use crate::exe::Exe;
-use crate::player::PlayerId;
+use crate::player::{Player, PlayerId};
 use crate::state::Game;
 use crate::table::Table;
 
@@ -28,6 +28,33 @@ impl State {
     pub fn new(_exe: &'static Exe) -> Self {
         Self { barrel_pixels: Table::default(), barrel_pixel_count: 0, x: false, y: false, color: false }
     }
+}
+
+/// Sizes of a kind of tank
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TankType {
+    pub barrel_length: i16,
+    pub turret_dx: i16,
+    pub turret_dy: i16,
+    pub half_width: i16,
+    pub height: i16,
+}
+
+/// C: `g_tank_types[i]`
+#[must_use]
+pub fn tank_type(exe: &Exe, i: i16) -> TankType {
+    todo!()
+}
+
+/// C: `g_tank_type_count`
+#[must_use]
+pub fn tank_type_count(exe: &Exe) -> i16 {
+    todo!()
+}
+
+/// `draw_tank_icon` (49d4:0007)
+pub fn draw_tank_icon(g: &mut Game, tank: &Player, x: i16, y: i16, color: i16) {
+    todo!()
 }
 
 /// `tank_pixels_add_barrel` (49d4:0121): walk_line callback

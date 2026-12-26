@@ -4,6 +4,7 @@ use crate::exe::addresses::drawicon::{G_ITEM_ICONS, G_SMALL_ICONS};
 use crate::exe::{At, Exe, Text};
 use crate::platform::num::low_byte;
 use crate::platform::vga::Vga;
+use crate::state::Game;
 
 /// x offset, y offset, width, pixels
 const RECORD: usize = 125;
@@ -54,23 +55,43 @@ fn draw_icon(vga: &mut Vga, exe: &Exe, table: &At<Text>, number: usize, (x, y): 
 }
 
 /// `draw_item_icon` (2f71:00c7): icon of an item in one colour.
-pub fn draw_item_icon(vga: &mut Vga, exe: &Exe, x: i16, y: i16, item: usize, color: u8) {
+pub fn item_icon_on(vga: &mut Vga, exe: &Exe, x: i16, y: i16, item: usize, color: u8) {
     draw_icon(vga, exe, &G_ITEM_ICONS, item, (x, y), Paint::Flat(color));
 }
 
 /// `draw_item_icon_shaded` (2f71:0135): colours 169 and up.
-pub fn draw_item_icon_shaded(vga: &mut Vga, exe: &Exe, x: i16, y: i16, item: usize) {
+pub fn item_icon_shaded_on(vga: &mut Vga, exe: &Exe, x: i16, y: i16, item: usize) {
     draw_icon(vga, exe, &G_ITEM_ICONS, item, (x, y), Paint::Shades(SHADES));
 }
 
 /// `erase_item_icon` (2f71:01a3): paint it in the background colour.
-pub fn erase_item_icon(vga: &mut Vga, exe: &Exe, x: i16, y: i16, item: usize, background: u8) {
+pub fn item_icon_erase_on(vga: &mut Vga, exe: &Exe, x: i16, y: i16, item: usize, background: u8) {
     draw_icon(vga, exe, &G_ITEM_ICONS, item, (x, y), Paint::Erase { background });
 }
 
 /// `draw_small_icon` (2f71:0210): from the table of small icons.
-pub fn draw_small_icon(vga: &mut Vga, exe: &Exe, x: i16, y: i16, icon: usize, color: u8) {
+pub fn small_icon_on(vga: &mut Vga, exe: &Exe, x: i16, y: i16, icon: usize, color: u8) {
     draw_icon(vga, exe, &G_SMALL_ICONS, icon, (x, y), Paint::Flat(color));
 }
 
 // draw_small_icon_shaded (2f71:0280) has no caller.
+
+/// `draw_item_icon` (2f71:00c7)
+pub fn draw_item_icon(_g: &mut Game, _x: i16, _y: i16, _item: i16, _color: i16) {
+    todo!()
+}
+
+/// `draw_item_icon_shaded` (2f71:0135)
+pub fn draw_item_icon_shaded(_g: &mut Game, _x: i16, _y: i16, _item: i16) {
+    todo!()
+}
+
+/// `erase_item_icon` (2f71:01a3)
+pub fn erase_item_icon(_g: &mut Game, _x: i16, _y: i16, _item: i16) {
+    todo!()
+}
+
+/// `draw_small_icon` (2f71:0210)
+pub fn draw_small_icon(_g: &mut Game, _x: i16, _y: i16, _icon: i16, _color: i16) {
+    todo!()
+}

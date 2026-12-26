@@ -1,7 +1,7 @@
 //! Shows that everything is read from the original files: the font, the icons and a mountain. Not part of the game;
 //! it goes away when the game itself starts.
 
-use crate::drawicon::{ITEMS, SMALL_ICONS, draw_item_icon_shaded, draw_small_icon};
+use crate::drawicon::{ITEMS, SMALL_ICONS, item_icon_shaded_on, small_icon_on};
 use crate::exe::Exe;
 use crate::font::Glyph;
 use crate::platform::files::Files;
@@ -58,10 +58,10 @@ pub fn draw(exe: &Exe, files: &Files, view: View) -> Frame {
     write(&mut vga, exe, 4, y, "Icons", DIM);
     let mut place = (0_i16..).map(|n| (4 + n % 25 * 14, y + 14 + n / 25 * 14));
     for (item, (x, y)) in (0..ITEMS).zip(&mut place) {
-        draw_item_icon_shaded(&mut vga, exe, x, y, item);
+        item_icon_shaded_on(&mut vga, exe, x, y, item);
     }
     for (icon, (x, y)) in (0..SMALL_ICONS).zip(&mut place) {
-        draw_small_icon(&mut vga, exe, x, y, icon, TEXT);
+        small_icon_on(&mut vga, exe, x, y, icon, TEXT);
     }
     let names = valid_files(exe, files);
     let name = names.get(view.mountain).copied();
