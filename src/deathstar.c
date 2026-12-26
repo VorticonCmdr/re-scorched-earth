@@ -16,7 +16,8 @@
  *   python3 tools/cmpfn.py toolchain/dos/WORK/DEATHSTA.OBJ DEATHSTA_TEXT 4be7:000f 0x47a 0x0
  */
 
-extern double g_burst_deg2rad;        /* 0x6814 : PI/180 */
+
+
 extern int    g_walls_wrap;           /* 0x510e : feature flag */
 extern int    g_field_left;     /* 0xef42 */
 extern int    g_field_right;    /* 0xef3c */
@@ -61,7 +62,7 @@ int b;
             double angle;       /* [bp-0x22] : (double)random, before *deg2rad */
 
             angle = random_below(0x168);
-            rad = angle * g_burst_deg2rad;
+            rad = angle * 0.017453293;
             dist = random_below(0xa);
             dy = (int)(cos(rad) * dist);
             dx = (int)(sin(rad) * dist);
