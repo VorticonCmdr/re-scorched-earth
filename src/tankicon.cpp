@@ -6,7 +6,7 @@
  * draw_tank_icon (49d4:0007, len 0x11a, myoff 0):
  *   Draw the body pixels of a tank shape in a single colour, then draw the
  *   barrel as a line from the turret base out at a fixed angle.  The body
- *   comes from g_tank_shapes[req->type].pixels: a run of (dx,dy,colour) byte
+ *   comes from g_tank_types[req->type].pixels: a run of (dx,dy,colour) byte
  *   triples terminated by a dx of 99; each pixel is plotted at
  *   (dx+x, dy+y) in the uniform colour.  The barrel tip is
  *   (base_x + cos(d)*len, base_y - sin(d)*len) and the line is drawn from the
@@ -24,17 +24,19 @@
 
 #include <math.h>
 
-/* g_tank_shapes: 6 records of 0x12 bytes; the pixel-triple run is a far char*
+/* g_tank_types: 6 records of 0x12 bytes; the pixel-triple run is a far char*
  * at offset 0 of each record (off 0x673e, seg 0x6740 for [0]). */
 struct tankshape {
-    signed char *pixels;         /* +0x00 : far char* to (dx,dy,colour) triples */
-    char  _pad[0x0e];       /* +0x04 .. +0x11 -> stride 0x12 */
+    char *name;             /* +0x00 */
+    int  barrel_length;     /* +0x04 */
+    int  turret_dx, turret_dy;      /* +0x06 */
+    int  half_width, height;        /* +0x0a */
+    signed char *pixels;    /* +0x0e : (dx,dy,colour) triples up to a dx of 99 */
 };
-extern struct tankshape g_tank_shapes[];        /* 0x673e */
 
 /* the draw request passed in: the tank type and the turret geometry */
 struct tankicon {
-    int type;               /* +0x00 : index into g_tank_shapes */
+    int type;               /* +0x00 : index into g_tank_types */
     int barrel_len;         /* +0x02 : barrel length (pixels) */
     int base_x;             /* +0x04 : turret base x, before the x offset */
     int base_y;             /* +0x06 : turret base y, before the y offset */
@@ -43,6 +45,79 @@ struct tankicon {
 extern int (*g_put_pixel)(...);                    /* 0xeef4 */
 extern "C" void set_draw_color(...);                /* 3ea1:028f (colour) */
 extern "C" int  draw_line(...);              /* 3ea1:01b3 (x1,y1,x2,y2) */
+
+/* the pictures: dx, dy, colour (added to the tank's own) */
+signed char g_pixels_dt[] = { /* 0x649c */
+    -1,-4,0,  0,-4,0,  1,-4,0,  -3,-3,0,  -2,-3,0,  2,-3,0,
+    3,-3,0,  -3,-2,0,  3,-2,0,  -4,-1,0,  4,-1,0,  -4,0,0,
+    4,0,0,  -1,-3,1,  0,-3,1,  1,-3,1,  -2,-2,1,  2,-2,1,
+    -3,-1,1,  3,-1,1,  -3,0,1,  3,0,1,  -1,-2,2,  0,-2,2,
+    1,-2,2,  -2,-1,2,  2,-1,2,  -2,0,2,  2,0,2,  -1,0,3,
+    0,0,3,  1,0,3,  0,-1,3,  -1,-1,3,  1,-1,3,
+    99, 99, 99
+};
+signed char g_pixels_dvjt[] = { /* 0x6508 */
+    -5,-1,0,  5,-1,0,  -5,-2,0,  -4,-2,0,  -3,-2,0,  -2,-2,0,
+    5,-2,0,  4,-2,0,  3,-2,0,  2,-2,0,  -1,-2,1,  0,-2,1,
+    1,-2,1,  -1,-3,2,  0,-3,2,  1,-3,2,  -4,0,7,  -3,0,7,
+    -2,0,7,  -1,0,7,  0,0,7,  1,0,7,  2,0,7,  3,0,7,
+    4,0,7,  -4,-1,7,  -2,-1,7,  0,-1,7,  2,-1,7,  4,-1,7,
+    -3,-4,2,  -2,-4,2,  -1,-4,2,  0,-4,3,  1,-4,3,  2,-4,3,
+    99, 99, 99
+};
+signed char g_pixels_dst[] = { /* 0x6577 */
+    -5,-1,0,  5,-1,0,  -5,-2,0,  -4,-2,0,  -3,-2,0,  -2,-2,0,
+    5,-2,0,  4,-2,0,  3,-2,0,  2,-2,0,  -1,-2,1,  0,-2,1,
+    1,-2,1,  -4,0,7,  -3,0,7,  -2,0,7,  -1,0,7,  0,0,7,
+    1,0,7,  2,0,7,  3,0,7,  4,0,7,  -4,-1,7,  -2,-1,7,
+    0,-1,7,  2,-1,7,  4,-1,7,  -2,-3,2,  -3,-3,2,  -4,-4,2,
+    -4,-5,2,
+    99, 99, 99
+};
+signed char g_pixels_dst2[] = { /* 0x65d7 */
+    -4,-1,0,  4,-1,0,  -4,-2,0,  -3,-2,0,  -2,-2,0,  -1,-2,0,
+    0,-2,0,  1,-2,0,  2,-2,0,  3,-2,0,  4,-2,0,  -3,-3,1,
+    -2,-3,1,  -1,-3,1,  0,-3,1,  1,-3,1,  2,-3,1,  3,-3,1,
+    -3,0,7,  -2,0,7,  -1,0,7,  0,0,7,  1,0,7,  2,0,7,
+    3,0,7,  -3,-1,7,  -1,-1,7,  1,-1,7,  3,-1,7,  -4,-3,2,
+    -2,-4,2,  -1,-4,2,  -3,-5,2,  -3,-6,2,
+    99, 99, 99
+};
+signed char g_pixels_dat[] = { /* 0x6640 */
+    -4,0,0,  -3,0,0,  -2,0,0,  -1,0,0,  0,0,0,  1,0,0,
+    2,0,0,  3,0,0,  4,0,0,  -4,-1,1,  -3,-1,1,  3,-1,1,
+    4,-1,1,  -4,-2,2,  4,-2,2,  -1,-1,1,  0,-1,1,  1,-1,1,
+    -1,-2,2,  0,-2,2,  1,-2,2,  -1,-3,2,  0,-3,2,  1,-3,2,
+    99, 99, 99
+};
+signed char g_pixels_dh[] = { /* 0x668b */
+    -3,0,0,  -2,0,0,  -2,-1,0,  -1,-1,0,  3,-1,0,  -1,-2,0,
+    0,-2,0,  1,-2,0,  2,-2,0,  3,-2,0,  -1,-3,0,  -2,-4,0,
+    0,0,7,  0,-1,7,  1,0,7,  2,0,7,  2,-1,7,
+    99, 99, 99
+};
+signed char g_pixels_mt[] = { /* 0x66c1 */
+    -4,-1,0,  4,-1,0,  -4,-2,0,  -3,-2,0,  -2,-2,0,  -1,-2,0,
+    0,-2,0,  4,-2,0,  3,-2,0,  2,-2,0,  1,-2,0,  -3,-1,7,
+    -1,-1,7,  1,-1,7,  3,-1,7,  -3,0,7,  -2,0,7,  -1,0,7,
+    0,0,7,  1,0,7,  2,0,7,  3,0,7,  -4,-3,1,  -3,-3,1,
+    -2,-3,1,  -1,-3,1,  0,-3,1,  2,-3,1,  1,-3,1,  -4,-4,2,
+    -3,-4,2,  -2,-4,2,  -1,-4,2,  0,-4,2,  -3,-5,3,  -2,-5,3,
+    99, 99, 99
+};
+struct tankshape g_tank_types[7] = {    /* 0x673e */
+    { "DT", 8, 0, 0, 4, 5, g_pixels_dt },
+    { "DAT", 7, 0, -4, 4, 4, g_pixels_dat },
+    { "DST", 8, -3, -4, 5, 3, g_pixels_dst },
+    { "DST2", 8, -2, -5, 4, 4, g_pixels_dst2 },
+    { "DVJT", 5, 1, -5, 5, 5, g_pixels_dvjt },
+    { "DH", 6, -1, -4, 3, 4, g_pixels_dh },
+    { "MT", 6, -1, -5, 4, 5, g_pixels_mt }
+};
+int g_tank_type_count = 7;              /* 0x67ae */
+int *g_barrel_pixels;                   /* 0xee5a: x, y, colour */
+int g_barrel_pixel_count;               /* 0xee5e */
+int (*g_outline_fn)(...);               /* 0xee60 */
 
 draw_tank_icon(req, x, y, color)
 struct tankicon far *req;
@@ -53,8 +128,8 @@ int x, y, color;
     double d;               /* [bp-0xc]: barrel angle (45 deg), from DGROUP */
     signed char far *tp;           /* [bp-0x10]: walks the pixel-triple run */
 
-    d = 0.7853981633974483;
-    tp = g_tank_shapes[req->type].pixels;
+    d = 45 * 0.017453293;
+    tp = g_tank_types[req->type].pixels;
     while (*tp != 99) {
         (*g_put_pixel)(tp[0] + x, tp[1] + y, color);
         tp += 3;
@@ -82,9 +157,7 @@ struct player {
 };
 struct pixel { int x, y, color; };
 
-extern int  *g_barrel_pixels;           /* 0xee5a: x, y, colour */
-extern int  g_barrel_pixel_count;       /* 0xee5e */
-extern int  (*g_outline_fn)(...);          /* 0xee60 */
+
 extern int  g_field_left, g_field_right, g_field_top, g_field_bottom;
 extern int  g_walls_wrap;               /* 0x510e */
 extern int  (*g_get_pixel)(...);           /* 0xeef8 */
@@ -111,7 +184,7 @@ struct pixel *tank_pixel_list(struct player *p, int *count)
     int i;
     register int n;
 
-    shape = g_tank_shapes[p->type].pixels;
+    shape = g_tank_types[p->type].pixels;
     for (n = 0; *shape != 99; n++)
         shape += 3;
     n += 20;
@@ -121,7 +194,7 @@ struct pixel *tank_pixel_list(struct player *p, int *count)
     walk_line(p->facing * p->base_x, p->base_y, p->tip_x - p->x, p->tip_y - p->y,
               tank_pixels_add_barrel);
     *count = n + g_barrel_pixel_count - 20;
-    shape = g_tank_shapes[p->type].pixels;
+    shape = g_tank_types[p->type].pixels;
     for (i = 0; n - 20 > i; i++) {
         (list + g_barrel_pixel_count + i)->x = shape[0];
         (list + g_barrel_pixel_count + i)->y = shape[1];
@@ -151,7 +224,7 @@ void draw_tank_body(struct player *p, int erase)
         color = 0x78;
     else
         color = p->color;
-    draw_tank_shape(g_tank_shapes[p->type].pixels, color, p);
+    draw_tank_shape(g_tank_types[p->type].pixels, color, p);
     return;
 }
 
@@ -257,7 +330,7 @@ void walk_tank_outline(struct player *p, int (*fn)(...))
 {
     signed char *shape;
 
-    shape = g_tank_shapes[p->type].pixels;
+    shape = g_tank_types[p->type].pixels;
     while (*shape != 99) {
         (*fn)(shape[0] * p->facing + p->x - 1, p->y + shape[1]);
         (*fn)(shape[0] * p->facing + p->x + 1, p->y + shape[1]);
