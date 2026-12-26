@@ -4,5 +4,5 @@ main { max-width: 34rem; padding: 1rem; }
 label { display: block; margin: .5rem 0; }
 button { font: inherit; padding: .4rem 1.5rem; }
 /* all graphics modes fill a 4:3 monitor */
-#screen { width: min(100vw, 100vh * 4 / 3); aspect-ratio: 4 / 3; image-rendering: pixelated; outline: none; }
+#screen { width: min(100vw, 100vh * 4 / 3); aspect-ratio: 4 / 3; image-rendering: pixelated; outline: none; cursor: none; touch-action: none; }
 [hidden] { display: none !important; }

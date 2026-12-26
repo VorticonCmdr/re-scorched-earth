@@ -23,6 +23,7 @@ npm run preview      # serves dist/
 ```
 
 The game's files are read from `../game` and never changed. Without them the page asks for them.
+Options in the address: `?args=mayhem+320x200`, `?seed=5`, `?ASGARD=ragnarok`, `?FIREWALL_FATAL=1`.
 Now the page shows a test picture: font, icons and mountains (arrow keys).
 
 ## Tests

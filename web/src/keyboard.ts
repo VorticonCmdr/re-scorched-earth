@@ -1,6 +1,6 @@
-import type { PageSide } from './shared';
+import { event, type PageSide } from './shared';
 
-const E0 = 0x100, PRESSED = 0x200;
+const E0 = 0x100;
 /** `KeyboardEvent.code` -> scan code of a PC keyboard. The place of the key counts, not its letter. */
 const SCAN: Readonly<Record<string, number>> = (() => {
   const t: Record<string, number> = {
@@ -24,16 +24,14 @@ const SCAN: Readonly<Record<string, number>> = (() => {
 export const scanCode = (code: string): number | undefined => SCAN[code];
 
 export function sendKeys(target: HTMLElement, side: PageSide) {
-  const down = new Set<number>();
   const send = (e: KeyboardEvent, pressed: boolean) => {
     const scan = scanCode(e.code);
     if (scan === undefined || e.metaKey) return;                // leave Cmd and Windows shortcuts to the browser
     e.preventDefault();
-    if (pressed) down.add(scan); else down.delete(scan);
-    side.send(scan | (pressed ? PRESSED : 0));
+    if (!e.repeat) side.send(event.key(scan, pressed));        // the game repeats keys itself
   };
   target.addEventListener('keydown', (e) => { send(e, true); });
   target.addEventListener('keyup', (e) => { send(e, false); });
   // no key stays down when the page loses the focus
-  target.addEventListener('blur', () => { for (const s of down) side.send(s); down.clear(); });
+  target.addEventListener('blur', () => { side.send(event.releaseKeys()); });
 }

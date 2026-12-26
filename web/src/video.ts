@@ -1,4 +1,5 @@
-import type { PageSide } from './shared';
+import { isText, type PageSide } from './shared';
+import { drawText, plainText } from './text';
 
 /** Shows the newest picture of the worker in every animation frame. */
 export function showPictures(canvas: HTMLCanvasElement, side: PageSide) {
@@ -10,7 +11,10 @@ export function showPictures(canvas: HTMLCanvasElement, side: PageSide) {
     requestAnimationFrame(draw);
     const p = side.picture();
     if (!p) return;
-    if (p.width !== canvas.width || p.height !== canvas.height) {
+    canvas.dataset.frames = String(Number(canvas.dataset.frames ?? 0) + 1);
+    canvas.dataset.text = isText(p) ? plainText(p) : '';
+    if (isText(p)) { drawText(canvas, ctx, p); image = ctx.createImageData(1, 1); return; }
+    if (p.width !== image.width || p.height !== image.height || p.width !== canvas.width || p.height !== canvas.height) {
       canvas.width = p.width; canvas.height = p.height;
       image = ctx.createImageData(p.width, p.height);
     }
@@ -19,7 +23,6 @@ export function showPictures(canvas: HTMLCanvasElement, side: PageSide) {
     const out = new Uint32Array(image.data.buffer);
     for (let i = 0; i < out.length; i++) out[i] = colors[p.pixels[i] ?? 0] ?? 0;
     ctx.putImageData(image, 0, 0);
-    canvas.dataset.frames = String(Number(canvas.dataset.frames ?? 0) + 1);
   };
   requestAnimationFrame(draw);
 }

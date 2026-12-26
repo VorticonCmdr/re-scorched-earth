@@ -10,7 +10,7 @@ use std::path::Path;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-fn game(folder: &str) -> Res<(Exe, Files)> {
+pub fn game(folder: &str) -> Res<(Exe, Files)> {
     let mut files = Files::default();
     for f in std::fs::read_dir(folder)? {
         let f = f?;

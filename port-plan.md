@@ -249,7 +249,7 @@ Each case gets a defined result that equals the DOS result, and an entry in a li
 | 320×200 | 64 KB linear |
 | 320×240, 320×400, 320×480 | 4 planes, 80 bytes per row |
 | 640×400 to 1024×768 | Linear, with the mode's memory size. No chip detection: `fg_svgainit` reports success |
-| Fastgraph functions | Write from scratch, from behaviour: `fg_setmode`, `testmode`, `svgainit`, `setcolor`, `point`, `getpixel`, `draw`, `rect`, `getimage`, `putimage`, `getmaxx`, `getmaxy`, `makepcx`. `fg_point` clips to the screen; check for each other function whether it does |
+| Fastgraph functions | Write from scratch, from behaviour: `fg_setmode`, `testmode`, `svgainit`, `setcolor`, `point`, `getpixel`, `draw`, `rect`, `getimage`, `putimage`, `getmaxx`, `getmaxy`, `makepcx`. `fg_point` and `fg_draw` clip to the screen; `rect`, `getpixel`, `getimage` and `putimage` do not, they wrap within 64 KB (measured in the oracle for the VGA modes; the SVGA modes are assumed to be alike) |
 | Palette | 256 × 3 values of 6 bits, the 768-byte buffer of `palette.asm` with its odd rule (entry 0 = first colour of the call), overscan colour |
 | Vertical retrace | `palette_write/read/rotate` wait for it. They advance the virtual clock to the next frame edge: about 70 Hz (200/400 lines) or 60 Hz (240/480 lines) |
 | Text mode | 80 × 25 for the start and exit texts, drawn with a system monospace font and mapped DOS characters. The VGA text font is not among the original files, so it is not copied from elsewhere |
@@ -408,6 +408,12 @@ decode to their last byte. Not used yet: `wasm-opt` (the WASM has 38 KB). Saving
 
 Section 6 complete, then the base modules.
 **Done when** `init_graphics`, text, boxes, pointer and keyboard work in all 9 modes, and wave 1 passes its function tests.
+
+**Result (2026-12-26): done, with two limits.** The drawing, text, pointer, number and random-order functions of wave 1 equal the original
+in result, picture and virtual time, call by call (`tools/oracle_scenes.py`, mode 360x480). Keyboard, palette rotation, saved areas and
+speaker have no comparison with the original yet; see the tracker. A test draws in all 9 modes. State and signatures of all modules
+exist and compile, so later waves can be done in parallel. The page has code for text screen, mouse, gamepad, sound, pause and
+saved files, but browsers have only tested keys and pictures; the rest needs the running game.
 
 ### Phase 3: wave 2, menus
 

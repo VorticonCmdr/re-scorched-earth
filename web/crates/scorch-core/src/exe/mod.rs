@@ -165,6 +165,12 @@ impl Exe {
         until_zero(self.raw(at))
     }
 
+    /// The text of a `char *` variable at the start of the program.
+    #[must_use]
+    pub fn pointed(&self, at: &At<FarPtr>) -> &[u8] {
+        self.text_at(self.get(at))
+    }
+
     /// The text that a pointer in the data points to.
     #[must_use]
     pub fn text_at(&self, p: FarPtr) -> &[u8] {

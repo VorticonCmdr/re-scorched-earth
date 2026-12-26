@@ -29,6 +29,12 @@ pub struct X87 {
 
 const TOP: u64 = 1 << 63;
 
+/// A number on the stack of the coprocessor.
+#[must_use]
+pub fn x87(v: impl Into<X87>) -> X87 {
+    v.into()
+}
+
 impl X87 {
     pub const ZERO: Self = Self { neg: false, exp: 0, man: 0 };
     const NAN: Self = Self { neg: true, exp: SPECIAL, man: 3 << 62 };

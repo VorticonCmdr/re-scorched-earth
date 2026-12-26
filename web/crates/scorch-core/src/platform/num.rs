@@ -32,6 +32,12 @@ pub const fn low_byte(v: u16) -> u8 {
     v as u8
 }
 
+/// The part of the clock that the game sees.
+#[must_use]
+pub const fn low_tick(v: u64) -> u16 {
+    v as u16
+}
+
 /// The upper 16 bits.
 #[must_use]
 pub const fn high_word(v: u32) -> u16 {
@@ -75,4 +81,24 @@ pub(super) const fn count(v: i32) -> u32 {
 
 pub(super) const fn exponent(v: u32) -> i32 {
     v as i32
+}
+
+/// Place in an array. A negative number stops the program: the original would read foreign memory.
+#[must_use]
+#[track_caller]
+pub fn index(i: i16) -> usize {
+    usize::try_from(i).unwrap_or_else(|_| panic!("negative index {i}"))
+}
+
+/// A length or a count as `int`. It stops the program if the number is too big for one.
+#[must_use]
+#[track_caller]
+pub fn int(n: usize) -> i16 {
+    i16::try_from(n).unwrap_or_else(|_| panic!("{n} does not fit into an int"))
+}
+
+/// C: `(char)i`, but without a sign.
+#[must_use]
+pub const fn byte(v: i16) -> u8 {
+    low_byte(unsigned(v))
 }

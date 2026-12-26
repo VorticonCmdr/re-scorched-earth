@@ -69,11 +69,30 @@ walk_line(x0, y0, x1, y1, |x, y| if blocked(x, y) { Walk::Stop } else { Walk::On
 
 A setting that has a value without a meaning (`PLAY_MODE=None`) gets its own case. It is neither rejected nor corrected.
 
-## 5. Ownership
+## 5. The state: `Game`
 
-No global variables, no `RefCell`, no `Rc`. Calculations take plain values (`solve_power` gets a `Shooter` and a `Physics`).
-Module functions take their own part of the state. `&mut Game` is only for functions that can reach everything, for example
-because they poll the keyboard. Never hold a borrow across a callback; copy small values out first.
+`state.rs` has `struct Game` with the EXE, the machine (clock, screen, files, keys, speaker), the random numbers, and one field for
+each module. A global variable `g_x` of `src/m.c` is `g.m.x` (`cfg_` stays in the name: `g.game.cfg_team_mode`). Its first value
+comes from the EXE, in `State::new`. Functions are free functions that take `g: &mut Game` first, or `&Game` if they change nothing.
+Pure calculations take plain values.
+
+```rust
+pub fn ui_draw_ring(g: &mut Game, cx: i16, cy: i16, radius: i16, color: i16) {
+    ui_walk_ring(g, cx, cy, radius, |g, x, y| g.put_pixel(x, y, color));
+}
+```
+
+- Pointers to players, teams, dialogs and widgets are numbers: `g[p].cash`, `g[team]`, `g[w].x1`, `g.widget(w, i)`.
+- Callbacks get `g`: `fn(&mut Game, ...)` if they are stored, `impl FnMut(&mut Game, ...)` if not. Copy small values out before the call.
+- C arrays are `Table<T>`, with an `i16` index as in C. An index outside stops the program.
+- Settings with fixed values are the enums in `choices.rs`. What a dialog callback returns is `Outcome`.
+- Output pointers become results: `fn f(..) -> (i16, i16)`, or `Option` if the C function returns 0 for "nothing".
+- The graphics driver is part of `Game` (`gfxvars.rs`): `g.put_pixel`, `g.get_pixel`, `g.hline`, `g.vline`, `g.fill_rect`,
+  `g.save_rect`, `g.restore_rect`; the palette is in `palette.rs`. Every such call costs time on the virtual clock.
+  `g.delay(ms)`, `timer_ticks(g)` and `g.machine.sound(hz)` replace the C library.
+- `printf` with formats from the EXE: `format(g.exe.text(&at::LIT_03), &[name.into(), n.into()])`. `draw_text` takes the finished text.
+- C++ objects (`BigInt`, generators of the sky) are Rust types with methods. Memory that C frees is dropped.
+- Functions without any caller are not ported. A `//` comment in their place names them with their address.
 
 ## 6. Built-in data
 
@@ -99,7 +118,11 @@ web/target/venv/bin/python tools/oracle_vectors.py web/target/vectors    # the o
 cd web && cargo run --release -p scorch-cli -- vectors target/vectors    # the port must agree
 ```
 
-For functions that draw, compare the four planes and the palette. `tools/oracle.py` can call any function (`Machine.call`),
+Functions that draw or change the state get a **scene**: `tools/oracle_scenes.py` makes a list of calls in the original and notes
+result, time and a hash of screen and palette after each. `scorch-cli scenes` makes the same calls in the port, and names the first
+one that differs. Add the scene to the Python file and its functions to `call` in `scenes.rs`.
+
+`tools/oracle.py` can call any function (`Machine.call`),
 stop anywhere (`Machine.hook`) and play whole rounds (`tools/oracle_round.py`).
 
 **Traps of the oracle**
@@ -112,7 +135,7 @@ Before a commit: `cargo fmt`, `cargo clippy --all-targets`, `cargo test`, `pytho
 
 ## State of the modules
 
-Phases 0 and 1 have ported single functions; their modules are not complete.
+A module with `not ported yet` at its top is a skeleton: signatures and state, no code.
 
 | Module | Functions done |
 |---|---|
@@ -122,9 +145,15 @@ Phases 0 and 1 have ported single functions; their modules are not complete.
 | walkline | `walk_line` |
 | guidance | `solve_power` |
 | projectiles | `compute_step_rates`; the first part of `update_projectiles` |
-| font | `init_font`, the pixel loop of `draw_text` (all 255 characters equal to the original except `~` and `@`, which `draw_text` treats differently) |
+| font | all, equal in scene `drawing`; all 255 characters compared one by one |
 | drawicon | all, equal to the original |
 | ranges | decoding of the files, the file check of `mountain_find_file`; `mountain_draw` is missing |
-| x360mode | `x360_put_pixel`, `x360_get_pixel` in `platform/vga.rs` |
+| draw3d, uidisc, initgfx, vgacolor | all, equal in scene `drawing` |
+| pointer, joystick | all, equal in scene `pointer`; joystick follows the source |
+| digits, keytables | all, equal in scene `numbers` |
+| scatter, dissolve, quote, exitquote | all, equal in scenes `scattering`, `dissolving`, `last_words` |
+| keyboard | all; own tests |
+| dbgprintf, firewall, savearea, speaker, palette, gfxvars, videomodes | all; follow the source |
+| fgdriver, x360mode, gfxpos, timer, strutil, messages | replaced by `platform/` and the methods of `Game` |
 
 `gallery.rs` is not part of the game. It goes away when the game itself starts.

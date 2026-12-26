@@ -4,20 +4,34 @@
 use scorch_core::exe::Exe;
 use scorch_core::gallery;
 use scorch_core::platform::files::Files;
-use scorch_core::platform::host::{Frame, Host, InputEvent};
+use scorch_core::platform::host::{Frame, Host, InputEvent, TextCells};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 #[wasm_bindgen]
 extern "C" {
     /// `WorkerHost` in `worker.ts`
     pub type JsHost;
-    #[wasm_bindgen(method, js_name = waitUs)]
-    fn wait_us(this: &JsHost, us: u32);
+    /// times are milliseconds
+    #[wasm_bindgen(method)]
+    fn sync(this: &JsHost, time: f64);
     #[wasm_bindgen(method)]
     fn present(this: &JsHost, width: u16, height: u16, pixels: &[u8], palette: &[u8]);
-    /// -1, or bits 0 to 7 = scan code, 8 = extended, 9 = pressed
+    #[wasm_bindgen(method, js_name = presentText)]
+    fn present_text(this: &JsHost, cells: &[u8]);
+    /// `event` in `shared.ts`
     #[wasm_bindgen(method, js_name = pollInput)]
-    fn poll_input(this: &JsHost) -> i32;
+    fn poll_input(this: &JsHost) -> Option<i32>;
+    #[wasm_bindgen(method)]
+    fn speaker(this: &JsHost, time: f64, divisor: u32);
+    #[wasm_bindgen(method)]
+    fn store(this: &JsHost, name: &str, data: &[u8]);
+    #[wasm_bindgen(method)]
+    fn remove(this: &JsHost, name: &str);
+    #[wasm_bindgen(method, js_name = startTime)]
+    fn start_time(this: &JsHost) -> u32;
+    /// Throws an exception, which ends the program.
+    #[wasm_bindgen(method)]
+    fn exit(this: &JsHost, code: i16);
     /// The text of a panic, before the program stops.
     #[wasm_bindgen(js_namespace = globalThis, js_name = scorchPanic)]
     fn scorch_panic(text: &str);
@@ -25,19 +39,62 @@ extern "C" {
 
 struct Browser(JsHost);
 
+/// Takes an event of `shared.ts` apart: 12 bits for x, 12 for y, 4 for buttons, 4 for its kind.
+fn event(word: i32) -> Option<InputEvent> {
+    let x = i16::try_from(word << 20 >> 20).ok()?;
+    let y = i16::try_from(word << 8 >> 20).ok()?;
+    let [low, flags, _, high] = word.to_le_bytes();
+    Some(match high >> 4 {
+        0 => InputEvent::Key { scan: low, extended: flags & 1 != 0, pressed: flags & 2 != 0 },
+        1 => InputEvent::ReleaseKeys,
+        2 => InputEvent::PointerAt { x, y },
+        3 => InputEvent::PointerMoved { dx: x, dy: y },
+        4 => InputEvent::PointerButtons(low),
+        5 => InputEvent::Joystick { x, y, buttons: high & 15 },
+        _ => return None,
+    })
+}
+
+fn milliseconds(nanoseconds: u64) -> f64 {
+    let whole = u32::try_from(nanoseconds / 1_000_000).unwrap_or(u32::MAX);
+    f64::from(whole) + f64::from(u32::try_from(nanoseconds % 1_000_000).unwrap_or_default()) / 1e6
+}
+
 impl Host for Browser {
-    fn wait_us(&mut self, us: u32) {
-        self.0.wait_us(us);
+    fn sync(&mut self, nanoseconds: u64) {
+        self.0.sync(milliseconds(nanoseconds));
     }
 
     fn present(&mut self, f: &Frame) {
         self.0.present(f.width, f.height, &f.pixels, &f.palette);
     }
 
-    fn poll_input(&mut self) -> Option<InputEvent> {
-        let word = u32::try_from(self.0.poll_input()).ok()?;
-        let [scan, flags, ..] = word.to_le_bytes();
-        Some(InputEvent::Key { scan, extended: flags & 1 != 0, pressed: flags & 2 != 0 })
+    fn present_text(&mut self, cells: &TextCells) {
+        self.0.present_text(&cells.iter().flat_map(|(c, a)| [*c, *a]).collect::<Vec<_>>());
+    }
+
+    fn poll_input(&mut self, _: u64) -> Option<InputEvent> {
+        self.0.poll_input().and_then(event)
+    }
+
+    fn speaker(&mut self, nanoseconds: u64, divisor: u32) {
+        self.0.speaker(milliseconds(nanoseconds), divisor);
+    }
+
+    fn store(&mut self, name: &str, data: Option<&[u8]>) {
+        match data {
+            Some(data) => self.0.store(name, data),
+            None => self.0.remove(name),
+        }
+    }
+
+    fn start_time(&mut self) -> u32 {
+        self.0.start_time()
+    }
+
+    fn exit(&mut self, code: i16) -> ! {
+        self.0.exit(code);
+        unreachable!("exit has thrown an exception")
     }
 }
 
@@ -62,7 +119,8 @@ impl GameFiles {
 /// Does not return if everything is right. The result is the text of the error.
 #[wasm_bindgen]
 #[must_use]
-pub fn run(files: GameFiles, host: JsHost) -> String {
+pub fn run(files: GameFiles, host: JsHost, args: Vec<String>, environment: Vec<String>, seed: Option<u16>) -> String {
+    let _ = (args, environment, seed); // for the game, see port-plan.md 6.7
     std::panic::set_hook(Box::new(|info| scorch_panic(&info.to_string())));
     let Some(file) = files.0.get("SCORCH.EXE") else {
         return "SCORCH.EXE is missing".into();

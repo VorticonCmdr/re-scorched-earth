@@ -1,6 +1,11 @@
 //! guidance.cpp -- guided shots and the power solver of the computer players (2e50).
 
+#![expect(unused_variables, reason = "not ported yet")]
+
+use crate::exe::Exe;
+use crate::exe::addresses::guidance as at;
 use crate::platform::x87::X87;
+use crate::state::Game;
 
 const DEGREES: f64 = 0.017453293;
 
@@ -123,4 +128,42 @@ pub fn solve_power(
         }
         return Ok(x87(power).trunc_to_i16());
     }
+}
+
+// --- not ported yet ---
+
+pub struct State {
+    pub lazy_boy_steps: f64,
+}
+
+impl State {
+    #[must_use]
+    pub fn new(exe: &'static Exe) -> Self {
+        Self { lazy_boy_steps: exe.get(&at::G_LAZY_BOY_STEPS) }
+    }
+}
+
+/// `heat_find_target` (2e50:0001): the first living tank within the range
+pub fn heat_find_target(g: &mut Game, x: i16, y: i16) -> bool {
+    todo!()
+}
+
+/// `lazy_boy_step` (2e50:00cf): straight to the target, up over land, or through it
+pub fn lazy_boy_step(g: &mut Game) -> bool {
+    todo!()
+}
+
+/// `homing_step` (2e50:099c): Heat and Vert Guidance
+pub fn homing_step(g: &mut Game) -> bool {
+    todo!()
+}
+
+/// `horz_guidance_step` (2e50:0c30)
+pub fn horz_guidance_step(g: &mut Game) -> bool {
+    todo!()
+}
+
+/// `is_guidance_item` (2e50:0ec1)
+pub fn is_guidance_item(g: &mut Game, item: i16) -> bool {
+    todo!()
 }

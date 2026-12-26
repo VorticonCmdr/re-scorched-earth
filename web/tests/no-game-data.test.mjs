@@ -23,7 +23,7 @@ function runs() {
   return set;
 }
 /** Words that both have without copying: the title, a technical term, and names of C variables (cfg_talk_probability). */
-const names = (file, s) => file.endsWith('exe/addresses.rs') ? s.replace(/pub const \w+/g, '#') : s.replace(/Scorched Earth|floating point/g, '#');
+const names = (file, s) => file.endsWith('exe/addresses.rs') ? s.replace(/pub const \w+/g, '#') : s.replace(/Scorched Earth|floating point|\bCFG_\w+|\b[A-Z]+_[A-Z_]+(?=[ :,.])/g, '#');
 function found(set, file) {
   const s = names(file, readFileSync(file).toString('latin1'));
   const hits = [];

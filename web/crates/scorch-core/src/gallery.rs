@@ -6,7 +6,7 @@ use crate::exe::Exe;
 use crate::font::Glyph;
 use crate::platform::files::Files;
 use crate::platform::host::{Frame, Host, InputEvent};
-use crate::platform::vga::{HEIGHT, Vga, WIDTH};
+use crate::platform::vga::{Mode, Vga};
 use crate::ranges::{COLORS, Mountain, valid_files};
 
 const TEXT: u8 = 1;
@@ -74,8 +74,8 @@ pub fn draw(exe: &Exe, files: &Files, view: View) -> Frame {
         let base = usize::try_from(m.header.base).unwrap_or_default();
         let height = usize::try_from(m.header.height).unwrap_or_default();
         let cut = height.saturating_sub(LAND_LINES).min(base);
-        for (x, column) in (0..WIDTH.cast_signed()).zip(m.columns.iter().skip(view.left)) {
-            for (y, c) in (0..HEIGHT.cast_signed()).rev().zip(column.iter().skip(cut).take(LAND_LINES)) {
+        for (x, column) in (0..Mode::X360.width.cast_signed()).zip(m.columns.iter().skip(view.left)) {
+            for (y, c) in (0..Mode::X360.height.cast_signed()).rev().zip(column.iter().skip(cut).take(LAND_LINES)) {
                 vga.put_pixel(x, y, LAND + c);
             }
         }
@@ -89,7 +89,7 @@ impl View {
         let names = valid_files(exe, files);
         let last = names.len().saturating_sub(1);
         let width = names.get(self.mountain).and_then(|n| files.get(n)).and_then(Mountain::decode);
-        let end = width.map_or(0, |m| m.columns.len().saturating_sub(usize::from(WIDTH)));
+        let end = width.map_or(0, |m| m.columns.len().saturating_sub(usize::from(Mode::X360.width)));
         match scan {
             0x48 => *self = Self { mountain: self.mountain.saturating_sub(1), left: 0 },
             0x50 => *self = Self { mountain: (self.mountain + 1).min(last), left: 0 },
@@ -104,10 +104,12 @@ impl View {
 pub fn run(exe: &Exe, files: &Files, host: &mut impl Host) -> ! {
     let mut view = View::default();
     host.present(&draw(exe, files, view));
+    let mut time = 0;
     loop {
-        host.wait_us(1_000_000);
-        while let Some(InputEvent::Key { scan, pressed, .. }) = host.poll_input() {
-            if pressed {
+        time += 16_000_000;
+        host.sync(time);
+        while let Some(event) = host.poll_input(0) {
+            if let InputEvent::Key { scan, pressed: true, .. } = event {
                 view.key(exe, files, scan);
                 host.present(&draw(exe, files, view));
             }

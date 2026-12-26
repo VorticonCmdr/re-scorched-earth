@@ -1,8 +1,12 @@
 //! Mountains from the `.MTN` files (`ranges.cpp`, segment 3c44).
 
+#![expect(unused_variables, reason = "not ported yet")]
+
+use crate::exe::addresses::ranges as at;
 use crate::exe::addresses::ranges::G_MOUNTAIN_FILES;
 use crate::exe::{Exe, FarPtr, Value};
 use crate::platform::files::Files;
+use crate::state::Game;
 
 const HEADER: usize = 24;
 pub const COLORS: usize = 16;
@@ -90,6 +94,38 @@ pub fn valid_files<'a>(exe: &Exe, files: &'a Files) -> Vec<&'a str> {
         .collect()
 }
 
+// --- not ported yet ---
+
+pub struct State {
+    pub mountain_count: i16,
+    pub mountain_name: Vec<u8>,
+}
+
+impl State {
+    #[must_use]
+    pub fn new(exe: &'static Exe) -> Self {
+        Self { mountain_count: exe.get(&at::G_MOUNTAIN_COUNT), mountain_name: Vec::new() }
+    }
+}
+
+// class: CXXMethodDecl mountain_draw 3c44:0004 [('left', 'int'), ('bottom', 'int'), ('right', 'int'), ('top', 'int')] -> void
+
+// class: CXXMethodDecl mountain_set_file 3c44:056a [('name', 'char *')] -> void
+
+// class: CXXMethodDecl mountain_choose_random 3c44:05d6 [] -> void
+
+// class: CXXDestructorDecl mountain_destruct 3c44:061e [] -> void
+
+/// `mountain_find_file` (3c44:0676): the name of valid file n; with n = -1 it only counts them
+pub fn mountain_find_file(g: &mut Game, n: i16) -> Vec<u8> {
+    todo!()
+}
+
+/// `mountain_count` (3c44:07ec)
+pub fn mountain_count(g: &mut Game) -> i16 {
+    todo!()
+}
+
 #[cfg(test)]
 mod tests {
     use super::Mountain;
@@ -102,7 +138,7 @@ mod tests {
             f.extend(v.to_le_bytes());
         }
         f.extend([10, 20, 30, 3, 0, 0x21, 0xf3, 0, 0, 99]);
-        let m = Mountain::decode(&f).unwrap();
+        let m = Mountain::decode(&f).expect("a mountain");
         assert_eq!(m.columns, [vec![1, 2, 3], vec![]]);
         assert_eq!((m.palette, m.rest), (vec![[10, 20, 30]], 1));
         assert!(Mountain::decode(&f[..f.len() - 4]).is_none());

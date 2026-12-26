@@ -48,10 +48,10 @@ pub enum Work {
     DiscPoint,
     /// one call of `fread`; a scanned mountain has one for two pixels
     FileRead,
-    /// one call of `draw_text`, with the characters that it draws
-    Text {
-        characters: u32,
-    },
+    /// one call of `draw_text`
+    Text,
+    /// one character that it draws
+    Glyph,
 }
 
 impl Work {
@@ -74,7 +74,8 @@ impl Work {
             Self::DirtPixel => 2200,
             Self::DiscPoint => 2950,
             Self::FileRead => 7250,
-            Self::Text { characters } => each(11_660, 58_040, characters),
+            Self::Text => 11_660,
+            Self::Glyph => 58_040,
         }
     }
 }
@@ -104,6 +105,23 @@ impl Clock {
     #[must_use]
     pub const fn ticks(&self) -> u64 {
         self.nanoseconds * TIMER_CLOCK / (HALF_PERIOD * 1_000_000) / 2
+    }
+
+    /// Borland's `delay`, which expects a timer at its normal speed. With the game's fast one it waits for a sum of
+    /// counter value and time in which it takes each interrupt for 65,536 input clocks, so `delay(15)` is over
+    /// after less than a millisecond.
+    pub fn delay(&mut self, ms: u16) {
+        const FIRST: u64 = 0xffff - 327;
+        let clocks = self.nanoseconds * TIMER_CLOCK / 1_000_000;
+        let (passes, within) = (clocks / HALF_PERIOD, clocks % HALF_PERIOD);
+        let count = FIRST + 2 * (within / 1000);
+        let target = count + u64::from(ms) * 2386;
+        let (high, low) = (target >> 16, target & 0xffff);
+        let mut end = if high == 0 { clocks } else { (passes + high) * HALF_PERIOD };
+        if low > if high == 0 { count } else { FIRST } {
+            end = end.max((passes + high) * HALF_PERIOD + HALF_PERIOD.min(low.saturating_sub(FIRST) / 2 * 1000));
+        }
+        self.wait_until((end * 1_000_000).div_ceil(TIMER_CLOCK));
     }
 
     /// Ticks of the BIOS clock, 18.2 in a second.

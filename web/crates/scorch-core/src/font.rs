@@ -1,8 +1,14 @@
 //! The built-in font (`font.c`, segment 5589). The letters themselves are in `SCORCH.EXE`.
 
+use crate::dbgprintf::debug_printf;
+use crate::draw3d::draw_raised_box;
 use crate::exe::addresses::font;
 use crate::exe::{At, Exe, Text};
+use crate::initgfx::set_draw_color;
+use crate::platform::clock::Work;
+use crate::platform::num::index;
 use crate::platform::vga::Vga;
+use crate::state::Game;
 
 /// Lines of a character.
 pub const HEIGHT: i16 = 12;
@@ -190,6 +196,22 @@ impl<'a> Glyph<'a> {
         }
     }
 
+    /// The pixels that are set, line by line.
+    pub fn pixels(&self) -> impl Iterator<Item = (i16, i16)> + 'a {
+        let (cells, width) = (self.cells, i16::from(self.width));
+        let places = (0..HEIGHT).flat_map(move |row| (0..width).map(move |col| (col, row)));
+        places.zip(cells).filter(|(_, c)| **c != 0).map(|(place, _)| place)
+    }
+
+    /// `glyph_pixel` (5589:085c)
+    #[must_use]
+    pub fn pixel(&self, x: i16, y: i16) -> bool {
+        let width = i16::from(self.width);
+        (0..width).contains(&x)
+            && (0..HEIGHT).contains(&y)
+            && self.cells.get(index(width * y + x)).is_some_and(|c| *c != 0)
+    }
+
     /// The loop over the pixels that `draw_text` (5589:0684) has twice.
     pub fn draw(&self, vga: &mut Vga, x: i16, y: i16, color: u8) {
         let mut cells = self.cells.iter();
@@ -200,5 +222,137 @@ impl<'a> Glyph<'a> {
                 }
             }
         }
+    }
+}
+
+pub struct State {
+    pub mark_hotkeys: bool,
+    pub hotkey_color: i16,
+}
+
+impl State {
+    #[must_use]
+    pub fn new(exe: &'static Exe) -> Self {
+        Self { mark_hotkeys: exe.get(&font::G_MARK_HOTKEYS) != 0, hotkey_color: 0 }
+    }
+}
+
+/// `set_hotkey_color` (5589:0679)
+pub fn set_hotkey_color(g: &mut Game, color: i16) {
+    g.font.hotkey_color = color;
+}
+
+/// `draw_text` (5589:0684): text in the built-in font. ~ marks the hotkey, and @ draws the next character as a
+/// key.
+pub fn draw_text(g: &mut Game, x: i16, y: i16, text: &[u8]) {
+    if text.len() >= 128 {
+        debug_printf(g, g.exe.text(&font::LIT_00));
+    }
+    g.spend(Work::Text);
+    let mut color = g.gfxvars.draw_color;
+    let mut px = x;
+    let mut chars = text.iter().copied();
+    while let Some(c) = chars.next() {
+        match c {
+            b'~' => {
+                if g.gfxvars.draw_color == 152 && g.font.mark_hotkeys {
+                    color = g.font.hotkey_color;
+                }
+                continue;
+            }
+            b'@' => {
+                g.spend(Work::Glyph);
+                let glyph = Glyph::new(g.exe, chars.next().unwrap_or_default());
+                draw_raised_box(g, px, y - 2, 14, 14, g.gfxvars.color_panel);
+                let left = ((14 - i16::from(glyph.width)) >> 1) + px + 1;
+                glyph.pixels().for_each(|(col, row)| g.put_pixel(left + col, y + row, color));
+                px += 18;
+            }
+            _ => {
+                g.spend(Work::Glyph);
+                let glyph = Glyph::new(g.exe, c);
+                glyph.pixels().for_each(|(col, row)| g.put_pixel(px + col, y + row, color));
+                px += i16::from(glyph.width) + 1;
+            }
+        }
+        if px > g.gfxvars.screen_right - 10 {
+            return;
+        }
+        color = g.gfxvars.draw_color;
+    }
+}
+
+/// `smooth_big_pixel` (5589:08a1): fills one quarter of an empty double pixel that lies in a corner of the
+/// character
+fn smooth_big_pixel(g: &mut Game, px: i16, py: i16, glyph: &Glyph<'_>, x: i16, y: i16) {
+    let on = |dx: i16, dy: i16| glyph.pixel(x + dx, y + dy);
+    let side = [on(0, -1), on(1, 0), on(0, 1), on(-1, 0)];
+    if side.iter().filter(|s| **s).count() != 2 {
+        return;
+    }
+    let color = g.gfxvars.draw_color;
+    if side[0] && side[1] && !on(1, -1) {
+        g.put_pixel(px + 1, py, color);
+    } else if side[1] && side[2] && !on(1, 1) {
+        g.put_pixel(px + 1, py + 1, color);
+    } else if side[2] && side[3] && !on(-1, 1) {
+        g.put_pixel(px, py + 1, color);
+    } else if side[3] && side[0] && !on(-1, -1) {
+        g.put_pixel(px, py, color);
+    }
+}
+
+/// `font_has_char` (5589:0a1f)
+#[must_use]
+pub fn font_has_char(g: &Game, c: i16) -> bool {
+    u8::try_from(c).is_ok_and(|c| Glyph::new(g.exe, c).width > 0)
+}
+
+/// `draw_big_text` (5589:0a51): double size
+pub fn draw_big_text(g: &mut Game, x: i16, y: i16, s: &[u8]) {
+    let mut left = x;
+    for &c in s {
+        let glyph = Glyph::new(g.exe, c);
+        for row in 0..HEIGHT {
+            for col in 0..glyph.width.into() {
+                let (px, py) = (col * 2 + left, row * 2 + y);
+                if glyph.pixel(col, row) {
+                    for (dx, dy) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                        g.put_pixel(px + dx, py + dy, g.gfxvars.draw_color);
+                    }
+                } else {
+                    smooth_big_pixel(g, px, py, &glyph, col, row);
+                }
+            }
+        }
+        left += (i16::from(glyph.width) + 1) * 2;
+    }
+}
+
+/// `text_width` (5589:0b87)
+#[must_use]
+pub fn text_width(g: &Game, s: &[u8]) -> i16 {
+    s.iter().filter(|c| **c != b'~').map(|c| i16::from(Glyph::new(g.exe, *c).width) + 1).sum()
+}
+
+/// `walk_text_pixels` (5589:0bd4)
+pub fn walk_text_pixels(g: &mut Game, s: &[u8], mut plot: impl FnMut(&mut Game, i16, i16)) {
+    let mut px = 0;
+    for &c in s {
+        let glyph = Glyph::new(g.exe, c);
+        for (col, row) in glyph.pixels() {
+            plot(g, px + col, row);
+        }
+        px += i16::from(glyph.width) + 1;
+    }
+}
+
+/// `draw_title_text` (5589:0c6d)
+pub fn draw_title_text(g: &mut Game, x: i16, y: i16, s: &[u8]) {
+    let c = &g.gfxvars;
+    let colors = [c.color_black, c.color_shadow_edge, c.color_disabled, c.color_grey45, c.color_white];
+    for (d, color) in (0..).zip(colors) {
+        set_draw_color(g, color);
+        draw_big_text(g, x + d, y + d, s);
     }
 }
