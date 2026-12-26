@@ -24,17 +24,22 @@ extern int g_field_left;        /* 0xef42 */
 extern int g_field_right;        /* 0xef3c */
 extern int g_field_top;        /* 0xef40 */
 extern int g_field_bottom;        /* 0xef38 */
-extern int g_meteor_color;      /* 0xe560 */
-extern int g_meteor_phase;      /* 0xe55e */
 
 struct tail { int x, y; };
-extern struct tail g_meteor_tail[]; /* 0xe522: 15 positions */
 
 extern "C" int  random_below(...);     /* 0x2bf9:048b */
 extern void (*g_palette_set_entry)(...);     /* 0xef08 */
 extern void (*g_palette_upload)(...);  /* 0xeefc */
 extern "C" void memset(...);           /* 0:4d51 */
 void meteor_fly(int x1, int y1, int x2, int y2, int mx, int my);              /* 3581:00d4 */
+
+struct tail g_meteor_tail[15];          /* 0xe522: 15 positions */
+int g_meteor_phase;                     /* 0xe55e */
+int g_meteor_color;                     /* 0xe560 */
+int *g_meteor_pixels;                   /* 0xe562: dx, dy, colour */
+int g_meteor_pixel_count;               /* 0xe566 */
+int g_meteor_cx;                        /* 0xe568 */
+int g_meteor_cy;                        /* 0xe56a */
 
 meteor_strike()
 {
@@ -61,9 +66,7 @@ union fixed {                       /* 16.16 */
     long l;
     struct { unsigned lo; int hi; } p;
 };
-extern int  g_meteor_cx, g_meteor_cy;       /* 0xe568 */
-extern int  *g_meteor_pixels;       /* 0xe562: dx, dy, colour */
-extern int  g_meteor_pixel_count;   /* 0xe566 */
+
 extern int  cfg_sound;              /* 0xef46 */
 extern int  g_current_weapon;       /* 0xe344 */
 extern struct player { char _p[0xca]; } g_players[];    /* 0xd568 */
