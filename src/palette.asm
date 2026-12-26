@@ -4,7 +4,8 @@
 
         .MODEL  LARGE, C
         .DATA
-        EXTRN   g_palette_buffer:BYTE      ; 6862: 256 * 3 bytes
+        PUBLIC  g_palette_buffer
+g_palette_buffer DB     768 DUP (0)     ; 6862: 256 * 3 bytes
 
         .CODE
         PUBLIC  palette_read, palette_rotate, palette_buffer_set, palette_write
