@@ -32,7 +32,7 @@ use crate::vgacolor::set_vga_color;
 pub struct PlayerId(i16);
 
 impl PlayerId {
-    /// C: a null pointer in `g_current_player`, between the turns. As an index it stops the program.
+    /// C: a null pointer. `g.game.current_player` is nobody between turns. Using it as an index stops the program.
     pub const NOBODY: Self = Self(-1);
 
     #[must_use]

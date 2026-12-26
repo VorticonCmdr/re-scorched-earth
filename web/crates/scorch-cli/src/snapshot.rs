@@ -6,7 +6,7 @@
 //! controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
 //! dialog.drag_saved, firewall.debug_file, game.players, game.teams,
 //! keyboard.kb_hook, keyboard.kb_player_keys, mainmenu.icon_draw, plasma.plasma_texture,
-//! playersetup.setup_dialogs, rankings.rankings_dialogs, shield.shield_types (only the items), shop.max_cash, shop.max_interest, tankpanel.saved_area,
+//! rankings.rankings_close_time (see `TIME_ZONE`), playersetup.setup_dialogs, rankings.rankings_dialogs, shield.shield_types (only the items), shop.max_cash, shop.max_interest, tankpanel.saved_area,
 //! videomodes.video_modes
 //!
 //! Without a counterpart in Rust, because closures hold them there: all variables of drawtank.cpp and tankicon.cpp, and
@@ -60,6 +60,9 @@ const SHIELD_TYPES: usize = 0x616c;
 const CURRENT_SHIELD: usize = 0xe1de;
 const STATUS_AREAS: usize = 0x56ae;
 const PALETTE_BUFFER: usize = 0x6862;
+const RANKINGS_CLOSE_TIME: usize = 0xec40;
+/// `time` of Borland takes the clock of the computer for New York and adds these seconds in June; `Machine::time` does not.
+const TIME_ZONE: i32 = 4 * 3600;
 const RANDOM_LAND: usize = 0xd4be;
 const SCANNED_LAND: usize = 0xd4ce;
 const TERRAIN: usize = 0xd4dc;
@@ -788,7 +791,6 @@ variables! {
     0x6022 rankings.rankings_show_teams,
     0xec10 rankings.player_ranking,
     0xec24 rankings.team_ranking,
-    0xec40 rankings.rankings_close_time,
     0xec44 rankings.rankings_leader_color,
     0x60a6 reassign.type_width_known,
     0xec46 reassign.name_width,
@@ -885,6 +887,10 @@ variables! {
 }
 
 impl Snapshot {
+    fn rankings_close_time(&self) -> i32 {
+        i32::take(self.data(RANKINGS_CLOSE_TIME)) - TIME_ZONE
+    }
+
     /// An array on the heap; empty if the pointer is null
     fn array(&self, pointer: usize, length: i16) -> Table<i16> {
         self.pointer(pointer).map_or_else(Table::default, |p| {
@@ -1069,6 +1075,7 @@ impl Snapshot {
         g.game.teams = Table::from((0..10).map(|i| self.team(i)).collect::<Vec<_>>());
         g.game.current_shield = self.current_shield();
         g.play.status_areas = Table::from((0..11).map(|i| self.status_area(i)).collect::<Vec<_>>());
+        g.rankings.rankings_close_time = self.rankings_close_time();
         g.shop.max_cash = self.big(DGROUP + MAX_CASH);
         g.shop.max_interest = self.big(DGROUP + MAX_INTEREST);
         g.random.table = <[u16; 250]>::take(self.data(RANDOM_TABLE));

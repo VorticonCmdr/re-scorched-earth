@@ -46,6 +46,7 @@ calls! { g;
     "count_living_teams" () => player::count_living_teams(g);
     "is_enemy" (a: Player, b: Player) => player::is_enemy(g, a, b);
     "init_teams" () => teams::init_teams(g);
+    "configure_teams_dialog" () => teams::configure_teams_dialog(g);
     "teams_valid" () => teams::teams_valid(g);
     "count_team_members" () => teams::count_team_members(g);
     "team_set_name" (t: Team, name: Text) => teams::team_set_name(g, t, &name);

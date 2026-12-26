@@ -273,6 +273,14 @@ def let_run(s, name):
     seg, o = FN[name]; s.m.hooks[seg * 16 + o].clear()
 
 
+def ready(s, n=3):
+    """what the setup screens leave behind: `game` has skipped them"""
+    s.call("init_teams")
+    for i in range(n):
+        s.call("team_set_name", T(i), b"Team %d" % (i + 1))
+        kind = struct.unpack("<h", s.m.rd(DG + DATA["g_players"] + 0xCA * i + 0x22, 2))[0]; set_p(s, i, 0x24, kind - 1)
+
+
 def cash(s, i, amount):
     s.call("player_add_cash", P(i), L(-2000000000)); s.call("player_add_cash", P(i), L(amount))
 
@@ -455,34 +463,97 @@ def inventory_window(s):
         set_p(s, 0, 0xA2, 60, "<i"); typed(s, RIGHT, SPACE, ESC); s.call("inventory_panel", P(0), 0)
 
 
+def clicks(s, places, start=1500, step=400):
+    """The mouse goes to each place, and a button goes down and up again; returns the time after the last. The key at the
+    start: after `game` the first look for a key waits for one."""
+    change(s, cfg_mouse_rate=1.0, g_mouse_scale_x=1.0); typed(s, 0x10)
+    for i, (x, y, button) in enumerate(places):
+        t = start + step * i
+        s.mouse(t, 0, -400, -500); s.mouse(t + 20, 0, x, y); s.mouse(t + 40, button); s.mouse(t + 80, 0)
+    return start + step * len(places)
+
+
+@scene(start=game([1, 7, 3]))
+def shop_clicks(s):
+    """waits for dialog, drawicon, simround"""
+    human(s, 0, cfg_status_bar=1, cfg_arms=4, cfg_maxrounds=10, g_round=2); s.call("setup_items")
+    items = [(100, 45 + 20 * i) for i in (0, 3, 10, 20, 11, 11, 4, 1)]
+    for cash_now, button in ((60000, 1), (3000, 1), (400000, 2)):
+        cash(s, 0, cash_now)
+        places = items + [(207, 445), (207, 445), (100, 245), (207, 45), (100, 65), (190, 300)]
+        typed(s, 0x20, start=clicks(s, [(x, y, button) for x, y in places]) + 500); s.call("human_shopping", P(0), 0)
+
+
+def click_cells(s, button):
+    for i in range(48):
+        stock(s, 0, i, 7 if i < 30 else 0)
+    t = clicks(s, [(x, y, button) for y in (222, 237, 252, 290) for x in (95, 155, 265)])
+    typed(s, ESC, start=t + 500); s.call("inventory_panel", P(0), 0)
+
+
+@scene(start=game([1, 7, 3], until="fire_shot"))
+def inventory_descriptions(s):
+    """waits for itemdesc and for what inventory_clicks needs"""
+    human(s, 0, cfg_status_bar=1, cfg_play_mode=0, g_turn_active=1); click_cells(s, 2)
+
+
+@scene(start=game([1, 7, 3], until="fire_shot"))
+def inventory_clicks(s):
+    """waits for dialog, drawicon, play, shield, guidance, controlpanel"""
+    human(s, 0, cfg_status_bar=1, cfg_play_mode=0, g_turn_active=1)
+    click_cells(s, 1)
+    shields = [s.m.g("g_item_shield"), s.m.g("g_item_parachute"), s.m.g("g_item_battery")]
+    for i in range(1, 48):
+        stock(s, 0, i, 3 if i in shields else 0)
+    set_p(s, 0, 0xA2, 60, "<i"); t = clicks(s, [(x, 245, 1) for x in (130, 160, 190, 220)])
+    typed(s, ESC, start=t + 500); s.call("inventory_panel", P(0), 0)
+
+
+@scene(start=game([1, 7, 3]))
+def teams_dialog(s):
+    """waits for dialog, drawtank, tankicon"""
+    s.call("init_teams"); change(s, cfg_team_mode=1)
+    typed(s, 0x10, 2, 3, 3, 4, 2, 2, SPACE, 5, 2, ENTER, start=500, step=300); s.call("configure_teams_dialog")
+    t = clicks(s, [(x, y, b) for y in (233, 248, 262) for b in (1, 2) for x in (185, 205, 225, 240)])
+    typed(s, 2, 3, 3, SPACE, start=t + 500); s.call("configure_teams_dialog")
+
+
 @scene(start=game([1, 7, 3]))
 def rankings_screen(s):
     """waits for dialog, drawicon, sky, environment, screenwipe, computer"""
+    ready(s)
     let_run(s, "show_rankings")
     for n in range(8):
-        change(s, cfg_team_mode=n % 4, cfg_maxrounds=10, g_round=9 if n == 1 else 3, g_mass_kill=n == 2, cfg_computers_buy=n % 2)
+        change(s, cfg_team_mode=n % 4, cfg_maxrounds=10, g_round=9 if n == 1 else 3, g_mass_kill=n == 2, cfg_computers_buy=n % 2, g_leave_game=0)
         for i in range(3):
-            set_p(s, i, 0x30, i % 2); set_p(s, i, 0x22, 0 if n % 2 and i == 0 else i + 1); cash(s, i, 100 if n % 2 else 50000)
-        s.call("count_team_members"); typed(s, *([TAB, TAB, TAB, SPACE] if n % 4 else [SPACE]), 0x20) if n % 2 else None
+            set_p(s, i, 0x30, i % 2); set_p(s, i, 0x22, 0 if n % 2 and i == 0 else i + 1); cash(s, i, 100 if n % 4 == 1 else 50000)
+        s.call("count_team_members")
+        if n % 2:
+            typed(s, TAB, TAB, TAB, SPACE, start=1500)
+            typed(s, 0x20, start=4000)                   # "Done" in the shop
+        else:
+            s.key(1900, SPACE | 0x80)                    # nothing happens, but the oracle waits longer for the end
         s.call("show_rankings")
 
 
 @scene(start=game([1, 7, 3]))
 def final_screen(s):
     """waits for dialog, sky"""
+    ready(s)
     let_run(s, "show_rankings")
     for n in range(4):
         change(s, cfg_team_mode=n % 4, cfg_maxrounds=3, g_round=3, g_rankings_show_teams=0)
         for i in range(3):
             set_p(s, i, 0x30, i % 2)
         s.call("count_team_members")
-        typed(s, *([0x15, 0x31, 0x14, 0x19, 0x10] if n else [0x14, 0x31, 0x10])); s.call("show_rankings")
+        typed(s, *([0x15, 0x31, 0x14, 0x19, 0x10] if n else [0x14, 0x31, 0x10]), start=1500); s.call("show_rankings")
 
 
 def setup_scene(s, mode):
     change(s, cfg_play_mode=mode, cfg_maxplayers=2, cfg_team_mode=0, g_leave_game=0, g_setup_first_page=1, g_setup_last_page=1)
     keys = [0x1F, 2, 3, 4, 5, 6, 7] if mode == 1 else []
-    typed(s, 0x30, 0x18, 0x30, ENTER, *keys, 0x17, 0x17, 0x20, TAB, 0x21, ENTER, ENTER, 0x20); s.call("setup_players")
+    more = [0x1F, 8, 9, 10, 11, 0x1E, 0x2C] if mode == 1 else []             # `Done` waits for all six keys
+    typed(s, 0x30, 0x18, 0x30, ENTER, *keys, 0x17, 0x17, 0x20, TAB, 0x21, ENTER, *more, ENTER, 0x20); s.call("setup_players")
 
 
 @scene
@@ -500,5 +571,6 @@ def player_setup_keys(s):
 @scene(start=game([1, 7, 3], until="fire_shot"))
 def reassign(s):
     """waits for the same"""
+    ready(s)
     change(s, cfg_status_bar=1); turn_of(s, 1)
-    typed(s, 2, 0x17, 0x20, 3, TAB, 0x31, 0x2D, 0x2D, ENTER, 0x20, ESC, step=400); s.call("reassign_players_dialog")
+    typed(s, 2, 2, 0x17, 0x20, 3, TAB, 0x20, 4, 0x31, 0x2D, 0x2D, ENTER, 0x20, ESC, start=2500, step=600); s.call("reassign_players_dialog")
