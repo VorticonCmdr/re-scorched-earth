@@ -3,7 +3,13 @@
  *     BCC -c -ml -N -v dissolve.c      (-N on)
  */
 
-extern unsigned long g_lfsr_taps[];    /* 0xb28: XOR taps per LFSR bit-length */
+
+unsigned long g_lfsr_taps[33] = {       /* 0xb28: XOR taps per LFSR bit-length */
+    0, 0, 3, 6, 12, 20, 48, 96, 184, 272, 576, 1280, 3232, 6912, 13568, 24576, 46080L,
+    73728L, 132096L, 466944L, 589824L, 1310720L, 3145728L, 4194304L, 14155776L,
+    18874368L, 59244544L, 119537664L, 150994944L, 335544320L, 847249408L, 1207959552L,
+    2734686208L
+};
 
 /* dissolve_bit_width (265a:0005): number of bits needed to hold x. */
 unsigned dissolve_bit_width(x)
