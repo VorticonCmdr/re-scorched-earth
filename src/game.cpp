@@ -28,8 +28,6 @@ struct Weapon {                         /* 0x34 bytes */
     char _p1a[0x1a];
 };
 
-Player g_players[10];                   /* 0xd568 */
-Team   g_teams[10];                     /* 0xe1ec */
 
 extern char *g_msg_program;             /* 0x206c */
 extern char *g_msg_initializing;        /* 0x21f0 */
@@ -41,14 +39,11 @@ extern GraphicsMode g_video_modes[]; /* 0x6b66 */
 extern int  g_nofloat;                  /* 0x1c84 */
 extern void (*g_draw_shot_fn)(int x, int y);    /* 0x1c8a */
 extern int  g_color_count;              /* 0x6e2c */
-extern int  g_mountains_available;           /* 0xe1ea */
 extern int  g_use_mouse;                /* 0xef44 */
 extern int  g_control_panel_active;     /* 0x1c16 */
 extern int  g_shield_kind_count;        /* 0x61e4 */
 extern Shield g_shield_types[];         /* 0x616c */
 extern Weapon g_weapons[];              /* 0x11f6 */
-extern int  g_weapon_count;             /* 0xe4f0 */
-extern int  g_item_auto_defense;        /* 0xd562 */
 extern int  g_color_cursor, g_color_text, g_color_disabled, g_color_white,
             g_color_panel, g_color_grey45, g_color_black, g_color_light_edge,
             g_color_dark_edge, g_color_shadow_edge;     /* 0xef20.. */
@@ -61,44 +56,149 @@ extern int  g_field_left;               /* 0xef42 */
 extern int  (*g_get_pixel)(int x, int y);                       /* 0xeef8 */
 extern void (*g_put_pixel)(int x, int y, int color);            /* 0xeef4 */
 
-int  cfg_bios_keyboard = 0;             /* 0x502e */
-int  cfg_maxplayers = 2;                /* 0x50d4 */
-int  g_turn_active = 0;                 /* 0x50d6 */
-int  g_is_cavern = 0;                   /* 0x50d8 */
+extern int cfg_bios_keyboard;            /* 0x502e */
+
+int cfg_maxplayers = 2;                 /* 0x50d4 */
+int g_turn_active = 0;                  /* 0x50d6 */
+int g_is_cavern = 0;                    /* 0x50d8 */
 double g_explosion_scale = 1.0;         /* 0x50da */
-int  g_in_round = 0;                    /* 0x50e2 */
-int  cfg_team_mode = 0;                 /* 0x50ea */
-int  g_dirt_settling = 0;                        /* 0x50ec */
-int  cfg_fast_computers = 0;            /* 0x50ee */
-int  g_fast_mode = 0;                   /* 0x50f0 */
-int  g_mayhem = 0;                      /* 0x50f2 */
-int  g_unused_50f4 = 0;                 /* 0x50f4 */
-int  g_leave_game = 0;                  /* 0x50f6 */
-int  g_traces_on_screen = 0;            /* 0x50f8 */
-char *g_blast_texture = 0;             /* 0x5104 */
-int  g_auto_defense_panel = 0;          /* 0x5108 */
-int  cfg_lowmem = 0;                    /* 0x510a */
-int  cfg_sky = 0;                       /* 0x5110 */
-int  cfg_explosion_scale = 0;           /* 0x5112 */
-int  cfg_maxrounds = 10;                /* 0x5160 */
+int g_in_round = 0;                     /* 0x50e2 */
+long g_start_health = 100;              /* 0x50e4 */
+int g_team_count = 0;                   /* 0x50e8 */
+int cfg_team_mode = 0;                  /* 0x50ea */
+int g_dirt_settling = 0;                /* 0x50ec */
+int cfg_fast_computers = 1;             /* 0x50ee */
+int g_fast_mode = 0;                    /* 0x50f0 */
+int g_mayhem = 0;                       /* 0x50f2 */
+int g_unused_50f4 = 1;                  /* 0x50f4 */
+int g_leave_game = 0;                   /* 0x50f6 */
+int g_traces_on_screen = 0;             /* 0x50f8 */
+int cfg_changing_wind = 0;              /* 0x50fa */
+int cfg_extra_dirt = 0;                 /* 0x50fc */
+int cfg_useless_items = 0;              /* 0x50fe */
+int g_unused_5100 = 1;                  /* 0x5100 */
+int g_unused_5102 = 0;                  /* 0x5102: no reference */
+char *g_blast_texture = 0;              /* 0x5104 */
+int g_auto_defense_panel = 0;           /* 0x5108 */
+int cfg_lowmem = 0;                     /* 0x510a */
+int g_unused_510c = 1;                  /* 0x510c: no reference */
+int g_walls_wrap = 0;                   /* 0x510e */
+int cfg_sky = 0;                        /* 0x5110 */
+int cfg_explosion_scale = 0;            /* 0x5112 */
+int cfg_damage_tanks_on_impact = 0;     /* 0x5114 */
+int cfg_falling_delay = 20;             /* 0x5116 */
+int cfg_talking_tanks = 0;              /* 0x5118 */
+int cfg_talk_probability = 100;         /* 0x511a */
+int cfg_talk_delay = 30;                /* 0x511c */
+int g_unused_511e = 0;                  /* 0x511e: no reference */
+int g_unused_5120 = 0;                  /* 0x5120: no reference */
+int g_unused_5122 = 0;                  /* 0x5122: no reference */
+int g_unused_5124 = 0;                  /* 0x5124: no reference */
+int g_unused_5126 = 0;                  /* 0x5126: no reference */
+int g_unused_5128 = 0;                  /* 0x5128: no reference */
+double cfg_gravity = 0.2;               /* 0x512a */
+double cfg_mtn_percent = 0.2;           /* 0x5132 */
+int cfg_tunnelling = 1;                 /* 0x513a */
+int cfg_hostile_environment = 1;        /* 0x513c */
+int cfg_edges_extend = 75;              /* 0x513e */
+int cfg_fire_delay = 100;               /* 0x5140 */
+int cfg_status_bar = 0;                 /* 0x5142 */
+int g_second_text_row = 0;              /* 0x5144 */
+int cfg_fly_sound = 0;                  /* 0x5146 */
+int cfg_scoring = 1;                    /* 0x5148 */
+int cfg_free_market = 0;                /* 0x514a */
+int g_dirt_settle_defer = 0;            /* 0x514c */
+int g_invisible_shots = 0;              /* 0x514e */
+int cfg_random_land = 0;                /* 0x5150 */
+int g_unused_5152 = 15;                 /* 0x5152: no reference */
+int g_wall_type = 0;                    /* 0x5154 */
+int cfg_elastic = 0;                    /* 0x5156 */
+int cfg_suspend_dirt_inv = 100;         /* 0x5158 */
+int g_wind = 0;                         /* 0x515a */
+int cfg_max_wind = 200;                 /* 0x515c */
+int cfg_computers_buy = 1;              /* 0x515e */
+int cfg_maxrounds = 10;                 /* 0x5160 */
+int cfg_falling_tanks = 1;              /* 0x5162 */
+int g_fall_damage_per_step = 2;         /* 0x5164 */
+int g_unused_5166 = 0;                  /* 0x5166: no reference */
+int cfg_trace = 0;                      /* 0x5168 */
 long cfg_initial_cash = 0;              /* 0x516a */
+int cfg_land1 = 20;                     /* 0x516e */
+int cfg_land2 = 20;                     /* 0x5170 */
+int cfg_flatland = 0;                   /* 0x5172 */
+int g_dirt_min_x = 1000;                /* 0x5174 */
+int g_dirt_max_x = 0;                   /* 0x5176 */
+double g_air_drag = 1.0;                /* 0x5178 */
+int cfg_air_viscosity = 0;              /* 0x5180 */
 Player *g_current_player = 0;           /* 0x5182 */
-int  cfg_play_mode = 0;                 /* 0x5188 */
-int  g_registered = 0;                  /* 0x5198 */
-int  cfg_play_order = 0;                /* 0x519c */
-int  g_can_reassign = 0;                /* 0x519e */
-int  g_game_running = 0;                        /* 0x51a0 */
-int  cfg_bomb_icon = 0;                 /* 0x51a2 */
-int  g_last_first_player = -1;          /* 0x51a4 */
-int  g_plasma_radius = -1;              /* 0x51a6 */
-int  g_in_key_hook = 0;                 /* 0x51a8 */
+int g_heat_range = 40;                  /* 0x5186 */
+int cfg_play_mode = 0;                  /* 0x5188 */
+int cfg_arms = 4;                       /* 0x518a */
+int g_max_arms = 4;                     /* 0x518c */
+int g_status_y = 5;                     /* 0x518e */
+double cfg_interest_rate = 0.05;        /* 0x5190 */
+int g_registered = 0;                   /* 0x5198 */
+unsigned _stklen = 10240;               /* 0x519a */
+int cfg_play_order = 0;                 /* 0x519c */
+int g_can_reassign = 0;                 /* 0x519e */
+int g_game_running = 0;                 /* 0x51a0 */
+int cfg_bomb_icon = 1;                  /* 0x51a2 */
+int g_last_first_player = -1;           /* 0x51a4 */
+int g_plasma_radius = -1;               /* 0x51a6 */
+int g_in_key_hook = 0;                  /* 0x51a8 */
+int g_item_smoke_tracer;                /* 0xd546 */
+int g_item_no_guidance;                 /* 0xd548 */
+int g_item_heat_guidance;               /* 0xd54a */
+int g_item_bal_guidance;                /* 0xd54c */
+int g_item_horz_guidance;               /* 0xd54e */
+int g_item_vert_guidance;               /* 0xd550 */
+int g_item_lazy_boy;                    /* 0xd552 */
+int g_item_parachute;                   /* 0xd554 */
+int g_item_battery;                     /* 0xd556 */
+int g_item_mag_deflector;               /* 0xd558 */
+int g_item_shield;                      /* 0xd55a */
+int g_item_force_shield;                /* 0xd55c */
+int g_item_heavy_shield;                /* 0xd55e */
+int g_item_super_mag;                   /* 0xd560 */
+int g_item_auto_defense;                /* 0xd562 */
+int g_item_fuel_tank;                   /* 0xd564 */
+int g_item_contact_trigger;             /* 0xd566 */
+Player g_players[10];                   /* 0xd568 */
+int g_dirt_red;                         /* 0xdd4c */
+int g_dirt_green;                       /* 0xdd4e */
+int g_dirt_blue;                        /* 0xdd50 */
+int g_shot_deflected;                   /* 0xdd52 */
+Player *g_deflecting_player;            /* 0xdd54 */
+Player *g_dying_tank;                   /* 0xdd58 */
+int g_tanks_settling;                   /* 0xdd5c */
+unsigned char g_shadow_palette[256][3]; /* 0xdd5e */
+char g_text_buffer[256];                /* 0xe05e */
+char g_text_buffer2[128];               /* 0xe15e */
 Shield *g_current_shield;               /* 0xe1de */
-int  g_mass_kill;                       /* 0xe1e2 */
-int  g_living_players;                  /* 0xe340 */
-int  g_round;                           /* 0xe342 */
-int  g_first_turn_slot;                 /* 0xe4f4 */
+int g_mass_kill;                        /* 0xe1e2 */
+Player *g_hit_player;                   /* 0xe1e4 */
+int g_hit_was_shield;                   /* 0xe1e8 */
+int g_mountains_available;              /* 0xe1ea */
+Team g_teams[10];                       /* 0xe1ec */
+char g_player_keys[10][12];             /* 0xe2c8 */
+int g_living_players;                   /* 0xe340 */
+int g_round;                            /* 0xe342 */
+int g_current_weapon;                   /* 0xe344 */
+int g_impact_x;                         /* 0xe346 */
+int g_impact_y;                         /* 0xe348 */
+int g_shot_drawn_x[100];                /* 0xe34a */
+int g_shot_drawn_y[100];                /* 0xe412 */
+int g_projectile_index;                 /* 0xe4da */
+double g_shot_vx;                       /* 0xe4dc */
+double g_shot_vy;                       /* 0xe4e4 */
+int g_shot_trace_color;                 /* 0xe4ec */
+int g_guidance_in_use;                  /* 0xe4ee */
+int g_weapon_count;                     /* 0xe4f0 */
+int g_accessory_count;                  /* 0xe4f2 */
+int g_first_turn_slot;                  /* 0xe4f4 */
 Player *g_player_order[10];             /* 0xe4f6 */
-int  g_blast_texture_width, g_blast_texture_height;   /* 0xe51e */
+int g_blast_texture_width;              /* 0xe51e */
+int g_blast_texture_height;             /* 0xe520 */
 
 extern void run_first_shopping();                               /* 0x0dbc:0306 */
 extern void computer_turn();                                    /* 0x11b5:0003 */
