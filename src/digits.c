@@ -8,9 +8,10 @@
  * wrappers add a leading minus sign and expose a static result buffer.
  */
 
-extern int        g_digit_depth;    /* 0xeef2 */
-extern char far  *g_digit_chars;    /* 0x6e16: "0123456789" */
-extern char       g_number_buf[];   /* 0xeea2: result text, e.g. "12,345" */
+
+char *g_digit_chars = "0123456789";     /* 0x6e16: "0123456789" */
+char g_number_buf[80];                  /* 0xeea2: result text, e.g. "12,345" */
+int g_digit_depth;                      /* 0xeef2 */
 
 /* write_digits_commas (4e50:000c): write value into buf, return the new end. */
 char far *write_digits_commas(buf, value)
