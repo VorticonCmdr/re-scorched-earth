@@ -68,9 +68,6 @@ struct cp_win {
 };
 
 extern int g_auto_defense_panel;      /* 0x5108: 1 in the Auto Defense panel       */
-extern int g_guidance_count;   /* 0x1be4: first guidance item group index   */
-extern int g_guidance_widoff[];/* 0x1be6: slider stops: x of each, then a flag for each */
-extern int g_shield_widoff[];/* 0x1bfe: the same for the shields */
 
 extern struct player far *g_current_player;  /* 0x5182 */
 extern struct shield far *g_current_shield;  /* 0xe1de */
@@ -88,9 +85,6 @@ extern void pointer_hide();     /* 44e7:01c5 */
 extern void pointer_show();  /* 44e7:0147 */
 extern void status_draw_trigger(); /* 3713:0229: (player) */
 
-extern int  g_wid_trigger;         /* 0xce42: items[] index of the trigger widget   */
-extern int  g_wid_guidance;        /* 0xce3c: items[] index of the guidance widget  */
-extern int  g_wid_shield;          /* 0xce3e: items[] index of the shield widget    */
 extern struct shield g_shield_types[];  /* 0x616c: shield table, stride 0x10             */
 extern void player_set_guidance();        /* 2a16:14e9: (player, group) */
 extern void status_draw_shield();  /* 3713:0000: (player) */
@@ -104,27 +98,38 @@ extern void dialog_restore_background();            /* 3f19:033b: (dlg) */
 extern void slider_animate_knob();    /* 3f19:3fb1: (x2, x1, y) */
 extern void draw_all_tanks();         /* 3912:0465 */
 extern void tank_move_panel(); /* 2667:0004 */
-extern int  g_control_panel_active;/* 0x1c16 */
 extern struct shield far *g_shield_ptrs[];  /* 0x61cc */
 
-extern struct cp_win far *g_panel_win;  /* 0xce4c: the open control-panel window */
-extern int  g_control_panel_drawn;         /* 0x1c18: non-zero while the bar animates   */
 extern int  g_color_panel;         /* 0xef28 */
 extern int  g_color_text;          /* 0xef22 */
 extern int  g_color_disabled;           /* 0xef24 */
-extern int  g_wid_parachute;       /* 0xce46: items[] index of the parachute widget */
-extern int  g_wid_pchute_icon;     /* 0xce44: items[] index of the parachute icon   */
 extern void set_draw_color();      /* 3ea1:028f */
 extern void draw_text();           /* 4589:0684: (x, y, far string) */
 extern void draw_small_icon();      /* 1f71:0210: (x, y, size, bitmap) */
 extern void status_draw_parachute(); /* 3713:032e: (player) */
-extern char      g_pchute_fmt[];   /* 0x1c56: near format string (passed as ds:off) */
 extern int  sprintf();
 extern char      g_text_buffer[];     /* 0xe05e: formatted-text buffer */
 extern char far *g_msg_deployed;    /* 0x221c */
 extern char far *g_msg_passive;   /* 0x2220 */
 extern int       g_draw_color;    /* 0x6e2a: parachute glyph */
 extern void (*g_fill_rect)();      /* 0xef14: (x1,y1,x2,y2,colour) far-ptr */
+
+int g_guidance_count = 5;               /* 0x1be4: first guidance item group index   */
+int g_guidance_widoff[12] = { 20, 50, 78, 106, 134, 162, 1, 0 }; /* 0x1be6: slider stops: x of each, then a flag for each */
+int g_shield_widoff[12] = { 20, 50, 78, 106, 134, 162, 1, 0 }; /* 0x1bfe: the same for the shields */
+int g_control_panel_active = 0;         /* 0x1c16 */
+int g_control_panel_drawn = 0;          /* 0x1c18: non-zero while the bar animates   */
+int g_panel_geom_dirty = 1;             /* 0x1c1a */
+int g_wid_shield_btn;                   /* 0xce3a */
+int g_wid_guidance;                     /* 0xce3c: items[] index of the guidance widget  */
+int g_wid_shield;                       /* 0xce3e: items[] index of the shield widget    */
+int g_wid_x40;                          /* 0xce40 */
+int g_wid_trigger;                      /* 0xce42: items[] index of the trigger widget   */
+int g_wid_pchute_icon;                  /* 0xce44: items[] index of the parachute icon   */
+int g_wid_parachute;                    /* 0xce46: items[] index of the parachute widget */
+int g_wid_x48;                          /* 0xce48 */
+int g_wid_x4a;                          /* 0xce4a */
+struct cp_win *g_panel_win;             /* 0xce4c: the open control-panel window */
 
 /* panel_guidance_enabled (27a8:000d): widget callback -- 1 if the player owns
  * any guidance item; always 0 in the Auto Defense panel. */
@@ -227,8 +232,6 @@ extern void (*g_hline)();     /* 0xef0c */
 extern void draw_sunken_frame();          /* 3dab:0180 */
 extern void draw_item_icon();     /* 1f71:00c7 */
 extern int  g_unused_5100;                /* 0x5100 */
-extern char g_buf1c1c[], g_buf1c1f[], g_buf1c22[], g_buf1c25[];
-extern int  g_wid_x40, g_wid_x4a, g_wid_x48;  /* 0xce40/0xce4a/0xce48 */
 extern char far *g_msg_none;       /* 0x2284 */
 
 /* control_panel_draw (27a8:023e): the panel's on_draw callback -- three
@@ -262,12 +265,12 @@ struct cp_win far *win;
         set_draw_color(g_color_text);
         draw_text(win->items[g_wid_x40]->f50 + win->x,
                   win->y + win->items[g_wid_x40]->f4a,
-                  g_buf1c1c, g_current_player->health);
+                  "%d", g_current_player->health);
         if (g_current_player->inv[g_item_battery] == 0)
             set_draw_color(g_color_disabled);
         draw_text(win->items[g_wid_x4a]->f50 + win->x,
                   win->y + win->items[g_wid_x4a]->f4a,
-                  g_buf1c1f, g_current_player->inv[g_item_battery]);
+                  "%d", g_current_player->inv[g_item_battery]);
     }
     if (g_unused_5100 != 0) {
         if (win->items[g_wid_pchute_icon]->f2 != 0)
@@ -284,7 +287,7 @@ struct cp_win far *win;
         set_draw_color(g_color_disabled);
     draw_text(win->items[g_wid_x48]->f4c + win->x,
               win->y + win->items[g_wid_x48]->f4a,
-              g_buf1c22, player_fuel(g_current_player));
+              "%d", player_fuel(g_current_player));
     panel_update_guidance_stops();
     if (panel_guidance_enabled)
         set_draw_color(g_color_text);
@@ -294,7 +297,7 @@ struct cp_win far *win;
     for (i = 1; i <= g_guidance_count; i++) {
         if (g_guidance_widoff[g_guidance_count + i + 1] == 0)
             continue;
-        sprintf(g_text_buffer, g_buf1c25,
+        sprintf(g_text_buffer, "%2d",
                 g_current_player->inv[g_item_no_guidance + i]);
         draw_text(g_guidance_widoff[i] + g_panel_win->x - 0x11,
                   g_panel_win->y + 0x67, g_text_buffer);
@@ -375,17 +378,10 @@ int which;
 }
 
 /* --- tank_control_panel (27a8:0930) externs --- */
-extern int  g_panel_geom_dirty;    /* 0x1c1a */
 extern int  g_shield_kind_count;        /* 0x61e4 */
 extern char far *g_msg_none;       /* 0x2284 */
-extern int  g_wid_x40;             /* 0xce40 */
-extern int  g_wid_x48;             /* 0xce48 */
-extern int  g_wid_x4a;             /* 0xce4a */
-extern int  g_wid_shield_btn;      /* 0xce3a */
 extern char far *g_msg_auto_defense_system, *g_msg_remaining_power, *g_msg_batteries, *g_msg_parachutes_button, *g_msg_triggers_button,
                *g_msg_guidance_button, *g_msg_passive, *g_msg_energy_left, *g_msg_fuel_remaining;
-extern char g_buf1c29[], g_buf1c2c[], g_buf1c33[], g_buf1c35[],
-            g_buf1c3c[], g_buf1c3f[], g_buf1c42[];
 extern int  text_width();          /* 4589:0b87 */
 extern void set_vga_color();      /* 456b:0005 */
 extern struct cp_win far *dialog_create();  /* 3f19:00e2 */
@@ -441,20 +437,20 @@ void tank_control_panel()
         g_wid_x4a = dialog_add_action_label(win, 6, 0x13, g_msg_batteries,
                                   panel_battery_enabled, 1, control_panel_action);
         win->items[g_wid_x4a]->f50 += 5;
-        win->items[g_wid_x4a]->f4c += text_width(g_buf1c29) + 0xa;
+        win->items[g_wid_x4a]->f4c += text_width("99") + 0xa;
     }
-    sprintf(g_text_buffer, g_buf1c2c, g_msg_parachutes_button,
+    sprintf(g_text_buffer, "%s: %d", g_msg_parachutes_button,
             g_current_player->inv[g_item_parachute]);
     g_wid_parachute = dialog_add_action_label(win, 6, 0x22, g_text_buffer,
                                     panel_parachute_enabled, 2, control_panel_action);
     win->items[g_wid_parachute]->f50 += 5;
-    win->items[g_wid_parachute]->f4c += text_width(g_buf1c33) * 2
+    win->items[g_wid_parachute]->f4c += text_width("(") * 2
                                         + text_width(g_msg_passive) + 5;
-    sprintf(g_text_buffer, g_buf1c35, g_msg_triggers_button,
+    sprintf(g_text_buffer, "%s: %d", g_msg_triggers_button,
             g_current_player->inv[g_item_contact_trigger]);
     g_wid_trigger = dialog_add_checkbox(win, 0x5f, 0x59, g_text_buffer,
                                   panel_trigger_enabled, g_current_player->f2a);
-    sprintf(g_text_buffer, g_buf1c3c, g_current_player->f2c);
+    sprintf(g_text_buffer, "%d", g_current_player->f2c);
     g_wid_pchute_icon = dialog_add_text_field(win, 0xb5, 0x22, 0, 0,
                                     panel_threshold_enabled, g_text_buffer,
                                     key_is_digit, 3);
@@ -466,14 +462,14 @@ void tank_control_panel()
                                    g_msg_guidance_button);
     win->items[g_wid_guidance]->f4a -= 0x11;
     g_wid_shield = dialog_add_slider(win, g_shield_kind_count + 1, g_shield_widoff, 0x4c,
-                                 dialog_ok, g_current_shield->id, g_buf1c3f);
+                                 dialog_ok, g_current_shield->id, "~s");
     win->items[g_wid_shield]->f4a -= 0x11;
     g_wid_shield_btn = dialog_add_action_label(win, 6, 0x30, g_msg_energy_left,
                                      panel_shield_can_engage, 4, control_panel_action);
     g_wid_x48 = dialog_add_action_label(win, 6, 0x7f, g_msg_fuel_remaining,
                               panel_fuel_enabled, 3, control_panel_action);
     win->items[g_wid_x48]->f50 += 5;
-    win->items[g_wid_x48]->f4c += text_width(g_buf1c42) + 0xa;
+    win->items[g_wid_x48]->f4c += text_width("1000") + 0xa;
     dialog_fit_size(win, 0xa);
     if (g_auto_defense_panel != 0) {
         dialog_center_widget(win, label1);
@@ -510,9 +506,7 @@ void toggle_contact_trigger()
 
 /* --- control_panel_draw_shields (27a8:0eb7) externs --- */
 extern void assert_failed();        /* 2d0b:00da: (file, long line) */
-extern char g_cp_assert_file[];     /* 0x1c47: __FILE__ string (ds:off)      */
 extern char far *g_msg_none;    /* 0x2284: multi-line shield-name string */
-extern char g_fmt_shieldcount[];    /* 0x1c52: near "%d"-style count format  */
 extern int  g_shield_kind_count;    /* 0x61e4: highest shield kind (5)       */
 extern int  player_shield_percent();/* 2a16:121f: (player) -> energy percent */
 
@@ -528,7 +522,7 @@ void control_panel_draw_shields()
     if (g_control_panel_drawn)              /* assert() macro: empty true arm */
         ;
     else
-        assert_failed(g_cp_assert_file, 360L);
+        assert_failed("extras.cpp", 360L);
     if (g_current_player->f96 > 0)
         active = g_current_player->fc6;
     else
@@ -549,7 +543,7 @@ void control_panel_draw_shields()
             set_draw_color(0xa0);
         else
             set_draw_color(g_color_text);
-        sprintf(g_text_buffer, g_fmt_shieldcount,
+        sprintf(g_text_buffer, "%2d",
                 g_current_player->inv[g_shield_types[i].fe]);
         draw_text(g_shield_widoff[i] + g_panel_win->x - 0x11,
                   g_panel_win->y + 0x3e, g_text_buffer);
@@ -621,7 +615,7 @@ register int toggle;
             set_draw_color(g_color_disabled);
         else
             set_draw_color(g_color_text);
-        sprintf(g_text_buffer, g_pchute_fmt,
+        sprintf(g_text_buffer, "(%s)",
                 g_current_player->f28 != 0 ? g_msg_deployed : g_msg_passive);
         draw_text(g_panel_win->items[g_wid_parachute]->f50 + g_panel_win->x,
                   g_panel_win->y + g_panel_win->items[g_wid_parachute]->f4a, g_text_buffer);
@@ -642,11 +636,8 @@ register int toggle;
 /* --- use_battery (27a8:13dd) externs --- */
 extern void player_damage();        /* 2a16:0fe8: (player, amount, flag)      */
 extern void status_draw_battery();   /* 3713:036b: (player)                    */
-extern char g_fmt_health[];         /* 0x1c5b */
-extern char g_fmt_power[];          /* 0x1c5e */
-extern char g_fmt_battery[];        /* 0x1c62 */
-extern int  g_status_max_power_x;      /* 0xe9ea */
-extern int  g_status_battery_num_x;      /* 0xe9ec */
+
+extern int  g_status2_x[];               /* 0xe9e8: columns of the second line */
 extern int  g_status_y;             /* 0x518e */
 
 /* use_battery (27a8:13dd): with use set, spend one battery for 10 health (beep
@@ -676,16 +667,16 @@ int use;
             set_draw_color(g_color_text);
             draw_text(g_panel_win->items[g_wid_x40]->f50 + g_panel_win->x,
                       g_panel_win->y + g_panel_win->items[g_wid_x40]->f4a,
-                      g_fmt_health, g_current_player->health);
+                      "%d", g_current_player->health);
         }
         if (g_auto_defense_panel == 0 && cfg_status_bar != 0) {
             pointer_hide();
-            (*g_fill_rect)(g_status_max_power_x, g_status_y + 0x0c,
-                           g_status_battery_num_x - 1, g_status_y + 0x17,
+            (*g_fill_rect)(g_status2_x[1], g_status_y + 0x0c,
+                           g_status2_x[2] - 1, g_status_y + 0x17,
                            g_color_panel);
             set_draw_color(g_color_text);
-            sprintf(g_text_buffer, g_fmt_power, g_current_player->health * 10);
-            draw_text(g_status_max_power_x, g_status_y + 0x0c, g_text_buffer);
+            sprintf(g_text_buffer, "%4d", g_current_player->health * 10);
+            draw_text(g_status2_x[1], g_status_y + 0x0c, g_text_buffer);
             status_draw_battery(g_current_player);
             pointer_show();
         }
@@ -700,7 +691,7 @@ int use;
                        ? g_color_text : g_color_disabled);
         draw_text(g_panel_win->items[g_wid_x4a]->f50 + g_panel_win->x,
                   g_panel_win->y + g_panel_win->items[g_wid_x4a]->f4a,
-                  g_fmt_battery, g_current_player->inv[g_item_battery]);
+                  "%d", g_current_player->inv[g_item_battery]);
         dialog_update_enabled(g_panel_win);
     }
     pointer_show();
