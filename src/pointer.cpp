@@ -20,8 +20,8 @@ extern int  g_color_panel;              /* 0xef28 */
 int  g_pointer_on = 0;                  /* 0x7030 */
 int  g_pointer_show_count = 0;          /* 0x7032: drawn while > 0 */
 int  g_pointer_shape_id = -1;           /* 0x7034 */
-int  g_pointer_x = 0;                   /* 0x7036 */
-int  g_pointer_y = 0;                   /* 0x7038 */
+int  g_pointer_x = 180;                   /* 0x7036 */
+int  g_pointer_y = 240;                   /* 0x7038 */
 struct shape_pixel g_pointer_arrow[28] = {      /* 0x703a */
     { 0, 0, g_color_white },
     { 0, 1, g_color_white },
