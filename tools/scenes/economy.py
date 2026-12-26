@@ -15,13 +15,13 @@ def big(s, name, who):
     m.call(name, "II", (NEW >> 4) << 16, far_ptr(DATA["g_players"] + 0xCA * who if isinstance(who, P) else DATA["g_teams"] + 0x16 * who))
     ptr = lambda a: (lambda o, g: g * 16 + o)(*struct.unpack("<HH", m.rd(a, 4)))
     record = ptr(NEW); n = struct.unpack("<H", m.rd(record + 4, 2))[0]
-    s.line("big %s %s%d = %s" % (name, "p" if isinstance(who, P) else "t", who, m.rd(ptr(record), 2 * n).hex()))
+    s.line("big %s %s%d = %s" % (name, "p" if isinstance(who, P) else "m", who, m.rd(ptr(record), 2 * n).hex()))
 
 
 def text(s, name, *a):
     """a function that returns a text"""
     m = s.m; r = m.call(name, "Ih", far_ptr(DATA["g_players"] + 0xCA * a[0]), a[1])
-    s.line("text %s p%d %d = $%s" % (name, *a, m.cstr(r[1] * 16 + r[0]).hex()))
+    s.line("type_name %s p%d %d = $%s" % (name, *a, m.cstr(r[1] * 16 + r[0]).hex()))
 
 
 def put(s, name, data):

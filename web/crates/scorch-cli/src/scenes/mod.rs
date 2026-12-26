@@ -101,7 +101,7 @@ fn arg(word: &str) -> Res<Arg> {
     Ok(match word.split_at(1) {
         ("$", hex) => Arg::Text(bytes(hex)?),
         ("p", number) => Arg::Player(PlayerId::new(number.parse()?)),
-        ("t", number) => Arg::Team(TeamId::new(number.parse()?)),
+        ("m", number) => Arg::Team(TeamId::new(number.parse()?)),
         ("l", number) => Arg::Long(number.parse()?),
         ("d", hex) => Arg::Double(f64::from_bits(u64::from_str_radix(hex, 16)?)),
         _ => Arg::Int(word.parse()?),
@@ -178,8 +178,10 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                     return differs(&format!("time {spent}"));
                 }
             }
-            _ => {
-                if let Some(what) = economy::check(g, &words, right)? {
+            [] => {}
+            [name, ..] => {
+                let check = if economy::CHECKS.contains(name) { economy::check } else { base::check };
+                if let Some(what) = check(g, &words, right)? {
                     return differs(&what);
                 }
             }

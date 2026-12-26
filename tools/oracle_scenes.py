@@ -144,7 +144,7 @@ class Scene:
             elif isinstance(x, P):
                 val.append(far_ptr(DATA["g_players"] + 0xCA * int(x))); fmt += "I"; out.append("p%d" % x)
             elif isinstance(x, T):
-                val.append(far_ptr(DATA["g_teams"] + 0x16 * int(x))); fmt += "I"; out.append("t%d" % x)
+                val.append(far_ptr(DATA["g_teams"] + 0x16 * int(x))); fmt += "I"; out.append("m%d" % x)
             elif isinstance(x, L):
                 val.append(int(x)); fmt += "i"; out.append("l%d" % x)
             elif isinstance(x, D):

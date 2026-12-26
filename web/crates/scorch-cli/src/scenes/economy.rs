@@ -1,6 +1,6 @@
 //! Functions of `tools/scenes/economy.py`.
 
-use super::{Arg, Res, arg, base, bytes, calls};
+use super::{Arg, Res, arg, bytes, calls};
 use scorch_core::award::{award_damage, award_kill, award_money, award_round_win, award_survivors};
 use scorch_core::cash::{
     pay_interest, player_add_cash, player_get_cash, player_get_interest, team_get_cash, team_get_interest,
@@ -107,6 +107,23 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// First words of the lines for `check`
+pub const CHECKS: [&str; 13] = [
+    "put",
+    "file",
+    "big",
+    "type_name",
+    "player_save",
+    "player_load",
+    "order",
+    "pair",
+    "long",
+    "unaffordable",
+    "config_open",
+    "config_get_value",
+    "config_create",
+];
+
 /// Files, big numbers and texts. Returns what is different.
 pub fn check(g: &mut Game, words: &[&str], right: &str) -> Res<Option<String>> {
     let ours = match words {
@@ -131,7 +148,7 @@ pub fn check(g: &mut Game, words: &[&str], right: &str) -> Res<Option<String>> {
             };
             hex(&n.words().iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<_>>())
         }
-        ["text", "player_type_name", who, reveal] => {
+        ["type_name", "player_type_name", who, reveal] => {
             let Arg::Player(p) = arg(who)? else { return Err("a player expected".into()) };
             format!("${}", hex(&player::player_type_name(g, p, *reveal == "1")))
         }
@@ -178,7 +195,7 @@ pub fn check(g: &mut Game, words: &[&str], right: &str) -> Res<Option<String>> {
             f.into_iter().for_each(|f| g.machine.fclose(f));
             result
         }
-        _ => return base::check(g, words, right),
+        _ => return Err(format!("unknown line: {}", words.join(" ")).into()),
     };
     Ok((ours != right).then_some(ours))
 }
