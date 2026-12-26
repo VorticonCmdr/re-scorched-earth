@@ -198,8 +198,8 @@ impl State {
     }
 }
 
-/// `draw_frame`
-fn draw_frame(g: &mut Game, x1: i16, y1: i16, x2: i16, y2: i16) {
+/// `draw_frame` (inline in the original): a rectangle in the drawing colour
+pub fn draw_frame(g: &mut Game, x1: i16, y1: i16, x2: i16, y2: i16) {
     let color = g.gfxvars.draw_color;
     g.hline(x1, x2, y1, color);
     g.vline(x1, y1, y2, color);

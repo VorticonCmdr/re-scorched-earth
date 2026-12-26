@@ -75,6 +75,9 @@ def land_settings(s):
             s.set(cfg_sky=sky, g_sky_was_random=0); record(s, RANDOM_LAND + 0xA, *shape)
             paint(s, RANDOM_LAND); paint(s, RANDOM_LAND)
     s.set(g_quiet_sky=1, cfg_sky=4); paint(s, RANDOM_LAND, 100, 300, 250, 100)
+    s.set(g_quiet_sky=0, cfg_sky=1, cfg_mtn_percent=100.0, g_mountains_available=0); s.call("setup_round_environment")
+    for bar in (0, 1):
+        s.set(cfg_status_bar=bar, g_field_left=0, g_field_right=359, g_field_bottom=479); s.call("setup_play_field"); s.call("draw_field_frame")
 
 
 @scene(start=before_land)
@@ -162,10 +165,11 @@ def wipes(s):
 
 @scene
 def plasma(s):
-    m = s.m
+    m = s.m; s.load()
     for a in ((2, 2, 20), (3, 5, 30), (64, 64, 30), (1, 1, 5), (100, 37, 58), (361, 101, 100), (255, 257, 20), (400, 200, 9), (150, 1, 12)):
         ax, dx = m.call("make_plasma_texture", "3h", *a)
-        s.line("plasma %d %d %d = %08x" % (*a, fnv(m.rd(dx * 16 + ax, a[0] * a[1])) if ax | dx else 0x811C9DC5))
+        texture = m.rd(dx * 16, 0x10000) * 2             # offsets wrap: nearly 64K go around the end of the segment
+        s.line("plasma %d %d %d = %08x" % (*a, fnv(texture[ax:ax + a[0] * a[1]]) if ax | dx else 0x811C9DC5))
 
 
 @scene(start=first_turn())
@@ -221,7 +225,7 @@ def tanks_fall(s):
 
 @scene(start=first_turn())
 def free_ways(s):
-    m = s.m
+    m = s.m; s.load()
     for i, x, y in tanks(s):
         for which in ("tanks", "enemies"):
             left, right = 0xF000, 0xF002
@@ -271,23 +275,26 @@ def static_ball(s):
         s.call("death_static_ball", 5, 100)
 
 
-def deaths(name, **settings):
-    """each tank dies, in many games"""
+def deaths(name, simultaneous=False, **settings):
+    """four of five tanks die, then they come back to life, again and again"""
     @scene(start=first_turn(cfg_suspend_dirt_inv=100, **settings))
     def f(s):
-        before = {a: s.m.rd(a, n) for a, n in ((DS * 16, 0x10000), (0xA0000, 0x40000))}; dac = bytes(s.m.dac)
-        for seed in range(12):
-            for a, b in before.items():
-                s.m.wr(a, b)
-            s.m.dac[:] = dac; s.m.call("random_init", "H", seed); s.stale = True
-            for i, x, y in tanks(s)[seed % 2:4]:
+        places = tanks(s); living = s.m.g("g_living_players")
+        if simultaneous:
+            s.set(cfg_play_mode=1, cfg_status_bar=1, cfg_sound=1); s.m.call("layout_status_simultaneous")
+        for again in range(12):
+            for i, x, y in places:
+                a = DS * 16 + PLAYERS + i * 0xCA
+                s.m.wr(a + 0xE, struct.pack("<2h", x, y)); s.m.wr(a + 0x18, b"\1\0"); s.m.wr(a + 0xA2, struct.pack("<l", 100))
+            s.set(g_living_players=living, g_sky_was_random=0); s.call("setup_round_environment")
+            for i, x, y in places[again % 2:][:4]:
                 s.call("tank_dies", P(i))
     f.__name__ = name
     SCENES[name] = (f, *SCENES.pop("f")[1:])
 
 
 deaths("deaths")
-deaths("deaths_simultaneous", cfg_play_mode=1, cfg_status_bar=1, cfg_sound=1)
+deaths("deaths_simultaneous", simultaneous=True)
 deaths("deaths_in_cavern", cfg_sky=5, cfg_talking_tanks=2)
 
 
