@@ -14,8 +14,9 @@ extern int  g_field_bottom;        /* 0xef38 */
 extern int  g_wall_type;           /* 0x5154: 0 = none, 5 = wrap, else bounce */
 extern int  g_shot_drawn_x;        /* 0xe34a */
 extern int  g_shot_drawn_y;        /* 0xe412 */
-extern int  g_old_shot_stopped;    /* 0xcaaa */
-extern int  g_old_shot_bounce;     /* 0xcaac */
+
+int g_old_shot_stopped;                 /* 0xcaaa */
+int g_old_shot_bounce;                  /* 0xcaac */
 extern int  (*g_get_pixel)();      /* 0xeef8: (x, y) -> colour */
 extern int  g_wind;                /* 0x515a */
 extern double g_air_drag;          /* 0x5178: 1.0 - AIR_VISCOSITY/10000 */
