@@ -30,16 +30,35 @@ extern struct player *g_hit_player;     /* 0xe1e4 */
 extern int  g_hit_was_shield;           /* 0xe1e8 */
 extern struct weapon g_weapons[];       /* 0x11f6 */
 extern int  g_current_weapon;           /* 0xe344 */
-extern struct vec g_tunnel_dirs[8];     /* 0x0ad6 */
-extern struct vec g_tunnel_sides[8];    /* 0x0af6: at right angles */
-extern int  g_tunnel_idle_steps;        /* 0x0b16 */
-extern struct tunnel g_tunnels[20];     /* 0xcd1e */
-extern int  g_tunnel_count;             /* 0xcde6 */
-extern int  g_tunnels_left;             /* 0xcde8 */
-extern int  g_tunnel_xmin;              /* 0xcdea */
-extern int  g_tunnel_xmax;              /* 0xcdec */
-extern int  g_tunnel_explodes;          /* 0xcdee */
-extern int  g_tunnel_straight[20];      /* 0xcdf0: steps before a new direction */
+
+struct vec g_tunnel_dirs[8] = {         /* 0x0ad6 */
+    { 0, -1 },
+    { 1, -1 },
+    { 1, 0 },
+    { 1, 1 },
+    { 0, 1 },
+    { -1, 1 },
+    { -1, 0 },
+    { -1, -1 }
+};
+struct vec g_tunnel_sides[8] = {        /* 0x0af6: at right angles */
+    { 1, 0 },
+    { -1, -1 },
+    { 0, 1 },
+    { 1, -1 },
+    { 1, 0 },
+    { 1, 1 },
+    { 0, -1 },
+    { 1, -1 }
+};
+int g_tunnel_idle_steps = 0;            /* 0x0b16 */
+struct tunnel g_tunnels[20];            /* 0xcd1e */
+int g_tunnel_count;                     /* 0xcde6 */
+int g_tunnels_left;                     /* 0xcde8 */
+int g_tunnel_xmin;                      /* 0xcdea */
+int g_tunnel_xmax;                      /* 0xcdec */
+int g_tunnel_explodes;                  /* 0xcdee */
+int g_tunnel_straight[20];              /* 0xcdf0: steps before a new direction */
 extern int  g_field_left;               /* 0xef42 */
 extern int  g_field_right;              /* 0xef3c */
 extern int  g_walls_wrap;               /* 0x510e */
