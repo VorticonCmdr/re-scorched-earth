@@ -35,6 +35,8 @@ extern int  g_dirt_red, g_dirt_green, g_dirt_blue;      /* 0xdd4c */
 extern double g_pixel_aspect;           /* 0x6e5a */
 extern int  (*g_get_pixel)(int x, int y);               /* 0xeef8 */
 
+int  g_unused_0b20 = 0;                 /* 0x0b20: no reference */
+
 extern void beep(int freq, int ms);                     /* 0x4571:0007 */
 extern void sound(int freq);                            /* 0:a281 */
 extern void delay(int ms);                              /* 0:9af6 */
