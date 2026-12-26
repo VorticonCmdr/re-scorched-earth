@@ -8,18 +8,31 @@
  *   otherwise the flag is disarmed.
  */
 
-extern int   g_firewall_count;     /* 0x1d7a */
-extern int   g_firewall_flag;           /* 0x1d74 */
-extern char  g_firewall_var[];          /* 0x1d7c ("FIREWALL_FATAL") */
+#include <stdio.h>
+#include <stdarg.h>
+#include <ctype.h>
+
 
 extern char *getenv();                  /* 0:4c6f */
 extern void  abort();                   /* 0:1563 */
+
+struct category {
+    struct category *next;
+    char *name;
+};
+
+int g_debug_all = 0;                    /* 0x1d70: DEBUG_OPT is "*" */
+int g_debug_log_open = 0;               /* 0x1d72 */
+int g_firewall_flag = 1;                /* 0x1d74 */
+FILE *g_debug_file = 0;                 /* 0x1d76 */
+int g_firewall_count = 0;               /* 0x1d7a */
+struct category *g_debug_categories[36]; /* 0xcece: by first letter */
 
 firewall_count()
 {
     g_firewall_count++;
     if (g_firewall_flag) {
-        if (getenv(g_firewall_var) == 0)
+        if (getenv("FIREWALL_FATAL") == 0)
             g_firewall_flag = 0;
         else
             abort();
@@ -27,19 +40,8 @@ firewall_count()
     return;
 }
 
-#include <stdio.h>
-#include <stdarg.h>
-#include <ctype.h>
 
-struct category {
-    struct category *next;
-    char *name;
-};
 
-extern int   g_debug_all;               /* 0x1d70: DEBUG_OPT is "*" */
-extern int   g_debug_log_open;          /* 0x1d72 */
-extern FILE *g_debug_file;              /* 0x1d76 */
-extern struct category *g_debug_categories[];   /* 0xcd4a: by first letter */
 
 extern void  debug_printf(char *fmt, ...);      /* 0x3e60:000d */
 extern int   strcmp();                 /* 0:581d */
@@ -100,7 +102,7 @@ int debug_category_on(char *name)
         debug_printf("Bad category %s: must start with alphabetic char\n", name);
         return 0;
     }
-    for (c = g_debug_categories[isupper(*name) ? tolower(*name) : *name]; c != 0; c = c->next)
+    for (c = g_debug_categories[(isupper(*name) ? tolower(*name) : *name) - 'a']; c != 0; c = c->next)
         if (strcmp(c->name, name) == 0)
             return 1;
     return 0;
@@ -133,7 +135,8 @@ void debug_parse_categories(char *s)
     s = strdup(s);
     if (s == 0)
         debug_printf("Unable to allocate memory.\n");
-    for (tok = strtok(s, " \t:"); tok != 0; tok = strtok(0L, " \t:")) {
+    tok = strtok(s, " \t:");
+    while (tok != 0) {
         if (!isalpha(*tok)) {
             debug_printf("Bad category %s: must start with alphabetic char\n", tok);
             return;
@@ -142,8 +145,9 @@ void debug_parse_categories(char *s)
         if (c == 0)
             debug_printf("Unable to allocate memory.");
         c->name = tok;
-        c->next = g_debug_categories[isupper(*tok) ? tolower(*tok) : *tok];
-        g_debug_categories[isupper(*tok) ? tolower(*tok) : *tok] = c;
+        c->next = g_debug_categories[(isupper(*tok) ? tolower(*tok) : *tok) - 'a'];
+        g_debug_categories[(isupper(*tok) ? tolower(*tok) : *tok) - 'a'] = c;
+        tok = strtok(0L, " \t:");
     }
     return;
 }
