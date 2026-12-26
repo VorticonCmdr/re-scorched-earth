@@ -35,8 +35,8 @@ extern struct weapon g_weapons[];   /* 0x11f6 */
 extern int g_item_count;            /* 0x1bb6 */
 extern int cfg_free_market;           /* 0x514a */
 extern int cfg_maxplayers;          /* 0x50d4 */
-extern double g_market_smooth;      /* 0x5260 (0.7): exponential-smoothing factor */
-extern float  g_market_scale;       /* 0x5298 (10.0): demand-ratio divisor */
+
+double g_market_smooth = 0.7;           /* 0x5260 (0.7): exponential-smoothing factor */
 extern double cfg_interest_rate;    /* 0x5190 (0.05): INTEREST_RATE */
 
 extern int unlink(const char *name);
@@ -143,7 +143,7 @@ void update_market(void)
         g_weapons[i].price = g_weapons[i].price * g_market_smooth
             + (double)g_weapons[i].field_1e * (1.0 - g_market_smooth) / (double)cfg_maxplayers;
         ratio = (double)g_weapons[i].demand / (double)g_weapons[i].base_qty;
-        ratio = ratio * ratio * (1.0 - g_market_smooth) / g_market_scale;
+        ratio = ratio * ratio * (1.0 - g_market_smooth) / 1e+01;
         g_weapons[i].price_term = g_weapons[i].price_term * g_market_smooth + ratio;
         g_weapons[i].demand = (long)(((g_weapons[i].price - g_weapons[i].price_term) * cfg_interest_rate + 1.0)
             * (double)g_weapons[i].demand);
