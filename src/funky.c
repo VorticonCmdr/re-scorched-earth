@@ -67,10 +67,17 @@ union fixed {                               /* 16.16 */
     struct { unsigned lo; int hi; } p;
 };
 
-extern struct rgb g_funky_colors[5];        /* 0x1f62 */
-extern struct vec g_funky_ends[];           /* 0xcf64: where each trail stopped */
-extern int  g_funky_index;                  /* 0xcf8c */
-extern int  g_funky_erasing;                /* 0xcf8e */
+
+struct rgb g_funky_colors[5] = {        /* 0x1f62 */
+    { 63, 0, 0 },
+    { 63, 32, 10 },
+    { 63, 0, 63 },
+    { 63, 12, 12 },
+    { 63, 0, 30 }
+};
+struct vec g_funky_ends[10];            /* 0xcf64: where each trail stopped */
+int g_funky_index;                      /* 0xcf8c */
+int g_funky_erasing;                    /* 0xcf8e */
 extern int  g_field_left, g_field_right, g_field_top, g_field_bottom;
 extern int  g_draw_color;                   /* 0x6e2a */
 extern int  cfg_sound;                      /* 0xef46 */
