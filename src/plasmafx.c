@@ -32,12 +32,12 @@ struct player {
 extern struct player g_players[];   /* 0xd568, records of 0xca bytes */
 extern int   cfg_sound;             /* 0xef46 */
 extern unsigned char *g_blast_texture;  /* 0x5104 : far ptr to the blast texture bitmap (NULL -> flat) */
-extern float g_plasma_damage;       /* 0x5692 : 100.0 */
 extern struct player *g_current_player;  /* far ptr at 0x5182 (seg 0x5184) -- the shooter */
 struct weapon { char _p00[0x18]; int radius; char _p1a[0x1a]; };
 extern struct weapon g_weapons[];       /* 0x11f6 */
-extern int   g_plasma_box_x0;       /* 0xe9bc */
-extern int   g_plasma_box_y0;       /* 0xe9be */
+
+int g_plasma_box_x0;                    /* 0xe9bc */
+int g_plasma_box_y0;                    /* 0xe9be */
 extern int   g_blast_texture_width;       /* 0xe51e : texture row stride */
 
 extern unsigned (*g_get_pixel)();   /* 0xeef8 : (x, y) -> colour */
@@ -279,7 +279,7 @@ register int radius;        /* di = clamped radius (register param, cached at en
         dist = sqrt(distance_squared(x, y, p->x, p->y));
         if ((double)radius > dist) {
             int damage;         /* [bp-0x12] : below the fn-level FP conv scratch */
-            damage = (int)((radius - dist) * g_plasma_damage / radius);
+            damage = (int)((radius - dist) * 1e+02 / radius);
             damage += 80;
             if (damage > 100)
                 damage = 110;
