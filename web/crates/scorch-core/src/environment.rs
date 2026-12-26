@@ -67,6 +67,35 @@ impl State {
     }
 }
 
+impl State {
+    /// `g_terrain->get_name()`: the file of the mountains
+    #[must_use]
+    pub fn terrain_name(&self) -> Option<&[u8]> {
+        match self.terrain {
+            Terrain::Random => None,
+            Terrain::Scanned => self.scanned_land.file_name.as_deref(),
+        }
+    }
+}
+
+/// The virtual functions of the class `LandGenerator`.
+pub trait LandGenerator {
+    /// `landscape_draw` (323a:083f): sky and land
+    fn paint(&mut self, g: &mut Game, left: i16, bottom: i16, right: i16, top: i16) {
+        todo!()
+    }
+}
+
+impl LandGenerator for DefaultLand {}
+impl LandGenerator for ScannedMountain {}
+
+impl ScannedMountain {
+    /// `mountain_choose_random` (3c44:05d6)
+    pub fn choose_random(&mut self, g: &mut Game) {
+        todo!()
+    }
+}
+
 /// `draw_frame`
 pub fn draw_frame(g: &mut Game, x1: i16, y1: i16, x2: i16, y2: i16) {
     todo!()

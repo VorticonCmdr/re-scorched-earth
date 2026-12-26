@@ -2,6 +2,7 @@
 
 #![expect(unused_variables, reason = "not ported yet")]
 
+pub use crate::environment::ScannedMountain;
 use crate::exe::addresses::ranges as at;
 use crate::exe::addresses::ranges::G_MOUNTAIN_FILES;
 use crate::exe::{Exe, FarPtr, Value};

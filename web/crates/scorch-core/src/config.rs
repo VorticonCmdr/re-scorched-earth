@@ -28,6 +28,11 @@ impl State {
     }
 }
 
+/// `config_open` (246a:000b): remember the config file name and whether it exists.
+pub fn config_open(g: &mut Game, name: &[u8]) -> bool {
+    todo!()
+}
+
 /// `config_open_file` (246a:0055): open the config file in the given mode, but only if a name is set, it is not
 /// already open, and the file exists.
 pub fn config_open_file(g: &mut Game, mode: &[u8]) {
