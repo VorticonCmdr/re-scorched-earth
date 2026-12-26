@@ -181,7 +181,11 @@ pub fn kb_poll_ascii(g: &mut Game) -> i16 {
 
 /// `kb_install` (31e6:03f3)
 pub fn kb_install(g: &mut Game) {
-    g.keyboard.old_int9 = !g.keyboard.cfg_bios_keyboard;
+    if !g.keyboard.cfg_bios_keyboard {
+        g.keyboard.old_int9 = true;
+        g.dialog.raw_key_fn = Some(kb_poll_scan);
+    }
+    g.dialog.menu_get_key = kb_poll_ascii;
 }
 
 /// `kb_restore` (31e6:0451)

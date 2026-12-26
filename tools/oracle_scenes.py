@@ -7,7 +7,8 @@ The scenes are in tools/scenes/*.py. Each is a function with `@scene` that gets 
     @scene
     def boxes(s):                                       # starts at the main menu, screen empty (360x480), seed 1
         s.set(g_box_edge_rows=3)                        # any variable of ghidra/game_symbols.txt or src/, by its C name
-        s.call("draw_raised_box", 20, 20, 120, 40, 9)   # integers, bytes (a text), P(3) = player 3, D(1.5) = a double
+        s.call("draw_raised_box", 20, 20, 120, 40, 9)   # integers, bytes (a text), P(3) = player 3, D(1.5) = a double,
+                                                        # W(0) = a dialog, F("dialog_ok"), Ints(...), Texts(...)
     @scene(start=game([1, 7]))                          # ... after a round of a Moron against a Cyborg
 
 `s.m` is the Machine of oracle.py, to change records on the heap and so on. At the start and after each `set` the whole memory
@@ -24,7 +25,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "scenes")]
 sys.modules.setdefault("oracle_scenes", sys.modules[__name__])
-from oracle import DATA, DG, DS, FN, STUB, Machine, far_ptr, play_round, signed  # noqa: E402,F401
+from oracle import COST, DATA, DG, DS, FN, STUB, Machine, Stop, far_ptr, play_round, signed  # noqa: E402,F401
 
 SCENES = {}
 TEXT = 0x9F800                  # free memory for texts and results
@@ -67,6 +68,22 @@ class D(float):
     """a double"""
 
 
+class W(int):
+    """the dialog that `dialog_create` has made as number n of this scene, from 0"""
+
+
+class F(str):
+    """a function as an argument: its name, or one that the scene has added with `s.function`"""
+
+
+class Ints(tuple):
+    """int *"""
+
+
+class Texts(tuple):
+    """char **"""
+
+
 def locals_of_modules():
     """name -> address of the variables that have their address only in a comment of the source"""
     out = {}
@@ -100,7 +117,22 @@ def fnv(data, h=0x811C9DC5):
 class Scene:
     def __init__(self, name, folder, m):
         self.m = m; self.name = name; self.folder = folder; self.lines = []; self.count = 0
-        self.stale = True
+        self.stale = True; self.dialogs = []; self.functions = {"dialog_ok": 0x4F1917D0}; self.free = 0xE1000; self.limit = 0
+        # INT 16h with AH = 2, which every key in a dialog needs, is missing in oracle.py; and there the state of the shift
+        # keys changes before the handler of the game runs, while the BIOS changes it afterwards
+        m.int16 = lambda: m.ax(0x200 | m.shift)
+        late = []; modifiers, poll = m.modifiers, m.poll_keys
+        def check():
+            if m.now() > self.limit:
+                raise Stop("waits for input that does not come")
+        def poll_keys():
+            check()
+            while late:
+                modifiers(late.pop(0))
+            return poll()
+        def int33():
+            check(); mouse()
+        mouse = m.int33; m.modifiers = late.append; m.poll_keys = poll_keys; m.int33 = int33
 
     def dump(self):
         m = self.m; n = "%s_%d.bin" % (self.name, self.count); self.count += 1
@@ -120,10 +152,41 @@ class Scene:
             self.m.set(at(n), x, f="<d" if isinstance(x, float) else "<h")
         self.stale = True
 
+    def time(self, ms):
+        """The port looks for input when a millisecond begins, so all input comes at such a time."""
+        return -(-self.m.now() // 1_000_000) * 1_000_000 + ms * 1_000_000
+
     def key(self, ms, *codes):
-        """scan codes from the keyboard, some ms from now; before the call that reads them"""
-        t = self.m.now() / 1e6 + ms
-        self.m.key(t, *codes); self.lines += ["key %d %d" % (int(t * 1e6), c) for c in codes]
+        """scan codes from the keyboard, some ms from now; before the call that reads them. Input must be in order."""
+        t = self.time(ms)
+        # the oracle looks for a key before it charges the time of the poll, the port afterwards
+        self.m.key((t - COST["key"]) / 1e6, *codes); self.lines += ["key %d %d" % (t, c) for c in codes]
+
+    def press(self, ms, *codes):
+        """keys go down and up again, each 20 ms after the one before; returns the time after the last"""
+        for c in codes:
+            self.key(ms, c); self.key(ms + 10, c | 0x80); ms += 20
+        return ms
+
+    def mouse(self, ms, buttons, dx=0, dy=0):
+        """buttons (1 = left) and movement of the mouse, some ms from now"""
+        t = self.time(ms); self.m.events.append((t, "mouse", (buttons, dx, dy)))
+        self.lines.append("input %d %d %d %d" % (t, buttons, dx, dy))
+
+    def keep(self, data):
+        """far pointer to a copy of these bytes that stays"""
+        a = self.free; self.free += len(data) + 15 & ~15
+        assert self.free < 0xF0000
+        self.m.wr(a, data); return (a >> 4) << 16
+
+    def function(self, name, f):
+        """a callback: f(machine) returns AX. The port has a function with this name in its list."""
+        o = 0x400 + 4 * len(self.functions); self.functions[name] = STUB << 16 | o
+        self.m.wr(STUB * 16 + o, b"\xcb"); self.m.hook((STUB, o), lambda m: m.ret(f(m)))
+
+    def address(self, name):
+        s, o = divmod(self.functions[name], 0x10000) if name in self.functions else FN[name]
+        return s << 16 | o
 
     def line(self, text):
         """a line for a check of your own, see `play` in scenes/mod.rs"""
@@ -142,11 +205,23 @@ class Scene:
                 val.append(far_ptr(DATA["g_shield_types"] + 16 * int(x))); fmt += "I"; out.append("s%d" % x)
             elif isinstance(x, D):
                 val.append(float(x)); fmt += "d"; out.append("d" + struct.pack(">d", x).hex())
+            elif isinstance(x, W):
+                val.append(self.dialogs[x]); fmt += "I"; out.append("w%d" % x)
+            elif isinstance(x, F):
+                val.append(self.address(x)); fmt += "I"; out.append("f" + x)
+            elif isinstance(x, Ints):
+                val.append(self.keep(struct.pack("<%dh" % len(x), *x))); fmt += "I"; out.append("i" + ",".join(map(str, x)))
+            elif isinstance(x, Texts):
+                val.append(self.keep(struct.pack("<%dI" % len(x), *(self.keep(t + b"\0") for t in x)))); fmt += "I"
+                out.append("t" + ",".join(t.hex() for t in x))
             else:
                 val.append(x); fmt += "h"; out.append(str(x))
         if self.stale:
             self.load()
-        t = m.now(); r = m.call(name, f or fmt, *val)[0]
+        t = m.now(); self.limit = max([t] + [e[0] for e in m.events]) + 3 * 10**9
+        r, high = m.call(name, f or fmt, *val)
+        if name == "dialog_create":
+            self.dialogs.append(high << 16 | r)
         self.lines.append("call %s = %d %d %08x" % (" ".join([name] + out), signed(r), m.now() - t, self.hash()))
         return signed(r)
 

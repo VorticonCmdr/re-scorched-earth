@@ -4,13 +4,11 @@
 //! Not in the table, because their form in Rust is different or they lie on the heap (load them in the scene if needed):
 //! comments.attack_comments, comments.die_comments, computer.ai_types, config.config_name, config.config_file,
 //! config.line, config.name, controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
-//! dialog.menu_get_key, dialog.raw_key_fn, dialog.drag_saved, digger.tunnels, firewall.debug_file, flame.fractal,
-//! game.blast_texture, game.players, game.teams, keyboard.old_int9,
-//! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw,
-//! plasma.plasma_texture, playersetup.setup_dialogs, pointer.arrow, pointer.shape,
-//! pointer.saved, projectiles.step_hooks, projectiles.draw_shot_fn, projectiles.projectiles,
-//! rankings.rankings_dialogs, shield.shield_types, shop.max_cash, shop.max_interest,
-//! tankpanel.saved_area, videomodes.video_modes
+//! dialog.drag_saved, digger.tunnels, firewall.debug_file, flame.fractal, game.blast_texture, game.players, game.teams,
+//! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw, plasma.plasma_texture,
+//! playersetup.setup_dialogs, projectiles.step_hooks, projectiles.draw_shot_fn, projectiles.projectiles,
+//! rankings.rankings_dialogs, shield.shield_types, shop.max_cash, shop.max_interest, tankpanel.saved_area,
+//! videomodes.video_modes
 //!
 //! Without a counterpart in Rust, because closures hold them there: all variables of drawtank.cpp and tankicon.cpp, and
 //! g_shield_skip, g_shield_color, g_recolor_... of shield.cpp.
@@ -21,12 +19,15 @@ use scorch_core::bigint::BigInt;
 use scorch_core::choices::{
     BlastScale, BombIcon, FlySound, PlayMode, PlayOrder, Scoring, Sky, Talking, TeamMode, Walls,
 };
+use scorch_core::dialog::menu_get_key_dos;
 use scorch_core::dirtcolumns::DirtColumns;
 use scorch_core::environment::{DefaultLand, Land, Terrain};
 use scorch_core::exe::FarPtr;
+use scorch_core::keyboard::{kb_poll_ascii, kb_poll_scan};
 use scorch_core::platform::num::int;
 use scorch_core::play::ClickArea;
 use scorch_core::player::{Player, PlayerId, Target};
+use scorch_core::pointer::ShapePixel;
 use scorch_core::ranges::ScannedMountain;
 use scorch_core::state::Game;
 use scorch_core::table::Table;
@@ -60,6 +61,13 @@ const STAR_FACTORS: usize = 0x623e;
 const SKY_ROW_COLORS: usize = 0x6242;
 const SKY_BITMAP: usize = 0x6246;
 const DIRT_COLUMNS: usize = 0xce18;
+const MENU_GET_KEY: usize = 0x6ff6;
+const RAW_KEY_FN: usize = 0xf056;
+const POINTER_ARROW: usize = 0x703a;
+const POINTER_SAVED: usize = 0xf1f8;
+const POINTER_SHAPE: usize = 0xf230;
+/// 4f19:5c97
+const MENU_GET_KEY_DOS: usize = 0x4_f190 + 0x5c97;
 
 pub struct Snapshot(Vec<u8>);
 
@@ -905,6 +913,20 @@ impl Snapshot {
         g.random.index = u16::take(self.data(RANDOM_INDEX)).into();
         g.random.gauss_spare = bool::take(self.data(GAUSS_HAS_SPARE)).then(|| f64::take(self.data(GAUSS_SPARE)));
         g.machine.rand.state = u32::take(self.data(RAND_STATE));
+        // what kb_install has chosen
+        g.keyboard.old_int9 = self.pointer(DGROUP + RAW_KEY_FN).is_some();
+        g.dialog.raw_key_fn = g.keyboard.old_int9.then_some(kb_poll_scan);
+        g.dialog.menu_get_key = match self.pointer(DGROUP + MENU_GET_KEY) {
+            Some(MENU_GET_KEY_DOS) => menu_get_key_dos,
+            _ => kb_poll_ascii,
+        };
+        let shape = |a: usize, i: usize| {
+            let [x, y, color] = <[i16; 3]>::take(self.data(a + 6 * i));
+            ShapePixel { x, y, color }
+        };
+        g.pointer.arrow = std::array::from_fn(|i| shape(POINTER_ARROW, i));
+        g.pointer.shape = std::array::from_fn(|i| shape(POINTER_SHAPE, i));
+        g.pointer.saved = Cell::take(self.data(POINTER_SAVED));
         g.machine.clock.wait_until(self.clock());
         g.machine.text_mode = false;
         g.machine.vga.memory_mut().copy_from_slice(self.screen());

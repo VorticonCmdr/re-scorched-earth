@@ -3,11 +3,13 @@
 
 mod base;
 mod land;
+mod menus;
 mod turns;
 
 use crate::host::{Script, Tones, Waiting};
 use crate::pictures::game;
 use crate::snapshot::Snapshot;
+use scorch_core::dialog::DialogId;
 use scorch_core::platform::host::InputEvent;
 use scorch_core::platform::num::low16;
 use scorch_core::player::PlayerId;
@@ -26,6 +28,11 @@ pub enum Arg {
     Shield(i16),
     Player(PlayerId),
     Double(f64),
+    Dialog(DialogId),
+    /// a callback, by its name in C or in the scene
+    Function(String),
+    Ints(Vec<i16>),
+    Texts(Vec<&'static [u8]>),
 }
 
 /// What a function has returned.
@@ -87,7 +94,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 3] = [base::call, land::call, turns::call];
+const AREAS: [Call; 4] = [base::call, land::call, menus::call, turns::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -103,6 +110,10 @@ fn arg(word: &str) -> Res<Arg> {
         ("p", number) => Arg::Player(PlayerId::new(number.parse()?)),
         ("s", number) => Arg::Shield(number.parse()?),
         ("d", hex) => Arg::Double(f64::from_bits(u64::from_str_radix(hex, 16)?)),
+        ("w", number) => Arg::Dialog(DialogId::new(number.parse()?)),
+        ("f", name) => Arg::Function(name.into()),
+        ("i", list) => Arg::Ints(list.split(',').map(str::parse).collect::<Result<_, _>>()?),
+        ("t", list) => Arg::Texts(list.split(',').map(|t| bytes(t).map(|t| &*t.leak())).collect::<Res<_>>()?),
         _ => Arg::Int(word.parse()?),
     })
 }
@@ -142,6 +153,14 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                     extended = false;
                 }
             },
+            ["input", ns, buttons, dx, dy] => {
+                let events = [
+                    InputEvent::PointerMoved { dx: dx.parse()?, dy: dy.parse()? },
+                    InputEvent::PointerButtons(buttons.parse()?),
+                ];
+                let ns = ns.parse()?;
+                waiting.borrow_mut().extend(events.map(|e| (ns, e)));
+            }
             ["tones", theirs @ ..] => {
                 let ours: Vec<String> = tones.borrow().iter().map(|(t, d)| format!("{t},{d}")).collect();
                 if ours != theirs {
@@ -157,12 +176,6 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                 }
             }
             ["mouse", x, y] => g.machine.pointer.moved = (x.parse()?, y.parse()?),
-            ["mouse_at", ns, buttons, x, y] => {
-                let mut waiting = waiting.borrow_mut();
-                let ns = ns.parse()?;
-                waiting.push_back((ns, InputEvent::PointerMoved { dx: x.parse()?, dy: y.parse()? }));
-                waiting.push_back((ns, InputEvent::PointerButtons(buttons.parse()?)));
-            }
             ["call", name, args @ ..] => {
                 let args = args.iter().map(|w| arg(w)).collect::<Res<Vec<_>>>()?;
                 let [ax, time, picture] = right.split(' ').collect::<Vec<_>>()[..] else {
@@ -183,19 +196,20 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                     return differs(&format!("time {spent}"));
                 }
             }
-            _ => {
-                let what = if matches!(words[0], "nearest" | "nth") {
-                    turns::check(g, &words, right)?
-                } else {
-                    match land::check(g, &words, right)? {
+            [name, ..] => {
+                let what = match *name {
+                    "nearest" | "nth" => turns::check(g, &words, right)?,
+                    name if menus::CHECKS.contains(&name) => menus::check(g, &words, right)?,
+                    _ => match land::check(g, &words, right)? {
                         Some(what) => what,
                         None => base::check(g, &words, right)?,
-                    }
+                    },
                 };
                 if let Some(what) = what {
                     return differs(&what);
                 }
             }
+            [] => {}
         }
     }
     Ok(None)

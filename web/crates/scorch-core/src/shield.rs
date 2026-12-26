@@ -98,12 +98,12 @@ pub fn shield_absorb(g: &mut Game, p: PlayerId, damage: i16) -> i16 {
         let left = energy - damage;
         g[p].shield_energy = left;
         let part = |c: i16| left * c / s.energy;
-        set_shadow_color(g, color, part(s.red), part(s.green), part(s.blue), true);
+        set_shadow_color(g, color, part(s.red), part(s.green), part(s.blue), 1);
         award_damage(g, shooter, p, damage.into(), 1);
     } else {
         rest = damage - energy;
         award_damage(g, shooter, p, energy.into(), 1);
-        set_shadow_color(g, color, s.red, s.green, s.blue, true);
+        set_shadow_color(g, color, s.red, s.green, s.blue, 1);
         for (i, freq) in (0..=50).zip((1000..=6000).rev().step_by(100)) {
             beep(g, freq, 20);
             let part = |c: i16| c * (60 - i) / 60;
@@ -127,7 +127,7 @@ pub fn shield_recharge(g: &mut Game, p: PlayerId, amount: i16) {
     let energy = (g[p].shield_energy + amount).min(full);
     g[p].shield_energy = energy;
     let (grey, blue) = (energy * 46 / full, energy * 63 / full);
-    set_shadow_color(g, g[p].color + 5, grey, grey, blue, true);
+    set_shadow_color(g, g[p].color + 5, grey, grey, blue, 1);
     update_shield_bar(g, p);
 }
 

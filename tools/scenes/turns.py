@@ -59,22 +59,6 @@ def current_shield(s, k):
     change(s); s.m.wr(DG + at("g_current_shield"), struct.pack("<I", far_ptr(DATA["g_shield_types"] + 16 * k)))
 
 
-def tap(s, ms, *codes, hold=60):
-    """presses and releases keys, some ms from now; whole milliseconds, as the port looks only once in each"""
-    t = s.m.now() // 1000000 + ms
-    for c in codes:
-        for up in (0, 0x80):
-            s.m.key(t, c | up); s.lines.append("key %d %d" % (t * 1000000, c | up)); t += hold
-    return t - s.m.now() // 1000000
-
-
-def mouse(s, ms, buttons, dx=0, dy=0):
-    """buttons and movement of the mouse, some ms from now"""
-    t = (s.m.now() // 1000000 + ms) * 1000000
-    s.m.events.append((t, "mouse", (buttons, dx, dy))); s.m.events.sort(key=lambda e: e[0])
-    s.lines.append("mouse_at %d %d %d %d" % (t, buttons, dx, dy))
-
-
 @scene(start=ready())
 def tanks(s):
     s.call("draw_all_tanks")
@@ -202,7 +186,7 @@ KEY = {c: i for row, first in (("1234567890-", 2), ("qwertyuiop", 0x10), ("asdfg
 def press(s, ms, *keys, gap=100, hold=60):
     """keys one after the other: characters, or scan codes; the first after `ms`"""
     for k in keys:
-        tap(s, ms, KEY.get(k, k), hold=hold); ms += gap + hold
+        k = KEY.get(k, k); s.key(ms, k); s.key(ms + hold, k | 0x80); ms += gap + hold
     return ms
 
 
@@ -229,7 +213,7 @@ def targets(s):
         current(s, i); press(s, 1500, "8", KEY["1"] + i, KEY["1"] + (i + 1) % 6); s.call("choose_target_dialog")
     current(s, 0)
     for dy, buttons in ((-200, 1), (150, 1), (-10, 2)):
-        s.call("pointer_set_pos", 180, 300); mouse(s, 1500, 0, 20, dy); mouse(s, 1700, buttons); mouse(s, 1800, 0)
+        s.call("pointer_set_pos", 180, 300); s.mouse(1500, 0, 20, dy); s.mouse(1700, buttons); s.mouse(1800, 0)
         press(s, 2500, "2" if buttons == 2 else "0"); s.call("choose_target_dialog")
         press(s, 1, "0"); pause(s, 2000)
 
@@ -256,10 +240,10 @@ def driving(s):
         stock(s, i, fuel_tank=2); current(s, i); s.call("pointer_set_pos", 133, 30)
         t = 1500
         for n in range(6):
-            mouse(s, t, 1, 0, 0); mouse(s, t + 50, 0); t += 100
-        mouse(s, t, 0, 95, 0)
+            s.mouse(t, 1, 0, 0); s.mouse(t + 50, 0); t += 100
+        s.mouse(t, 0, 95, 0)
         for n in range(6):
-            mouse(s, t + 100, 1); mouse(s, t + 150, 0); t += 100
+            s.mouse(t + 100, 1); s.mouse(t + 150, 0); t += 100
         press(s, t + 500, ESC); s.call("tank_move_panel"); pause(s, 3000)
 
 
@@ -294,8 +278,7 @@ def human(s):
     for with_, k in ((None, LEFT), (SHIFT, UP), (0x38, RIGHT), (SHIFT, TAB)):
         t = 1000
         for c, up in (((with_, 0),) if with_ else ()) + ((k, 0), (k, 0x80)) + (((with_, 0x80),) if with_ else ()):
-            at_ = s.m.now() // 1000000 + t
-            s.m.key(at_, c | up); s.lines.append("key %d %d" % (at_ * 1000000, c | up)); t += 200
+            s.key(t, c | up); t += 200
         press(s, 2500, ENTER); s.call("human_turn"); pause(s, 3000)
     # the mouse on the status line
     s.call("draw_player_status", P(0)); areas = [struct.unpack("<6h", s.m.rd(DG + at("g_status_areas") + 12 * i, 12)) for i in range(11)]
@@ -303,9 +286,9 @@ def human(s):
         for i, (x1, y1, x2, y2, _, _) in enumerate(areas):
             if i in (8, 9) and buttons == 1:
                 continue                                # the panel of the fuel waits for keys
-            s.call("pointer_set_pos", (x1 + x2) // 2, (y1 + y2) // 2); mouse(s, 500, buttons); mouse(s, 560, 0)
+            s.call("pointer_set_pos", (x1 + x2) // 2, (y1 + y2) // 2); s.mouse(500, buttons); s.mouse(560, 0)
             press(s, 8000, ESC, ENTER, gap=1000); s.call("human_turn"); pause(s, 3000)
-    s.call("pointer_set_pos", 100, 200); mouse(s, 500, 3); mouse(s, 600, 0); s.call("human_turn")
+    s.call("pointer_set_pos", 100, 200); s.mouse(500, 3); s.mouse(600, 0); s.call("human_turn")
 
 
 @scene(start=ready(cfg_talking_tanks=2, cfg_talk_probability=100, cfg_fast_computers=0))
