@@ -2,15 +2,15 @@
 //! clock (8 bytes), memory from 0 to 640 KB, the four planes of the screen, the palette.
 //!
 //! Not in the table, because their form in Rust is different or they lie on the heap (load them in the scene if needed):
-//! comments.attack_comments, comments.die_comments, computer.ai_types, config.config_name, config.config_file,
-//! config.line, config.name, controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
+//! comments.attack_comments, comments.die_comments, computer.ai_types (only the names are loaded), config.config_name,
+//! config.config_file, controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
 //! dialog.menu_get_key, dialog.raw_key_fn, dialog.drag_saved, digger.tunnels, dirtcolumns.dirt_columns,
 //! environment.random_land, environment.scanned_land, environment.terrain, firewall.debug_file, flame.fractal,
 //! game.blast_texture, game.players, game.dying_tank, game.teams, keyboard.old_int9,
 //! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw, meteor.meteor_pixels,
 //! plasma.plasma_texture, play.status_areas, playersetup.setup_dialogs, pointer.arrow, pointer.shape,
 //! pointer.saved, projectiles.step_hooks, projectiles.draw_shot_fn, projectiles.projectiles,
-//! rankings.rankings_dialogs, shield.shield_types, shield.shield_skip, shop.max_cash, shop.max_interest,
+//! rankings.rankings_dialogs, shield.shield_types (only the items are loaded and compared), shield.shield_skip, shop.max_cash, shop.max_interest,
 //! sky.star_factors, sky.sky_row_colors, sky.sky_bitmap, tankicon.barrel_pixels, tankicon.x, tankicon.y,
 //! tankicon.color, tankpanel.saved_area, videomodes.video_modes
 
@@ -117,7 +117,7 @@ impl Snapshot {
             green: v(0x1e),
             blue: v(0x20),
             computer_type: v(0x22),
-            type_hidden: v(0x24) != 0,
+            type_hidden: v(0x24),
             field_26: v(0x26),
             parachute_ready: v(0x28) != 0,
             trigger_on: v(0x2a) != 0,
@@ -246,7 +246,7 @@ impl Cell for Option<PlayerId> {
 impl Cell for PlayerId {
     const SIZE: usize = 4;
     fn take(b: &[u8]) -> Self {
-        <Option<Self> as Cell>::take(b).unwrap_or_default()
+        <Option<Self> as Cell>::take(b).unwrap_or(Self::NOBODY)
     }
 }
 
@@ -766,10 +766,22 @@ variables! {
     0xee9e uidisc.ui_center_y,
 }
 
+impl Snapshot {
+    /// `item` of a kind of shield
+    fn shield_item(&self, i: usize) -> i16 {
+        i16::take(self.data(SHIELD_TYPES + i * 16 + 14))
+    }
+
+    fn static_text(&self, g: &Game, offset: usize) -> &'static [u8] {
+        let b = self.data(offset);
+        g.exe.text_at(FarPtr { offset: u16::take(b), segment: u16::take(&b[2..]) })
+    }
+}
+
 /// The numbers of an item in `g_weapons`; the functions `split` and `at_split` are missing here.
 fn load_item(s: &Snapshot, g: &mut Game, i: usize) {
     let b = s.data(WEAPONS + i * 0x34);
-    let name = g.exe.text_at(FarPtr { offset: u16::take(b), segment: u16::take(&b[2..]) });
+    let name = s.static_text(g, WEAPONS + i * 0x34);
     let w = &mut g.items.weapons[int(i)];
     w.name = name;
     w.blast_radius.load(&b[0xe..]);
@@ -793,6 +805,9 @@ fn compare_item(s: &Snapshot, g: &Game, i: usize, out: &mut Vec<String>) {
         ("price_term", w.price_term.differs(&b[0x24..])),
         ("market_price", w.market_price.differs(&b[0x2c..])),
     ];
+    if w.name != s.static_text(g, WEAPONS + i * 0x34) {
+        out.push(format!("item {i}: another name"));
+    }
     for (field, d) in differences {
         out.extend(d.map(|d| format!("item {i}: {field} = {d}")));
     }
@@ -803,6 +818,12 @@ impl Snapshot {
     pub fn load(&self, g: &mut Game) {
         load_variables(self, g);
         (0..48).for_each(|i| load_item(self, g, i));
+        for i in 0..7 {
+            g.computer.ai_types[int(i)].name = self.static_text(g, AI_TYPES + i * 16);
+        }
+        for (i, shield) in g.shield.shield_types.iter_mut().enumerate() {
+            shield.item = self.shield_item(i);
+        }
         g.game.players = Table::from((0..10).map(|i| self.player(i)).collect::<Vec<_>>());
         g.game.teams = Table::from((0..10).map(|i| self.team(i)).collect::<Vec<_>>());
         g.shop.max_cash = self.big(DGROUP + MAX_CASH);
@@ -825,6 +846,11 @@ impl Snapshot {
         let mut out = Vec::new();
         compare_variables(self, g, &mut out);
         (0..48).for_each(|i| compare_item(self, g, i, &mut out));
+        for (i, shield) in g.shield.shield_types.iter().enumerate() {
+            if shield.item != self.shield_item(i) {
+                out.push(format!("shield {i}: item {} instead of {}", shield.item, self.shield_item(i)));
+            }
+        }
         for i in 0..10 {
             let (ours, theirs) = (&g.game.players[int(i)], &self.player(i));
             different(&format!("player {i}"), &format!("{ours:#?}"), &format!("{theirs:#?}"), &mut out);

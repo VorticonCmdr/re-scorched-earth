@@ -2,6 +2,7 @@
 //! and at the end all variables must be equal. Each area of the game has its list of functions in a file of its own.
 
 mod base;
+mod economy;
 
 use crate::host::{Script, Waiting};
 use crate::pictures::game;
@@ -10,6 +11,7 @@ use scorch_core::platform::host::InputEvent;
 use scorch_core::platform::num::low16;
 use scorch_core::player::PlayerId;
 use scorch_core::state::Game;
+use scorch_core::teams::TeamId;
 use std::error::Error;
 use std::path::Path;
 
@@ -19,8 +21,9 @@ type Res<T> = Result<T, Box<dyn Error>>;
 pub enum Arg {
     Int(i16),
     Text(Vec<u8>),
-    #[allow(dead_code, reason = "until the first area with players")]
     Player(PlayerId),
+    Team(TeamId),
+    Long(i32),
     Double(f64),
 }
 
@@ -83,7 +86,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 1] = [base::call];
+const AREAS: [Call; 2] = [base::call, economy::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -97,6 +100,8 @@ fn arg(word: &str) -> Res<Arg> {
     Ok(match word.split_at(1) {
         ("$", hex) => Arg::Text(bytes(hex)?),
         ("p", number) => Arg::Player(PlayerId::new(number.parse()?)),
+        ("t", number) => Arg::Team(TeamId::new(number.parse()?)),
+        ("l", number) => Arg::Long(number.parse()?),
         ("d", hex) => Arg::Double(f64::from_bits(u64::from_str_radix(hex, 16)?)),
         _ => Arg::Int(word.parse()?),
     })
@@ -158,7 +163,7 @@ fn play(g: &mut Game, waiting: &Waiting, folder: &Path, text: &str) -> Res<Optio
                 }
             }
             _ => {
-                if let Some(what) = base::check(g, &words, right)? {
+                if let Some(what) = economy::check(g, &words, right)? {
                     return differs(&what);
                 }
             }
