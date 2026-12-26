@@ -4,26 +4,30 @@
 //! Not in the table, because their form in Rust is different or they lie on the heap (load them in the scene if needed):
 //! comments.attack_comments, comments.die_comments, computer.ai_types, config.config_name, config.config_file,
 //! config.line, config.name, controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
-//! dialog.menu_get_key, dialog.raw_key_fn, dialog.drag_saved, digger.tunnels, dirtcolumns.dirt_columns,
-//! environment.random_land, environment.scanned_land, environment.terrain, firewall.debug_file, flame.fractal,
-//! game.blast_texture, game.players, game.dying_tank, game.teams, keyboard.old_int9,
-//! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw, meteor.meteor_pixels,
+//! dialog.menu_get_key, dialog.raw_key_fn, dialog.drag_saved, digger.tunnels, firewall.debug_file, flame.fractal,
+//! game.blast_texture, game.players, game.teams, keyboard.old_int9,
+//! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw,
 //! plasma.plasma_texture, playersetup.setup_dialogs, pointer.arrow, pointer.shape,
 //! pointer.saved, projectiles.step_hooks, projectiles.draw_shot_fn, projectiles.projectiles,
 //! rankings.rankings_dialogs, shield.shield_types, shop.max_cash, shop.max_interest,
-//! sky.star_factors, sky.sky_row_colors, sky.sky_bitmap, tankpanel.saved_area, videomodes.video_modes
+//! tankpanel.saved_area, videomodes.video_modes
 //!
 //! Without a counterpart in Rust, because closures hold them there: all variables of drawtank.cpp and tankicon.cpp, and
 //! g_shield_skip, g_shield_color, g_recolor_... of shield.cpp.
+//!
+//! `load_land` and `compare_land` do the kinds of land, the tables of the sky and the columns of falling dirt.
 
 use scorch_core::bigint::BigInt;
 use scorch_core::choices::{
     BlastScale, BombIcon, FlySound, PlayMode, PlayOrder, Scoring, Sky, Talking, TeamMode, Walls,
 };
+use scorch_core::dirtcolumns::DirtColumns;
+use scorch_core::environment::{DefaultLand, Land, Terrain};
 use scorch_core::exe::FarPtr;
 use scorch_core::platform::num::int;
 use scorch_core::play::ClickArea;
 use scorch_core::player::{Player, PlayerId, Target};
+use scorch_core::ranges::ScannedMountain;
 use scorch_core::state::Game;
 use scorch_core::table::Table;
 use scorch_core::teams::Team;
@@ -49,6 +53,13 @@ const SHIELD_TYPES: usize = 0x616c;
 const CURRENT_SHIELD: usize = 0xe1de;
 const STATUS_AREAS: usize = 0x56ae;
 const PALETTE_BUFFER: usize = 0x6862;
+const RANDOM_LAND: usize = 0xd4be;
+const SCANNED_LAND: usize = 0xd4ce;
+const TERRAIN: usize = 0xd4dc;
+const STAR_FACTORS: usize = 0x623e;
+const SKY_ROW_COLORS: usize = 0x6242;
+const SKY_BITMAP: usize = 0x6246;
+const DIRT_COLUMNS: usize = 0xce18;
 
 pub struct Snapshot(Vec<u8>);
 
@@ -480,6 +491,7 @@ variables! {
     0xdd50 game.dirt_blue,
     0xdd52 game.shot_deflected,
     0xdd54 game.deflecting_player,
+    0xdd58 game.dying_tank,
     0xdd5c game.tanks_settling,
     0xdd5e game.shadow_palette,
     0xe05e game.text_buffer,
@@ -603,20 +615,12 @@ variables! {
     0xe522 meteor.meteor_tail,
     0xe55e meteor.meteor_phase,
     0xe560 meteor.meteor_color,
-    0xe566 meteor.meteor_pixel_count,
-    0xe568 meteor.meteor_cx,
-    0xe56a meteor.meteor_cy,
     0x529c mirvdmg.mirv_hits,
     0xe56c mirvdmg.mirv_landed,
     0xcaaa oldshot.old_shot_stopped,
     0xcaac oldshot.old_shot_bounce,
-    0xe9c4 plasma.pd_x0,
-    0xe9c6 plasma.pd_y0,
-    0xe9c8 plasma.pd_x1,
-    0xe9ca plasma.pd_y1,
     0xe9cc plasma.pd_w,
     0xe9ce plasma.pd_h,
-    0xe9d0 plasma.pd_color,
     0xe9d2 plasma.pd_range,
     0xe9bc plasmafx.plasma_box_x0,
     0xe9be plasmafx.plasma_box_y0,
@@ -668,7 +672,6 @@ variables! {
     0xcebe projectiles.mips_a,
     0xcebe projectiles.mips_b,
     0x5f54 ranges.mountain_count,
-    0x5f56 ranges.mountain_name,
     0x6022 rankings.rankings_show_teams,
     0xec10 rankings.player_ranking,
     0xec24 rankings.team_ranking,
@@ -739,7 +742,6 @@ variables! {
     0xd030 sineland.wave_phase,
     0x621a sky.setting_up_file_land,
     0x623c sky.sky_was_random,
-    0x624a sky.sky_bitmap_state,
     0x624c sky.stars_made,
     0xecb8 sky.sky_height,
     0xecba sky.sky_column_bytes,
@@ -767,6 +769,92 @@ variables! {
     0xce38 walkline.ball_color,
     0xee9c uidisc.ui_center_x,
     0xee9e uidisc.ui_center_y,
+}
+
+impl Snapshot {
+    /// An array on the heap; empty if the pointer is null
+    fn array(&self, pointer: usize, length: i16) -> Table<i16> {
+        self.pointer(pointer).map_or_else(Table::default, |p| {
+            Table::from(
+                (0..usize::from(length.unsigned_abs())).map(|i| i16::take(&self.at(p)[2 * i..])).collect::<Vec<_>>(),
+            )
+        })
+    }
+
+    fn land(&self, offset: usize) -> Land {
+        let v = |o: usize| i16::take(&self.data(offset)[o..]);
+        Land { ceiling: v(2) != 0, bottom: v(4), top: v(6), direction: v(8) }
+    }
+
+    fn random_land(&self) -> DefaultLand {
+        let v = |o: usize| i16::take(&self.data(RANDOM_LAND)[o..]);
+        DefaultLand { land: self.land(RANDOM_LAND), bumpiness: v(0xa), steepness: v(0xc), flat: v(0xe) != 0 }
+    }
+
+    fn scanned_land(&self) -> ScannedMountain {
+        let name = self.pointer(DGROUP + SCANNED_LAND + 0xa).map(|p| self.text(p));
+        ScannedMountain { land: self.land(SCANNED_LAND), file_name: name }
+    }
+
+    fn terrain(&self) -> Terrain {
+        if self.pointer(DGROUP + TERRAIN) == Some(DGROUP + SCANNED_LAND) { Terrain::Scanned } else { Terrain::Random }
+    }
+
+    fn sky_bitmap(&self, g: &Game) -> Table<Vec<u8>> {
+        let bytes = usize::from(g.sky.sky_column_bytes.unsigned_abs());
+        let columns = self.pointer(DGROUP + SKY_BITMAP).into_iter().flat_map(|p| {
+            (0..=usize::from(g.gfxvars.screen_right.unsigned_abs()))
+                .map(move |x| self.pointer(p + 4 * x).unwrap_or_default())
+        });
+        Table::from(columns.map(|p| self.at(p)[..bytes].to_vec()).collect::<Vec<_>>())
+    }
+
+    fn load_land(&self, g: &mut Game) {
+        g.environment.random_land = self.random_land();
+        g.environment.scanned_land = self.scanned_land();
+        g.environment.terrain = self.terrain();
+        g.sky.star_factors = self.array(DGROUP + STAR_FACTORS, g.gfxvars.screen_bottom + 1);
+        g.sky.sky_row_colors = self.array(DGROUP + SKY_ROW_COLORS, g.gfxvars.screen_bottom + 1);
+        g.sky.sky_bitmap = self.sky_bitmap(g);
+        let columns = self.pointer(DGROUP + DIRT_COLUMNS);
+        let column = |i: usize| columns.map_or_else(Table::default, |p| self.array(p + 4 * i, g.gfxvars.screen_right));
+        g.dirtcolumns.dirt_columns = DirtColumns { top: column(0), gap: column(1), x: column(2) };
+    }
+
+    /// The tables of the sky only in the field, and only as far as the sky of now has filled them: the rest is what was on the
+    /// heap before.
+    fn compare_land(&self, g: &Game, out: &mut Vec<String>) {
+        let mut same = |what: &str, ours: String, theirs: String| {
+            if ours != theirs {
+                out.push(format!("{what} = {ours} instead of {theirs}"));
+            }
+        };
+        same("random_land", format!("{:?}", g.environment.random_land), format!("{:?}", self.random_land()));
+        same("scanned_land", format!("{:?}", g.environment.scanned_land), format!("{:?}", self.scanned_land()));
+        same("terrain", format!("{:?}", g.environment.terrain), format!("{:?}", self.terrain()));
+        let theirs = self.array(DGROUP + SKY_ROW_COLORS, g.gfxvars.screen_bottom + 1);
+        same("rows of the sky", g.sky.sky_row_colors.len().to_string(), theirs.len().to_string());
+        let sky = g.game.cfg_sky;
+        if theirs.is_empty() || matches!(sky, Sky::Plain | Sky::Random) {
+            return;
+        }
+        let rows = g.gfxvars.field_top..=g.gfxvars.field_bottom;
+        for y in rows.clone() {
+            same(&format!("sky_row_colors[{y}]"), g.sky.sky_row_colors[y].to_string(), theirs[y].to_string());
+        }
+        if sky == Sky::Stars {
+            let theirs = self.array(DGROUP + STAR_FACTORS, g.gfxvars.screen_bottom + 1);
+            for y in rows {
+                same(&format!("star_factors[{y}]"), g.sky.star_factors[y].to_string(), theirs[y].to_string());
+            }
+        }
+        if matches!(sky, Sky::Stars | Sky::Storm | Sky::Sunset) {
+            let theirs = self.sky_bitmap(g);
+            for x in g.gfxvars.field_left..=g.gfxvars.field_right {
+                same(&format!("sky_bitmap[{x}]"), format!("{:?}", g.sky.sky_bitmap[x]), format!("{:?}", theirs[x]));
+            }
+        }
+    }
 }
 
 /// The numbers of an item in `g_weapons`; the functions `split` and `at_split` are missing here.
@@ -805,6 +893,7 @@ impl Snapshot {
     /// Everything that the original knows, except for the list at the top of this file.
     pub fn load(&self, g: &mut Game) {
         load_variables(self, g);
+        self.load_land(g);
         (0..48).for_each(|i| load_item(self, g, i));
         g.game.players = Table::from((0..10).map(|i| self.player(i)).collect::<Vec<_>>());
         g.game.teams = Table::from((0..10).map(|i| self.team(i)).collect::<Vec<_>>());
@@ -829,6 +918,7 @@ impl Snapshot {
     pub fn compare(&self, g: &Game) -> Vec<String> {
         let mut out = Vec::new();
         compare_variables(self, g, &mut out);
+        self.compare_land(g, &mut out);
         (0..48).for_each(|i| compare_item(self, g, i, &mut out));
         for i in 0..10 {
             let (ours, theirs) = (&g.game.players[int(i)], &self.player(i));
