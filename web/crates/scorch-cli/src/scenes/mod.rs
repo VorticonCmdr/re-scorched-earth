@@ -2,6 +2,7 @@
 //! and at the end all variables must be equal. Each area of the game has its list of functions in a file of its own.
 
 mod base;
+mod turns;
 
 use crate::host::{Script, Tones, Waiting};
 use crate::pictures::game;
@@ -20,7 +21,8 @@ type Res<T> = Result<T, Box<dyn Error>>;
 pub enum Arg {
     Int(i16),
     Text(Vec<u8>),
-    #[allow(dead_code, reason = "until the first area with players")]
+    /// a kind of shield
+    Shield(i16),
     Player(PlayerId),
     Double(f64),
 }
@@ -84,7 +86,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 1] = [base::call];
+const AREAS: [Call; 2] = [base::call, turns::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -98,6 +100,7 @@ fn arg(word: &str) -> Res<Arg> {
     Ok(match word.split_at(1) {
         ("$", hex) => Arg::Text(bytes(hex)?),
         ("p", number) => Arg::Player(PlayerId::new(number.parse()?)),
+        ("s", number) => Arg::Shield(number.parse()?),
         ("d", hex) => Arg::Double(f64::from_bits(u64::from_str_radix(hex, 16)?)),
         _ => Arg::Int(word.parse()?),
     })
@@ -153,6 +156,12 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                 }
             }
             ["mouse", x, y] => g.machine.pointer.moved = (x.parse()?, y.parse()?),
+            ["mouse_at", ns, buttons, x, y] => {
+                let mut waiting = waiting.borrow_mut();
+                let ns = ns.parse()?;
+                waiting.push_back((ns, InputEvent::PointerMoved { dx: x.parse()?, dy: y.parse()? }));
+                waiting.push_back((ns, InputEvent::PointerButtons(buttons.parse()?)));
+            }
             ["call", name, args @ ..] => {
                 let args = args.iter().map(|w| arg(w)).collect::<Res<Vec<_>>>()?;
                 let [ax, time, picture] = right.split(' ').collect::<Vec<_>>()[..] else {
@@ -174,7 +183,8 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                 }
             }
             _ => {
-                if let Some(what) = base::check(g, &words, right)? {
+                let check = if matches!(words[0], "nearest" | "nth") { turns::check } else { base::check };
+                if let Some(what) = check(g, &words, right)? {
                     return differs(&what);
                 }
             }

@@ -59,6 +59,10 @@ class P(int):
     """a player"""
 
 
+class S(int):
+    """a kind of shield"""
+
+
 class D(float):
     """a double"""
 
@@ -134,6 +138,8 @@ class Scene:
                 m.wr(at, x + b"\0"); val.append((at >> 4) << 16 | (at & 15)); at += len(x) + 1; fmt += "I"; out.append("$" + x.hex())
             elif isinstance(x, P):
                 val.append(far_ptr(DATA["g_players"] + 0xCA * int(x))); fmt += "I"; out.append("p%d" % x)
+            elif isinstance(x, S):
+                val.append(far_ptr(DATA["g_shield_types"] + 16 * int(x))); fmt += "I"; out.append("s%d" % x)
             elif isinstance(x, D):
                 val.append(float(x)); fmt += "d"; out.append("d" + struct.pack(">d", x).hex())
             else:
