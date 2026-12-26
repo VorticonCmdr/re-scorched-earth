@@ -42,9 +42,9 @@ extern int    g_field_right;                 /* 0xef3c */
 extern int    g_field_bottom;                 /* 0xef38 */
 extern int    g_box_edge_rows;               /* 0x6e28 */
 extern int    g_color_count;                /* 0x6e2c */
-extern int    g_gfx_ready;                  /* 0x6ed6 */
 
-extern double g_aspect_threshold;           /* 0x6ed8 */
+
+int g_gfx_ready = 0;                    /* 0x6ed6 */
 extern double cfg_mouse_rate;                     /* 0x6e2e */
 extern double g_joystick_scale_y;                     /* 0x6e46 */
 extern double g_pixel_aspect;                /* 0x6e5a */
@@ -75,7 +75,7 @@ init_graphics()
     set_pixel_aspect(m->aspect);
     g_screen_right = m->width - 1;
     g_screen_bottom = m->height - 1;
-    g_box_edge_rows = (m->aspect < g_aspect_threshold) ? 3 : 2;
+    g_box_edge_rows = (m->aspect < 0.8) ? 3 : 2;
     g_color_count = m->field8;
     g_field_left = 0;
     g_field_top = 0;
