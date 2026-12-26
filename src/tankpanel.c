@@ -87,11 +87,11 @@ extern int  g_field_left;           /* 0xef42                                 */
 extern int  g_field_right;          /* 0xef3c                                 */
 extern int  g_color_panel;          /* 0xef28                                 */
 extern int  g_color_text;           /* 0xef22                                 */
-extern int  g_panel_x;              /* 0xe6fc : left column of the panel      */
-extern long g_saved_area;           /* 0xe6fe/0xe700 : save/restore handle    */
-extern int  g_move_dirty;           /* 0x539e : set if the tank actually moved*/
 extern char g_text_buffer[];        /* 0xe05e                                 */
-extern char g_fmt_fuel[];           /* 0x53a0 : sprintf format                */
+
+int g_move_dirty = 0;                   /* 0x539e : set if the tank actually moved*/
+int g_panel_x;                          /* 0xe6fc : left column of the panel      */
+long g_saved_area;                      /* 0xe6fe/0xe700 : save/restore handle    */
 extern char far *g_msg_fuel;      /* 0x2328/0x232a                          */
 
 /* same-module (seg 3667) forward calls -> far-call-opt */
@@ -133,7 +133,7 @@ void tank_move_panel()
     draw_raised_box(g_panel_x + 0x5c, g_field_top, 0x12, 0x14, g_color_panel);
     draw_raised_box(g_panel_x + 0x13, g_field_top, 0x48, 0x14, g_color_panel);
     set_draw_color(g_color_text);
-    sprintf(g_text_buffer, g_fmt_fuel, g_msg_fuel, player_fuel(g_current_player));
+    sprintf(g_text_buffer, "%s: %d", g_msg_fuel, player_fuel(g_current_player));
     draw_text(g_panel_x + 0x18, g_field_top + 5, g_text_buffer);
     draw_move_arrow(g_panel_x + 5,    g_field_top + 0xa, -1);
     draw_move_arrow(g_panel_x + 0x69, g_field_top + 0xa, 1);
