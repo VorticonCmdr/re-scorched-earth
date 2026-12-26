@@ -13,6 +13,8 @@ from oracle import FN, DATA, STUB
 EVENTS = ["setup_round_environment", "place_tanks", "sequential_round_loop", "computer_turn", "fire_shot", "detonate_shot",
           "settle_after_shot", "settle_dirt", "tank_dies", "explode", "death_siren", "death_flames", "death_melt", "death_static_ball", "tank_fly_apart",
           "death_star_burst", "funky_explode", "drop_tanks", "draw_nuke_blast", "hostile_sky_event", "show_rankings"]
+# places inside of functions: from here to the end of a blast nothing waits for the screen
+FN["blast_drawing"] = (0x4D1E, 0x186); EVENTS.append("blast_drawing")
 how, out = sys.argv[1:3]
 seed = int(sys.argv[3]) if len(sys.argv) > 3 else 1
 types = [int(c) for c in (sys.argv[4] if len(sys.argv) > 4 else "1111")]

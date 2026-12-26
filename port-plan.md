@@ -373,6 +373,25 @@ Small throw-away tests first. **If one fails, change section 2 before anything e
 
 Also here: the porting rules (`web/PORTING.md`), and `gen_addresses.py`.
 
+**Results (2026-12-26): all six pass, section 2 stays as it is.** How to repeat them: `web/README.md`.
+
+| # | Result |
+|---|---|
+| 0.1 | Worker blocked for 180 s in Chromium 161, Firefox 162 and WebKit 27.2: 360 of 360 keys, about 180 files stored, 60 pictures a second. WebKit is Playwright's, not the Safari app itself |
+| 0.2 | `crossOriginIsolated` is true in all three browsers with `vite dev`, `vite preview`, and a static host with a service worker |
+| 0.3 | The oracle plays whole rounds between computer players, always the same for the same seed. Its video model equals the game's own drawing code in 1,500 random calls |
+| 0.4 | `X87` equals the original for 10,000 inputs of each function and for 768 flights with 830,068 steps. Plain `f64` differs in 1 of 10,000 `solve_power` calls, and in the last bits of 83 flights, never on another pixel. D4 stays because it makes the test "equal or not" |
+| 0.5 | 10 fast Cyborgs need about 45 ms of floating point for a round of 25 s |
+| 0.6 | Same round with the same seed, event by event. Machine speed measured by the game: 258, DOSBox 261. Baby Missiles in a round that was not used for the fit: flights 1.2% too short, explosions 9.4%. Whole rounds: within 2.5% |
+
+Open points of 0.6:
+- The drawing of a blast is 2% off, the rest of the 9.4% is the wait for the screen. It should take half a frame (8.3 ms) on
+  average, in DOSBox it took 10.2 ms (standard error 0.6, 42 blasts). 0.25 ms of that is the measurement. The reason for the rest
+  is not known.
+- Drawing the land differs by up to 28%, because `draw_sky_pixel` has one cost for all kinds of sky.
+- The reference is DOSBox with 26,800 cycles, not a real 486DX2-66.
+- Only Baby Missiles, one Nuke and two death effects were timed. Other weapons have loops of their own; compare them in wave 4.
+
 ### Phase 1: page and files
 
 npm project, Rust workspace with the settings of 5.1, Vite plugin, start screen, checksum, EXE loader, shared buffer, canvas, worker.

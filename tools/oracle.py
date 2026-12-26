@@ -26,10 +26,16 @@ STUB = 0xE000
 BIOS = 0xF000
 mpmath.mp.prec = 200
 
-# Cost of the platform functions in nanoseconds. The same table is in web/crates/scorch-core/src/platform/clock.rs
-COST = dict(put=1700, get=1700, hline=2000, line_px=500, vline=2000, fill=2000, fill_px=350,
-            image=2000, image_px=600, key=9000, pointer=9000, tick=1500, dac=4000, fp50=28000,
-            step=0)             # step: one round of update_projectiles, mostly floating point
+# Cost of the platform functions in nanoseconds, for a 486DX2-66 as DOSBox emulates it (26,800 cycles). Fitted to
+# measured rounds, see oracle_clock.py. The same table is in web/crates/scorch-core/src/platform/clock.rs
+COST = dict(put=1480, get=2190, hline=1200, hline_px=410, vline=1100, vline_px=112, fill=1300, fill_px=150,
+            image=1400, image_px=112, key=9000, pointer=9000, tick=1500, dac=4000, fp50=30170,
+            # calculations without a platform function, besides the pixels: update_projectiles, flight_check_pixel,
+            # draw_sky_pixel, draw_dirt_pixel
+            step=13280, path=14580, sky=2650, land=2200,
+            read=7250,          # a call of fread; a scanned mountain has one for two pixels
+            text=11660, glyph=58040,        # a call of draw_text, and each character in it
+            disc=2950)          # a call of disc_offset_to_screen with its share of the other disc functions (79 instructions)
 NAMES = list(COST)
 HALF = 163500                   # one pass of timer channel 0 (divisor 327, mode 3) in 1/1000 input clocks
 CLOCK = 1193182                 # input clocks per second
@@ -291,6 +297,13 @@ class Machine:
         H(L(0x1421), lambda m: m.fret(M.atan2(*map(M.mpf, m.args("2d")))))
         # measure_mips: the floating point loop calls no platform function, so each round of it is charged
         H("update_projectiles", lambda m: m.charge("step"))
+        H("flight_check_pixel", lambda m: m.charge("path"))
+        H("_fread", lambda m: m.charge("read"))
+        H("disc_offset_to_screen", lambda m: m.charge("disc"))
+        H("draw_text", lambda m: m.charge("text"))
+        H((0x5589, 0x715), lambda m: m.charge("glyph")); H((0x5589, 0x7CA), lambda m: m.charge("glyph"))
+        H("draw_dirt_pixel", lambda m: m.charge("land"))
+        H("draw_sky_pixel", lambda m: m.charge("sky"))
         H((0x2A4A, 0x134), lambda m: m.charge("fp50"))
 
     def fret(self, v):
@@ -317,7 +330,7 @@ class Machine:
         else:                                           # the driver mixes up the two here
             at, n = (-d) & 0xFFFF, x1 + 1
         off = ((at >> 2) + y * 90) & 0xFFFF; p = x1 & 3
-        self.charge("hline"); self.charge("line_px", n)
+        self.charge("hline"); self.charge("hline_px", n)
         self.run(p, off, n, c)
         self.ret()
     def run(self, p, off, n, c):
@@ -331,7 +344,7 @@ class Machine:
                 self.wr(a, b * (cnt - first))
     def vline(self, x, y1, y2, c):
         n = abs(y1 - y2) + 1; off = (x // 4 + y1 * 90) & 0xFFFF; a = self.plane(x); b = bytes([c & 0xFF])
-        self.charge("vline"); self.charge("line_px", n)
+        self.charge("vline"); self.charge("vline_px", n)
         for i in range(n):
             self.wr(a + ((off + 90 * i) & 0xFFFF), b)
         self.ret()

@@ -22,4 +22,4 @@ cargo install --root target/tools wasm-bindgen-cli@0.2.131 --locked
 | Original program without DOSBox | `target/venv/bin/python ../tools/oracle_round.py 1 1111 round.png` |
 | The oracle's video model equals the game's own drawing code | `target/venv/bin/python ../tools/oracle_video.py` |
 | Port equals the original | see `PORTING.md`, section 8 |
-| Clock against DOSBox | `../tools/oracle_clock.py` |
+| Clock against DOSBox | `../tools/oracle_clock.py dosbox a.json 5`, then `oracle b.json 5`, with DOSBox at 26,800 cycles and the game on drive E: |
