@@ -61,8 +61,12 @@ int x1, y1, x2, y2;
     }
 }
 
-extern int  g_wipe_block_size;          /* 0x1c66 */
-extern int  g_wipe_x1, g_wipe_y1, g_wipe_x2, g_wipe_y2;     /* 0xce50 */
+
+int g_wipe_block_size = 5;              /* 0x1c66 */
+int g_wipe_x1;                          /* 0xce50 */
+int g_wipe_y1;                          /* 0xce52 */
+int g_wipe_x2;                          /* 0xce54 */
+int g_wipe_y2;                          /* 0xce56 */
 extern int  g_color_panel;              /* 0xef28 */
 extern void (*g_fill_rect)();           /* 0xef14 */
 extern void (*g_hline)();               /* 0xef0c */
