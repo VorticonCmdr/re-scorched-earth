@@ -9,11 +9,11 @@ const SIZE: usize = 250;
 #[derive(Clone, Debug)]
 pub struct Random {
     /// C: `g_rand_table`
-    table: [u16; SIZE],
+    pub table: [u16; SIZE],
     /// C: `g_random_index`
-    index: usize,
+    pub index: usize,
     /// C: `g_gauss_has_spare`, `g_gauss_spare`
-    gauss_spare: Option<f64>,
+    pub gauss_spare: Option<f64>,
 }
 
 impl Default for Random {

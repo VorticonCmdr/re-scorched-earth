@@ -118,9 +118,19 @@ web/target/venv/bin/python tools/oracle_vectors.py web/target/vectors    # the o
 cd web && cargo run --release -p scorch-cli -- vectors target/vectors    # the port must agree
 ```
 
-Functions that draw or change the state get a **scene**: `tools/oracle_scenes.py` makes a list of calls in the original and notes
-result, time and a hash of screen and palette after each. `scorch-cli scenes` makes the same calls in the port, and names the first
-one that differs. Add the scene to the Python file and its functions to `call` in `scenes.rs`.
+Functions that draw or change the state get a **scene**, in both languages:
+
+- `tools/scenes/<area>.py`: calls in the original. The text at the top of `tools/oracle_scenes.py` shows how; a scene can start at the
+  main menu or after a round between computer players.
+- `crates/scorch-cli/src/scenes/<area>.rs`: the same functions in the port (macro `calls!`), and one entry in `AREAS` of `scenes/mod.rs`.
+
+```
+target/venv/bin/python ../tools/oracle_scenes.py target/scenes <scene or area>     # the original calculates
+cargo run --release -p scorch-cli -- scenes target/scenes ../game [scene]          # the port must agree
+```
+
+The port gets the memory of the original first (`snapshot.rs`). After each call result, time on the virtual clock, screen and
+number of random numbers must be equal, and at the end all variables, players, teams, items and pixels.
 
 `tools/oracle.py` can call any function (`Machine.call`),
 stop anywhere (`Machine.hook`) and play whole rounds (`tools/oracle_round.py`).

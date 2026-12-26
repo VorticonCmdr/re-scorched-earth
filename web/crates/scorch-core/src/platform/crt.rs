@@ -5,7 +5,7 @@ use super::num::low16;
 /// `srand` and `rand`.
 #[derive(Clone, Debug)]
 pub struct CrtRand {
-    state: u32,
+    pub state: u32,
 }
 
 impl Default for CrtRand {

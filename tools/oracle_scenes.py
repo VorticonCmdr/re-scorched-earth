@@ -1,24 +1,84 @@
-"""Scenes: a list of calls that the original makes; `scorch-cli scenes` makes the same calls in the port.
+"""Scenes: calls that the original makes; `scorch-cli scenes` makes the same calls in the port.
 
-    web/target/venv/bin/python tools/oracle_scenes.py web/target/vectors [name ...]     # writes scenes_<name>.txt
+    web/target/venv/bin/python tools/oracle_scenes.py web/target/scenes [scene or file ...]
 
-After each call the file has the result, the time that the call took on the virtual clock, and a hash of the screen, the
-palette and the position of the random numbers. The first difference therefore names the call that is wrong.
-Lines: `set <variable> <number>`, `call <function> <arguments> = <ax> <nanoseconds> <hash>`; a text is `$` and its bytes in hex.
+The scenes are in tools/scenes/*.py. Each is a function with `@scene` that gets a `Scene`:
+
+    @scene
+    def boxes(s):                                       # starts at the main menu, screen empty (360x480), seed 1
+        s.set(g_box_edge_rows=3)                        # any variable of ghidra/game_symbols.txt or src/, by its C name
+        s.call("draw_raised_box", 20, 20, 120, 40, 9)   # integers, bytes (a text), P(3) = player 3, D(1.5) = a double
+    @scene(start=game([1, 7]))                          # ... after a round of a Moron against a Cyborg
+
+`s.m` is the Machine of oracle.py, to change records on the heap and so on. At the start and after each `set` the whole memory
+is written to a file, and the port loads it (web/crates/scorch-cli/src/snapshot.rs lists what). After each call the list
+has result, time and a hash of the screen, the palette and the position of the random numbers, so the first difference names the
+call that is wrong. At the end all variables, players, teams and pixels are compared: a scene checks more than its results.
 """
+import importlib
 import os
+import re
+import struct
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from oracle import DATA, DG, STUB, Machine, far_ptr, signed  # noqa: E402,F401
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "scenes")]
+sys.modules.setdefault("oracle_scenes", sys.modules[__name__])
+from oracle import DATA, DG, DS, FN, STUB, Machine, far_ptr, play_round, signed  # noqa: E402,F401
 
 SCENES = {}
-TEXT = 0x9F800                  # free memory for texts
+TEXT = 0x9F800                  # free memory for texts and results
 
 
-def scene(f):
-    SCENES[f.__name__] = f
+def scene(f=None, start=None):
+    if f is None:
+        return lambda f: scene(f, start)
+    SCENES[f.__name__] = (f, start or menu, f.__module__)
     return f
+
+
+def menu():
+    """the main menu, with an empty screen"""
+    m = Machine(seed=1).boot()
+    m.call("x360_set_mode")
+    return m
+
+
+def game(types, seed=1, until="show_rankings", tanks=None, **settings):
+    """a round between computer players up to the first call of a function; `cfg_...` are settings"""
+    def start():
+        m = Machine(seed=seed)
+        play_round(m, types, tanks, dict(dict(cfg_fast_computers=1), **settings), until)
+        m.u.reg_write(__import__("unicorn").x86_const.UC_X86_REG_DS, DS)
+        m.hooks_off = True
+        return m
+    return start
+
+
+class P(int):
+    """a player"""
+
+
+class D(float):
+    """a double"""
+
+
+def locals_of_modules():
+    """name -> address of the variables that have their address only in a comment of the source"""
+    out = {}
+    for f in os.listdir(os.path.join(HERE, "../src")):
+        for x in re.finditer(r"^[a-z][^\n;(]*?\b(\w+)\s*(?:\[[^\n]*?)?(?:=[^\n]*?)?;[^\n]*/\*\s*0x([0-9a-f]{4})\b",
+                             open(os.path.join(HERE, "../src", f), encoding="latin1").read(), re.M):
+            out[x[1]] = int(x[2], 16)
+    return out
+
+
+LOCALS = locals_of_modules()
+
+
+def at(name):
+    """offset of a variable in the data segment"""
+    return DATA.get(name) or LOCALS[name]
 
 
 def fnv(data, h=0x811C9DC5):
@@ -33,133 +93,70 @@ def fnv(data, h=0x811C9DC5):
     return h
 
 
-def at(name):
-    """variables without a name in tools/datamap.txt"""
-    return dict(g_mark_hotkeys=0x70E2, g_hotkey_color=0xF2D8, g_pointer_on=0x7030, g_pointer_show_count=0x7032, g_pointer_shape_id=0x7034).get(name, name)
-
-
 class Scene:
-    def __init__(self, m):
-        self.m = m; self.lines = ["clock %d" % m.now(), "palette " + bytes(m.dac).hex()]
-        self.note(*COLORS, "g_box_edge_rows", "g_mark_hotkeys", "g_hotkey_color", "g_screen_right", "g_screen_bottom",
-                  "g_field_left", "g_field_top", "g_field_right", "g_field_bottom")
-        self.lines += ["double %s %s" % (n, m.rd(DG + DATA[n], 8)[::-1].hex()) for n in ("cfg_mouse_rate", "g_mouse_scale_x")]
-        self.lines.append("double pixel_aspect " + m.rd(DG + DATA["g_pixel_aspect"], 8)[::-1].hex())
-        self.call("x360_set_mode")
+    def __init__(self, name, folder, m):
+        self.m = m; self.name = name; self.folder = folder; self.lines = []; self.count = 0
+        self.stale = True
 
-    def note(self, *names):
-        """tell the port the value of a variable"""
-        for n in names:
-            self.lines.append("set %s %d" % (n, self.m.g(at(n))))
+    def dump(self):
+        m = self.m; n = "%s_%d.bin" % (self.name, self.count); self.count += 1
+        with open(os.path.join(self.folder, n), "wb") as f:
+            f.write(struct.pack("<Q", m.now()) + m.rd(0, 0xE0000) + bytes(m.dac))
+        return n
+
+    def load(self):
+        """the port gets the memory as it is now; needed after changes through `s.m`"""
+        self.lines.append("load " + self.dump()); self.stale = False
+
+    def compare(self):
+        self.lines.append("compare " + self.dump())
 
     def set(self, **v):
         for n, x in v.items():
-            self.m.set(at(n), x); self.lines.append("set %s %d" % (n, x))
+            self.m.set(at(n), x, f="<d" if isinstance(x, float) else "<h")
+        self.stale = True
+
+    def key(self, ms, *codes):
+        """scan codes from the keyboard, some ms from now; before the call that reads them"""
+        t = self.m.now() / 1e6 + ms
+        self.m.key(t, *codes); self.lines += ["key %d %d" % (int(t * 1e6), c) for c in codes]
+
+    def line(self, text):
+        """a line for a check of your own, see `play` in scenes/mod.rs"""
+        if self.stale:
+            self.load()
+        self.lines.append(text)
 
     def call(self, name, *a, f=None):
-        """integers and texts (bytes)"""
         m = self.m; at = TEXT; out = []; fmt = ""; val = []
         for x in a:
             if isinstance(x, bytes):
                 m.wr(at, x + b"\0"); val.append((at >> 4) << 16 | (at & 15)); at += len(x) + 1; fmt += "I"; out.append("$" + x.hex())
+            elif isinstance(x, P):
+                val.append(far_ptr(DATA["g_players"] + 0xCA * int(x))); fmt += "I"; out.append("p%d" % x)
+            elif isinstance(x, D):
+                val.append(float(x)); fmt += "d"; out.append("d" + struct.pack(">d", x).hex())
             else:
                 val.append(x); fmt += "h"; out.append(str(x))
+        if self.stale:
+            self.load()
         t = m.now(); r = m.call(name, f or fmt, *val)[0]
         self.lines.append("call %s = %d %d %08x" % (" ".join([name] + out), signed(r), m.now() - t, self.hash()))
+        return signed(r)
 
     def hash(self):
         m = self.m
-        return fnv(bytes(m.dac), fnv(m.rd(0xA0000, 0x40000)))
-
-
-COLORS = ["g_color_" + c for c in "cursor text disabled white panel grey45 black light_edge dark_edge shadow_edge".split()]
-
-
-@scene
-def drawing(s):
-    s.call("set_draw_color", 3)
-    for a in ((10, 10, 100, 60), (300, 400, 20, 5), (50, 5, 50, 300), (5, 200, 340, 200), (100, 100, 100, 100), (200, 30, 180, 90)):
-        s.call("draw_line", *a)
-    s.call("draw_raised_box", 20, 20, 120, 40, 9); s.call("draw_raised_box", 200, 20, 14, 14, 5)
-    s.set(g_box_edge_rows=3); s.call("draw_raised_box", 20, 120, 120, 40, 9); s.set(g_box_edge_rows=2)
-    s.call("draw_sunken_frame", 30, 200, 200, 300); s.call("draw_groove", 210, 200, 300)
-    for r in (0, 1, 2, 7, 30, 61):
-        s.call("ui_draw_disc", 180, 240, r, r + 1); s.call("ui_draw_ring", 60 + r, 350, r, r + 20)
-    s.call("ui_draw_disc", 5, 5, 20, 33); s.call("ui_draw_ring", 355, 470, 30, 34)
-    for c, t in ((152, b"~Hot ~keys and @A keys @\x18"), (7, b"~no hot key"), (12, b"The quick brown fox jumps over the lazy dog, twice."), (12, bytes(range(128, 200)))):
-        s.call("set_draw_color", c); s.call("draw_text", 4, 60 + c * 2, b"%s", t)
-    s.call("set_hotkey_color", 200); s.call("set_draw_color", 152); s.call("draw_text", 40, 440, b"%s", b"~File ~Quit")
-    for t in (b"Scorched", b"Wg@&%8"):
-        s.call("draw_big_text", 10, 260, t); s.call("draw_title_text", 100, 300, t); s.call("text_width", t)
-    for c in (0, 1, 65, 200, 255, 256):
-        s.call("font_has_char", c)
-    s.call("set_vga_color", 5, 63, 10, 200)
-
-
-@scene
-def pointer(s):
-    m = s.m
-    m.set(at("g_pointer_shape_id"), -1); m.set(at("g_pointer_show_count"), 0)
-    s.set(g_use_mouse=1, g_pointer_on=1)
-    s.call("x360_fill_box", 100, 100, 250, 380, 77)
-    s.call("pointer_set_colors", 1, 2, 3, 4, 5, 6); s.call("pointer_set_shape", 0); s.call("pointer_set_pos", 120, 130); s.call("pointer_show")
-    s.call("pointer_is_visible")
-    for x, y in ((3, 4), (-300, 20), (30, -500), (500, 7), (1, 900), (-9, -13), (0, 0)):
-        for f in ("pointer_update", "pointer_track"):
-            m.mouse[1:] = [x, y]; s.lines.append("mouse %d %d" % (x, y)); s.call(f)
-            if f == "pointer_track":
-                s.call("pointer_hide"); s.call("pointer_show")
-    s.call("pointer_hide"); s.call("pointer_set_pos", 700, -4); s.call("pointer_show"); s.call("pointer_reset_show")
-
-
-@scene
-def numbers(s):
-    for v in (0, 7, 10, 999, 1000, 65535, 123456, 9999999, 2147483647, -1, -1000, -52915):
-        m = s.m; r = m.call("long_to_string_commas", "i", v)
-        s.lines.append("text long_to_string_commas %d = $%s" % (v, m.cstr(r[1] * 16 + r[0]).hex()))
-    for i in range(300):
-        s.call("key_to_scancode", i)
-    for i in range(0x59):       # up to F12; above, the original reads variables that change
-        for shift in (0, 1, 2, 4, 0x40):
-            s.call("scancode_to_char", i, shift)
-
-
-@scene
-def scattering(s):
-    m = s.m
-    for a in ((0, 0, 40, 30), (5, 7, 30, 40), (1, 1, 32, 32), (0, 0, 360, 480), (3, 3, 1, 1)):
-        s.call("scatter_begin", *a)
-        L = []
-        m.set("g_color_count", 0)
-        for i in range(500):
-            r = m.call("scatter_next", "2I", far_ptr(0xF000), far_ptr(0xF002))[0]
-            L.append("end" if r else "%d,%d" % (m.g(0xF000), m.g(0xF002)))
-            if r: break
-        s.lines.append("points " + " ".join(L))
-
-
-@scene
-def dissolving(s):
-    m = s.m; places = []
-    m.wr(STUB * 16 + 0x300, b"\xcb")                    # the callback: a far return
-    m.hook((STUB, 0x300), lambda m: places.append(m.args("2h")))
-    for f, *a in (("dissolve_all", 9, 7), ("dissolve_all", 64, 33), ("dissolve_some", 360, 480, 300), ("dissolve_some", 200, 90, 1)):
-        places.clear(); m.call(f, "%dhI" % len(a), *a, STUB << 16 | 0x300)
-        s.lines.append(" ".join([f] + [str(x) for x in a]) + " = " + " ".join("%d,%d" % p for p in places))
-
-
-@scene
-def last_words(s):
-    m = s.m; before = m.rd(DG, 0x10000)                  # the original cuts the quotation in place; it is called only once
-    for seed in range(40):
-        m.wr(DG, before); m.seed = seed; m.call("random_init", "H", seed); del m.text[:]
-        m.call("print_exit_quote"); s.lines.append("exit_quote %d = $%s" % (seed, bytes(m.text).hex()))
+        return fnv(m.rd(DG + 0xEC06, 2), fnv(bytes(m.dac), fnv(m.rd(0xA0000, 0x40000))))
 
 
 if __name__ == "__main__":
-    out = sys.argv[1]; names = sys.argv[2:] or list(SCENES)
-    for n in names:
-        s = Scene(Machine(seed=1).boot())
-        SCENES[n](s)
-        open(os.path.join(out, "scenes_%s.txt" % n), "w").write("\n".join(s.lines) + "\n")
-        print("%s: %d lines" % (n, len(s.lines)))
+    out = sys.argv[1]; names = sys.argv[2:]
+    os.makedirs(out, exist_ok=True)
+    for n in sorted(os.listdir(os.path.join(HERE, "scenes"))):
+        if n.endswith(".py"):
+            importlib.import_module(n[:-3])
+    for n, (f, start, module) in SCENES.items():
+        if not names or n in names or module in names:
+            s = Scene(n, out, start()); f(s); s.compare()
+            open(os.path.join(out, n + ".txt"), "w").write("\n".join(s.lines) + "\n")
+            print("%s: %d lines" % (n, len(s.lines)), flush=True)

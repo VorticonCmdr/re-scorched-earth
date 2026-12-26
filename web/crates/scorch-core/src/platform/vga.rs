@@ -273,6 +273,12 @@ impl Vga {
 
     /// The whole memory, for comparisons with the original.
     #[must_use]
+    pub fn memory_mut(&mut self) -> &mut [u8] {
+        self.changed = true;
+        &mut self.memory
+    }
+
+    #[must_use]
     pub fn memory(&self) -> &[u8] {
         &self.memory
     }
