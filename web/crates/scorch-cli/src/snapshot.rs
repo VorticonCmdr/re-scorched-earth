@@ -246,7 +246,7 @@ impl Cell for Option<PlayerId> {
 impl Cell for PlayerId {
     const SIZE: usize = 4;
     fn take(b: &[u8]) -> Self {
-        <Option<Self> as Cell>::take(b).unwrap_or_default()
+        <Option<Self> as Cell>::take(b).unwrap_or(Self::NOBODY)
     }
 }
 

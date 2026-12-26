@@ -34,13 +34,13 @@ pub fn barrel_clear_distance(g: &mut Game, p: PlayerId) -> i16 {
     todo!()
 }
 
-/// `count_tanks_by_side` (2276:014e): living tanks left and right of p.
-pub fn count_tanks_by_side(g: &mut Game, p: PlayerId) -> (i16, i16) {
+/// `count_tanks_by_side` (2276:014e): living tanks left and right of p, and the side with more of them: -1 left, 1 right, by chance if equal.
+pub fn count_tanks_by_side(g: &mut Game, p: PlayerId) -> (i16, i16, i16) {
     todo!()
 }
 
-/// `count_enemies_by_side` (2276:01e7): the same without allied tanks.
-pub fn count_enemies_by_side(g: &mut Game, p: PlayerId) -> (i16, i16) {
+/// `count_enemies_by_side` (2276:01e7): the same without allied tanks (`not_a_target`).
+pub fn count_enemies_by_side(g: &mut Game, p: PlayerId) -> (i16, i16, i16) {
     todo!()
 }
 
