@@ -23,16 +23,18 @@
 #include <stdio.h>
 #include <stdarg.h>
 
-extern int   g_debug_output;          /* 0x6e64 : 0 off / 1 mono / 2 file */
-extern int   g_debug_first;         /* 0x6e66 : 1 until the first call runs */
-extern char  g_dbg_filename[];      /* 0x6e68 : "scorch.dbg" */
-extern char  g_dbg_filemode[];      /* 0x6e73 : "wt" */
-extern char  g_dbg_fmt_s[];         /* 0x6e76 : "%s" */
-extern FILE far *g_debug_fp;        /* 0xef48 : open trace file */
-extern char  g_dbg_buffer[];        /* 0xef54 : formatted-line scratch */
 
 extern void mono_clear();           /* 4e60:0181 (forward, far-call-opt) */
 extern void mono_puts();            /* 4e60:00b6 (forward, far-call-opt) */
+
+char g_mono_attr = 7;                   /* 0x6e62 */
+int g_debug_output = 1;                 /* 0x6e64 : 0 off / 1 mono / 2 file */
+int g_debug_first = 1;                  /* 0x6e66 : 1 until the first call runs */
+FILE *g_debug_fp;                       /* 0xef48 : open trace file */
+char *g_mono_screen;                    /* 0xef4c : b000:0000 */
+int g_mono_row;                         /* 0xef50 */
+int g_mono_col;                         /* 0xef52 */
+char g_dbg_buffer[256];                 /* 0xef54 : formatted-line scratch */
 
 void debug_printf(char *fmt, ...)
 {
@@ -43,7 +45,7 @@ void debug_printf(char *fmt, ...)
     if (g_debug_first == 1) {
         g_debug_first = 0;
         if (g_debug_output == 2) {
-            g_debug_fp = fopen(g_dbg_filename, g_dbg_filemode);
+            g_debug_fp = fopen("scorch.dbg", "wt");
             if (g_debug_fp == 0)
                 return;
         } else {
@@ -53,7 +55,7 @@ void debug_printf(char *fmt, ...)
     va_start(ap, fmt);
     vsprintf(g_dbg_buffer, fmt, ap);
     if (g_debug_output == 2) {
-        fprintf(g_debug_fp, g_dbg_fmt_s, g_dbg_buffer);
+        fprintf(g_debug_fp, "%s", g_dbg_buffer);
         fflush(g_debug_fp);
     } else {
         mono_puts(g_dbg_buffer);
@@ -61,10 +63,7 @@ void debug_printf(char *fmt, ...)
     return;
 }
 
-extern char far *g_mono_screen;     /* 0xef4c : b000:0000 */
-extern int  g_mono_row;             /* 0xef50 */
-extern int  g_mono_col;             /* 0xef52 */
-extern char g_mono_attr;            /* 0x6e62 */
+
 void mono_scroll();
 
 /* mono_puts (4e60:00b6): text to the monochrome screen. */
