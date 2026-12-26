@@ -24,20 +24,22 @@ extern int  (*g_get_pixel)(int x, int y);           /* 0xeef8 */
 extern int  (*g_put_pixel)(int x, int y, int color);/* 0xeef4 */
 
 /* lightning-bolt running state (unnamed in symbols; consecutive DGROUP ints) */
-extern int  g_bolt_x;        /* 0xee34 */
-extern int  g_bolt_y;        /* 0xee36 */
-extern int  g_bolt_flag38;   /* 0xee38 : set 1 ("reached ground"/done) */
-extern int  g_bolt_flag3a;   /* 0xee3a : set 1 ("stop stepping")       */
-extern int  g_bolt_minx;     /* 0xee3c */
-extern int  g_bolt_maxx;     /* 0xee3e */
-extern int  g_bolt_maxy;     /* 0xee40 */
-extern int  g_bolt_tank_hit; /* 0xee44 : set 1 when a tank was struck  */
 
 struct player { char _pad[0xca]; };    /* 0xca-byte records */
 extern struct player g_players[];      /* 0xd568 */
 
 extern void hit_tank();                /* 4912:04b2 (inter-seg far call) */
 extern int  random_below();            /* 3bf9:048b (inter-seg far call) */
+
+int g_bolt_x;                           /* 0xee34 */
+int g_bolt_y;                           /* 0xee36 */
+int g_bolt_flag38;                      /* 0xee38 : set 1 ("reached ground"/done) */
+int g_bolt_flag3a;                      /* 0xee3a : set 1 ("stop stepping")       */
+int g_bolt_minx;                        /* 0xee3c */
+int g_bolt_maxx;                        /* 0xee3e */
+int g_bolt_maxy;                        /* 0xee40 */
+int g_bolt_count;                       /* 0xee42 */
+int g_bolt_tank_hit;                    /* 0xee44 : set 1 when a tank was struck  */
 
 /* lightning_step (480f:000c): the per-pixel callback walked along the bolt.
  *   - off the sides: stop (or wrap the x coordinate to the far edge);
@@ -113,7 +115,7 @@ extern int  cfg_sky;                   /* 0x5110: 3 = storm */
 extern int  cfg_sound;                 /* 0xef46 */
 extern int  g_field_top;               /* 0xef40 */
 extern int  g_field_bottom;            /* 0xef38 */
-extern int  g_bolt_count;              /* 0xee42 */
+
 extern int  (*g_palette_set_entry)();  /* 0xef08: index, r, g, b */
 extern int  (*g_palette_upload)();     /* 0xeefc: first, count */
 extern void beep();                    /* 0x4571:0007 */
