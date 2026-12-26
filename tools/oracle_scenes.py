@@ -233,7 +233,7 @@ class Scene:
                 val.append(x); fmt += "h"; out.append(str(x))
         if self.stale:
             self.load()
-        t = m.now(); self.limit = max([t] + [e[0] for e in m.events]) + self.patience
+        t = m.now(); self.limit = max(e[0] for e in m.events) + self.patience if m.events else t + 600 * 10**9    # a long shot polls too
         r, high = m.call(name, f or fmt, *val)
         if name == "dialog_create":
             self.dialogs.append(high << 16 | r)

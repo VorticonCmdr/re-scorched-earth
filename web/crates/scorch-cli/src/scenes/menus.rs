@@ -3,6 +3,7 @@
 use super::{Arg, Res, arg, calls};
 use scorch_core::dialog::{self as d, Action, Allowed, Click, DialogId, Enabled, Kind, Outcome};
 use scorch_core::state::Game;
+use scorch_core::{filedlg, itemdesc, mainmenu, settings, sysmenu, updatewin};
 use std::fmt::Write;
 
 // Callbacks of the scenes. `setup_idle_count` counts, because nobody else uses it.
@@ -122,6 +123,22 @@ calls! { g;
     "dialog_push_key" (key: Int) => d::dialog_push_key(g, key);
     "draw_key_name" (x: Int, y: Int, key: Int) => d::draw_key_name(g, x, y, key);
     "dialog_dim_others" (w: Dialog, i: Int, dim: Int) => d::dialog_dim_others(g, w, i, dim != 0);
+    "show_item_description" (ctx: Text, item: Int) => itemdesc::show_item_description(g, &ctx, item);
+    "show_no_kibitzing" () => updatewin::show_no_kibitzing(g);
+    "show_update" (in_shop: Int) => updatewin::show_update(g, in_shop != 0);
+    "ask_yes_no" (question: Text) => sysmenu::ask_yes_no(g, &question);
+    "show_error_message" (text: Text) => filedlg::show_error_message(g, &text);
+    "ask_file_name" (title: Text, button: Text) =>
+        // the address of g_file_name, or 0
+        filedlg::ask_file_name(g, &title, &button).map_or(0, |_| -0x13a6);
+    "save_game" () => filedlg::save_game(g);
+    "load_game" () => filedlg::load_game(g);
+    "system_menu" () => sysmenu::system_menu(g);
+    "is_filename_char" (key: Int) => mainmenu::is_filename_char(g, key);
+    "run_settings_submenu" (w: Dialog, i: Int) => { mainmenu::run_settings_submenu(g, w, i); };
+    "run_main_menu" () => mainmenu::run_main_menu(g);
+    "load_config" (file: Text, graphics: Int) => settings::load_config(g, &file, graphics != 0);
+    "save_config" () => settings::save_config(g);
     "spinner_step" (w: Dialog, i: Int, dir: Int) => d::spinner_step(g, w, i, dir);
 }
 

@@ -5,7 +5,7 @@
 //! comments.attack_comments, comments.die_comments, computer.ai_types (only the names are loaded), config.config_name, config.config_file,
 //! controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
 //! dialog.drag_saved, firewall.debug_file, game.players, game.teams,
-//! keyboard.kb_hook, keyboard.kb_player_keys, mainmenu.icon_draw, plasma.plasma_texture,
+//! keyboard.kb_hook, keyboard.kb_player_keys, plasma.plasma_texture,
 //! rankings.rankings_close_time (see `TIME_ZONE`), playersetup.setup_dialogs, rankings.rankings_dialogs, shield.shield_types (only the items), shop.max_cash, shop.max_interest, tankpanel.saved_area,
 //! videomodes.video_modes
 //!
@@ -731,7 +731,6 @@ variables! {
     0xecd8 mainmenu.cfg_attack_comments,
     0xed18 mainmenu.cfg_die_comments,
     0xed58 mainmenu.small_menu,
-    0xed5e mainmenu.icon_count,
     0xe522 meteor.meteor_tail,
     0xe55e meteor.meteor_phase,
     0xe560 meteor.meteor_color,
