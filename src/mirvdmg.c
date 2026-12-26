@@ -29,7 +29,7 @@
  *      a single-screen play mode, else 5), beeping at si%10==5 / ==0, then
  *      blacks palette entries 0..24 and uploads;
  *   4. for every landed warhead, damages every living tank within radius by
- *      (int)((radius-dist)*g_mirv_damage/radius) * (g_current_weapon+1),
+ *      (int)((radius-dist)*1e+02/radius) * (g_current_weapon+1),
  *      capped to 110 if over 100, via hit_tank; then redraws the blast
  *      with walk_disc(...,draw_sky_pixel);
  *   5. clears g_mirv_hits and calls settle_after_shot.
@@ -88,16 +88,12 @@ extern struct player g_players[];       /* 0xd568 */
 
 /* ---- landed-warhead positions: int pairs at DGROUP 0xe56c, stride 4 ---- */
 struct mirv_landed { int x; int y; };
-extern struct mirv_landed g_mirv_landed[];   /* 0xe56c */
 
 extern int    g_current_weapon;         /* 0xe344 */
-extern int    g_mirv_hits;              /* 0x529c */
-extern int    g_mirv_radius[2];         /* 0x529e */
 extern int    cfg_play_mode;            /* 0x5188 */
 extern int    cfg_sound;                /* 0xef46 */
 extern int    cfg_maxplayers;           /* 0x50d4 */
 extern double g_explosion_scale;        /* 0x50da */
-extern float  g_mirv_damage;            /* 0x52aa (float, loaded as dword)   */
 
 /* far function pointers through the graphics driver table */
 extern void (far *g_palette_rotate)();      /* 0xef04 : (first, count)       */
@@ -117,6 +113,12 @@ extern void sound();                      /* 0:a281   (Borland sound?)     */
 extern void delay();                  /* 0:9af6   (Borland delay?)     */
 extern void speaker_off();                /* 4571:0168                     */
 extern int  settle_after_shot();          /* 1a4a:23f8                     */
+
+int g_mirv_hits = 0;                    /* 0x529c */
+int g_mirv_radius[2] = { 20, 35 };      /* 0x529e */
+int g_mirv_count[2] = { 5, 9 };         /* 0x52a2: 5, 9 */
+int g_mirv_spread[2] = { 50, 20 };      /* 0x52a6 */
+struct mirv_landed g_mirv_landed[100];  /* 0xe56c */
 
 void mirv_apply_damage()
 {
@@ -166,7 +168,7 @@ void mirv_apply_damage()
             dy = g_mirv_landed[si].y - g_players[di].y;
             dx = sqrt(dx * dx + dy * dy);
             if (radius > dx) {
-                dmg = (int)((radius - dx) * g_mirv_damage / radius);
+                dmg = (int)((radius - dx) * 1e+02 / radius);
                 dmg = (g_current_weapon + 1) * dmg;
                 if (dmg > 100)
                     dmg = 110;
@@ -200,8 +202,7 @@ struct hit_target { char _p0[0xa2]; int health; /* +0xa2 */ };
 
 extern struct projectile far *g_projectiles;    /* 0xceb8 */
 extern int  g_projectile_index;     /* 0xe4da */
-extern int  g_mirv_count[2];        /* 0x52a2: 5, 9 */
-extern int  g_mirv_spread[2];      /* 0x52a6 */
+
 extern int  g_mirv_warheads_left;   /* 0xcebc */
 extern struct hit_target far *g_hit_player;     /* 0xe1e4 */
 extern int  g_hit_was_shield;       /* 0xe1e8 */
