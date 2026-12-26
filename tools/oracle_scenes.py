@@ -7,7 +7,8 @@ The scenes are in tools/scenes/*.py. Each is a function with `@scene` that gets 
     @scene
     def boxes(s):                                       # starts at the main menu, screen empty (360x480), seed 1
         s.set(g_box_edge_rows=3)                        # any variable of ghidra/game_symbols.txt or src/, by its C name
-        s.call("draw_raised_box", 20, 20, 120, 40, 9)   # integers, bytes (a text), P(3) = player 3, D(1.5) = a double,
+        s.call("draw_raised_box", 20, 20, 120, 40, 9)   # integers, bytes (a text), P(3) = player 3, T(3) = team 3,
+                                                        # L(70000) = a long, D(1.5) = a double,
                                                         # W(0) = a dialog, F("dialog_ok"), Ints(...), Texts(...)
     @scene(start=game([1, 7]))                          # ... after a round of a Moron against a Cyborg
 
@@ -78,6 +79,14 @@ class Ints(tuple):
 
 class Texts(tuple):
     """char **"""
+
+
+class L(int):
+    """a long"""
+
+
+class T(int):
+    """a team"""
 
 
 def locals_of_modules():
@@ -197,6 +206,10 @@ class Scene:
                 m.wr(at, x + b"\0"); val.append((at >> 4) << 16 | (at & 15)); at += len(x) + 1; fmt += "I"; out.append("$" + x.hex())
             elif isinstance(x, P):
                 val.append(far_ptr(DATA["g_players"] + 0xCA * int(x))); fmt += "I"; out.append("p%d" % x)
+            elif isinstance(x, T):
+                val.append(far_ptr(DATA["g_teams"] + 0x16 * int(x))); fmt += "I"; out.append("m%d" % x)
+            elif isinstance(x, L):
+                val.append(int(x)); fmt += "i"; out.append("l%d" % x)
             elif isinstance(x, D):
                 val.append(float(x)); fmt += "d"; out.append("d" + struct.pack(">d", x).hex())
             elif isinstance(x, W):

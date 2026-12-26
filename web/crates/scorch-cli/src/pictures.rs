@@ -1,4 +1,4 @@
-use scorch_core::drawicon::{draw_item_icon, draw_item_icon_shaded, draw_small_icon, erase_item_icon};
+use scorch_core::drawicon::{item_icon_erase_on, item_icon_on, item_icon_shaded_on, small_icon_on};
 use scorch_core::exe::Exe;
 use scorch_core::font::Glyph;
 use scorch_core::gallery::{View, draw};
@@ -34,10 +34,10 @@ pub fn check(folder: &str, game_folder: &str) -> Res<bool> {
         }
         match name {
             "glyph" => Glyph::new(&exe, number).draw(&mut vga, 8, 8, color),
-            "item" => draw_item_icon(&mut vga, &exe, 8, 8, number.into(), color),
-            "shaded" => draw_item_icon_shaded(&mut vga, &exe, 8, 8, number.into()),
-            "erase" => erase_item_icon(&mut vga, &exe, 8, 8, number.into(), color),
-            "small" => draw_small_icon(&mut vga, &exe, 8, 8, number.into(), color),
+            "item" => item_icon_on(&mut vga, &exe, 8, 8, number.into(), color),
+            "shaded" => item_icon_shaded_on(&mut vga, &exe, 8, 8, number.into()),
+            "erase" => item_icon_erase_on(&mut vga, &exe, 8, 8, number.into(), color),
+            "small" => small_icon_on(&mut vga, &exe, 8, 8, number.into(), color),
             _ => return Err(format!("unknown function {name}").into()),
         }
         let ours: String = (4..28)

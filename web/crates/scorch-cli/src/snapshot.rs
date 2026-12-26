@@ -2,11 +2,12 @@
 //! clock (8 bytes), memory from 0 to 640 KB, the four planes of the screen, the palette.
 //!
 //! Not in the table, because their form in Rust is different or they lie on the heap (load them in the scene if needed):
-//! comments.attack_comments, comments.die_comments, computer.ai_types, config.config_name, config.config_file,
-//! config.line, config.name, controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
+//! comments.attack_comments, comments.die_comments, computer.ai_types (only the names are loaded), config.config_name,
+//! config.config_file, controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
 //! dialog.drag_saved, firewall.debug_file, game.players, game.teams, keyboard.kb_hook, keyboard.kb_player_keys,
 //! plasma.plasma_texture, play.status_areas, playersetup.setup_dialogs,
-//! rankings.rankings_dialogs, shield.shield_types, shield.shield_skip, shop.max_cash, shop.max_interest,
+//! rankings.rankings_dialogs, shield.shield_types (only the items), shield.shield_skip,
+//! rankings.rankings_close_time (see `TIME_ZONE`), shop.max_cash, shop.max_interest,
 //! tankicon.barrel_pixels, tankicon.x, tankicon.y,
 //! tankicon.color, tankpanel.saved_area, videomodes.video_modes
 //!
@@ -67,6 +68,9 @@ const STEP_HOOKS: usize = 0x1c80;
 const DRAW_SHOT_FN: usize = 0x1c8a;
 const PROJECTILES: usize = 0xceb8;
 const PROJECTILE_SIZE: usize = 0x6c;
+const RANKINGS_CLOSE_TIME: usize = 0xec40;
+/// `time` of Borland takes the clock of the computer for New York and adds these seconds in June; `Machine::time` does not.
+const TIME_ZONE: i32 = 4 * 3600;
 const RANDOM_LAND: usize = 0xd4be;
 const SCANNED_LAND: usize = 0xd4ce;
 const TERRAIN: usize = 0xd4dc;
@@ -147,7 +151,7 @@ impl Snapshot {
             green: v(0x1e),
             blue: v(0x20),
             computer_type: v(0x22),
-            type_hidden: v(0x24) != 0,
+            type_hidden: v(0x24),
             field_26: v(0x26),
             parachute_ready: v(0x28) != 0,
             trigger_on: v(0x2a) != 0,
@@ -778,7 +782,6 @@ variables! {
     0x6022 rankings.rankings_show_teams,
     0xec10 rankings.player_ranking,
     0xec24 rankings.team_ranking,
-    0xec40 rankings.rankings_close_time,
     0xec44 rankings.rankings_leader_color,
     0x60a6 reassign.type_width_known,
     0xec46 reassign.name_width,
@@ -881,6 +884,20 @@ variables! {
 }
 
 impl Snapshot {
+    /// `item` of a kind of shield
+    fn shield_item(&self, i: usize) -> i16 {
+        i16::take(self.data(SHIELD_TYPES + i * 16 + 14))
+    }
+
+    fn rankings_close_time(&self) -> i32 {
+        i32::take(self.data(RANKINGS_CLOSE_TIME)) - TIME_ZONE
+    }
+
+    fn static_text(&self, g: &Game, offset: usize) -> &'static [u8] {
+        let b = self.data(offset);
+        g.exe.text_at(FarPtr { offset: u16::take(b), segment: u16::take(&b[2..]) })
+    }
+
     /// An array on the heap; empty if the pointer is null
     fn array(&self, pointer: usize, length: i16) -> Table<i16> {
         self.pointer(pointer).map_or_else(Table::default, |p| {
@@ -969,7 +986,7 @@ impl Snapshot {
 /// The numbers of an item in `g_weapons`, and the functions of the warheads
 fn load_item(s: &Snapshot, g: &mut Game, i: usize) {
     let b = s.data(WEAPONS + i * 0x34);
-    let name = g.exe.text_at(FarPtr { offset: u16::take(b), segment: u16::take(&b[2..]) });
+    let name = s.static_text(g, WEAPONS + i * 0x34);
     let w = &mut g.items.weapons[int(i)];
     w.name = name;
     w.blast_radius.load(&b[0xe..]);
@@ -995,6 +1012,9 @@ fn compare_item(s: &Snapshot, g: &Game, i: usize, out: &mut Vec<String>) {
         ("price_term", w.price_term.differs(&b[0x24..])),
         ("market_price", w.market_price.differs(&b[0x2c..])),
     ];
+    if w.name != s.static_text(g, WEAPONS + i * 0x34) {
+        out.push(format!("item {i}: another name"));
+    }
     for (field, d) in differences {
         out.extend(d.map(|d| format!("item {i}: {field} = {d}")));
     }
@@ -1042,8 +1062,15 @@ impl Snapshot {
         load_variables(self, g);
         self.load_land(g);
         (0..48).for_each(|i| load_item(self, g, i));
+        for i in 0..7 {
+            g.computer.ai_types[int(i)].name = self.static_text(g, AI_TYPES + i * 16);
+        }
+        for (i, shield) in g.shield.shield_types.iter_mut().enumerate() {
+            shield.item = self.shield_item(i);
+        }
         g.game.players = Table::from((0..10).map(|i| self.player(i)).collect::<Vec<_>>());
         g.game.teams = Table::from((0..10).map(|i| self.team(i)).collect::<Vec<_>>());
+        g.rankings.rankings_close_time = self.rankings_close_time();
         g.shop.max_cash = self.big(DGROUP + MAX_CASH);
         g.shop.max_interest = self.big(DGROUP + MAX_INTEREST);
         g.random.table = <[u16; 250]>::take(self.data(RANDOM_TABLE));
@@ -1088,6 +1115,11 @@ impl Snapshot {
         self.compare_shots(g, &mut out);
         self.compare_land(g, &mut out);
         (0..48).for_each(|i| compare_item(self, g, i, &mut out));
+        for (i, shield) in g.shield.shield_types.iter().enumerate() {
+            if shield.item != self.shield_item(i) {
+                out.push(format!("shield {i}: item {} instead of {}", shield.item, self.shield_item(i)));
+            }
+        }
         for i in 0..10 {
             let (ours, theirs) = (&g.game.players[int(i)], &self.player(i));
             different(&format!("player {i}"), &format!("{ours:#?}"), &format!("{theirs:#?}"), &mut out);

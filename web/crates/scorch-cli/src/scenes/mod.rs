@@ -3,6 +3,7 @@
 
 mod base;
 mod computers;
+mod economy;
 mod land;
 mod menus;
 mod weapons;
@@ -16,6 +17,7 @@ use scorch_core::platform::num::low16;
 use scorch_core::player::PlayerId;
 use scorch_core::savearea::{restore_screen_area, save_screen_area};
 use scorch_core::state::Game;
+use scorch_core::teams::TeamId;
 use std::error::Error;
 use std::path::Path;
 
@@ -26,6 +28,8 @@ pub enum Arg {
     Int(i16),
     Text(Vec<u8>),
     Player(PlayerId),
+    Team(TeamId),
+    Long(i32),
     Double(f64),
     Dialog(DialogId),
     /// a callback, by its name in C or in the scene
@@ -93,7 +97,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 5] = [base::call, computers::call, land::call, menus::call, weapons::call];
+const AREAS: [Call; 6] = [base::call, computers::call, economy::call, land::call, menus::call, weapons::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -107,6 +111,8 @@ fn arg(word: &str) -> Res<Arg> {
     Ok(match word.split_at(1) {
         ("$", hex) => Arg::Text(bytes(hex)?),
         ("p", number) => Arg::Player(PlayerId::new(number.parse()?)),
+        ("m", number) => Arg::Team(TeamId::new(number.parse()?)),
+        ("l", number) => Arg::Long(number.parse()?),
         ("d", hex) => Arg::Double(f64::from_bits(u64::from_str_radix(hex, 16)?)),
         ("w", number) => Arg::Dialog(DialogId::new(number.parse()?)),
         ("f", name) => Arg::Function(name.into()),
@@ -197,6 +203,8 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
             [name, ..] => {
                 let what = if computers::CHECKS.contains(name) {
                     computers::check(g, &words, right)?
+                } else if economy::CHECKS.contains(name) {
+                    economy::check(g, &words, right)?
                 } else if menus::CHECKS.contains(name) {
                     menus::check(g, &words, right)?
                 } else {
