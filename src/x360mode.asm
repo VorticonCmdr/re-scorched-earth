@@ -8,7 +8,11 @@
 
         .MODEL  LARGE, C
         .DATA
-        EXTRN   g_crtc_360x480:WORD     ; 6840: 17 index/value pairs
+        PUBLIC  g_crtc_360x480
+g_crtc_360x480 LABEL WORD               ; 6840: 17 index/value pairs
+        DW      06b00h, 05901h, 05a02h, 08e03h, 05e04h, 08a05h
+        DW      00d06h, 03e07h, 04009h, 0ea10h, 0ac11h, 0df12h
+        DW      02d13h, 00014h, 0e715h, 00616h, 0e317h
 
 ROWBYTES EQU    90                      ; 360 / 4 planes
 SEQ     EQU     3c4h
