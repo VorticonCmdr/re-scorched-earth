@@ -2,7 +2,7 @@
 //! `tools/oracle_vectors.py` has written.
 //! `scorch-cli pictures <folder> <game>`: the same for font and icons; checks all mountains.
 //! `scorch-cli scenes <folder> <game> [scene ...]`: makes the calls of `tools/oracle_scenes.py`.
-//! `scorch-cli gallery <game> <file>`: the picture of the test page as width, height and RGB from 0 to 63.
+//! `scorch-cli play <game> <folder> <seed> <script> [argument ...]`: the program with input and pictures at given times, see `play.rs`.
 //! `scorch-cli round <game> <seed> <types> [mode [folder]]`: a round between computer players, compared with the files of
 //! `tools/oracle_replay.py` in the folder.
 //! `scorch-cli speed`: how fast the 80-bit numbers are.
@@ -10,6 +10,7 @@
 
 mod host;
 mod pictures;
+mod play;
 mod round;
 mod scenes;
 mod snapshot;
@@ -25,7 +26,7 @@ fn main() -> ExitCode {
         ["vectors", folder] => vectors::check(folder),
         ["pictures", folder, game] => pictures::check(folder, game),
         ["scenes", folder, game, names @ ..] => scenes::check(folder, game, names),
-        ["gallery", game, out] => pictures::gallery(game, out).map(|()| true),
+        ["play", game, folder, seed, script, args @ ..] => play::play(game, folder, seed, script, args),
         ["round", game, seed, types] => round::play(game, seed, types, "0", None),
         ["round", game, seed, types, mode] => round::play(game, seed, types, mode, None),
         ["round", game, seed, types, mode, folder] => round::play(game, seed, types, mode, Some(folder)),
@@ -34,7 +35,7 @@ fn main() -> ExitCode {
             Ok(true)
         }
         _ => {
-            Err("usage: scorch-cli vectors <folder> | pictures <folder> <game> | scenes <folder> <game> [scene ...] | gallery <game> <file> | round <game> <seed> <types> [mode [folder]] | speed"
+            Err("usage: scorch-cli vectors <folder> | pictures <folder> <game> | scenes <folder> <game> [scene ...] | play <game> <folder> <seed> <script> [argument ...] | round <game> <seed> <types> [mode [folder]] | speed"
                 .into())
         }
     };

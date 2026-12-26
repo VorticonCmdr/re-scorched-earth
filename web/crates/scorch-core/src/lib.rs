@@ -43,7 +43,6 @@ pub mod flame;
 pub mod font;
 pub mod funky;
 pub mod fuzzyblast;
-pub mod gallery;
 pub mod game;
 pub mod gfxvars;
 pub mod guidance;

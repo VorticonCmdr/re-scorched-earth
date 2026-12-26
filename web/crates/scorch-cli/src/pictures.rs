@@ -1,7 +1,6 @@
 use scorch_core::drawicon::{Icon, Paint, SHADES, draw_icon};
 use scorch_core::exe::Exe;
 use scorch_core::font::Glyph;
-use scorch_core::gallery::{View, draw};
 use scorch_core::platform::files::Files;
 use scorch_core::platform::vga::Vga;
 use scorch_core::ranges::{Mountain, valid_files};
@@ -56,13 +55,4 @@ pub fn check(folder: &str, game_folder: &str) -> Res<bool> {
     let good = names.iter().filter(|n| files.get(n).and_then(Mountain::decode).is_some_and(|m| m.rest == 0)).count();
     println!("mountains    {:6} found,    {good:5} decoded to the last byte", names.len());
     Ok(wrong == 0 && count > 0 && good == 10)
-}
-
-pub fn gallery(game_folder: &str, out: &str) -> Res<()> {
-    let (exe, files) = game(game_folder)?;
-    let f = draw(&exe, &files, View::default());
-    let mut bytes = [f.width.to_le_bytes(), f.height.to_le_bytes()].concat();
-    let palette = f.palette.as_chunks::<3>().0;
-    bytes.extend(f.pixels.iter().filter_map(|p| palette.get(usize::from(*p))).flatten());
-    Ok(std::fs::write(out, bytes)?)
 }

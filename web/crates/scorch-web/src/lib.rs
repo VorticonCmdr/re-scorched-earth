@@ -2,9 +2,10 @@
 #![deny(unsafe_code)]
 
 use scorch_core::exe::Exe;
-use scorch_core::gallery;
+use scorch_core::game::game_main;
 use scorch_core::platform::files::Files;
 use scorch_core::platform::host::{Frame, Host, InputEvent, TextCells};
+use scorch_core::state::Game;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 #[wasm_bindgen]
@@ -116,17 +117,21 @@ impl GameFiles {
     }
 }
 
-/// Does not return if everything is right. The result is the text of the error.
+/// Returns only the text of an error: the program itself ends with `Host::exit`. `environment` has `NAME=value`.
 #[wasm_bindgen]
 #[must_use]
 pub fn run(files: GameFiles, host: JsHost, args: Vec<String>, environment: Vec<String>, seed: Option<u16>) -> String {
-    let _ = (args, environment, seed); // for the game, see port-plan.md 6.7
     std::panic::set_hook(Box::new(|info| scorch_panic(&info.to_string())));
     let Some(file) = files.0.get("SCORCH.EXE") else {
         return "SCORCH.EXE is missing".into();
     };
-    match Exe::load(file) {
-        Ok(exe) => gallery::run(&exe, &files.0, &mut Browser(host)),
-        Err(e) => e.to_string(),
-    }
+    let exe = match Exe::load(file) {
+        Ok(exe) => exe,
+        Err(e) => return e.to_string(),
+    };
+    let mut g = Game::new(exe, files.0, Box::new(Browser(host)));
+    g.machine.seed = seed;
+    g.machine.environment =
+        environment.iter().filter_map(|v| v.split_once('=')).map(|(name, value)| (name.into(), value.into())).collect();
+    game_main(&mut g, &args.into_iter().map(String::into_bytes).collect::<Vec<_>>())
 }
