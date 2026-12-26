@@ -29,7 +29,7 @@ extern void fg_setcolor(int color);
 extern void fg_setmode(int mode);
 extern int  fg_testmode(int mode, int pages);
 
-int  g_fg_pages;                        /* 0x6e7a: pages that fit in the memory */
+int  g_fg_pages = 0;                       /* 0x6e7a: pages that fit in the memory */
 
 /* fg_driver_init (4e7e:0001) */
 void fg_driver_init(void)
