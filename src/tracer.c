@@ -25,7 +25,6 @@ extern struct player g_players[];           /* 0xd568, stride 0xca */
 extern int g_current_weapon;                /* 0xe344 */
 extern int cfg_maxplayers;                  /* 0x50d4 */
 extern int cfg_sound;                       /* 0xef46 */
-extern float g_blast_damage;                /* 0x683c (dword) */
 extern struct player far *g_hit_player;     /* 0xe1e4 */
 extern int g_hit_was_shield;                /* 0xe1e8 */
 extern int hit_tank();              /* 3912:04b2 */
@@ -50,11 +49,12 @@ extern void (*g_palette_upload)();          /* 0xeefc */
 extern int (*g_get_pixel)();                /* 0xeef8 */
 extern void (*g_put_pixel)();               /* 0xeef4 */
 extern void draw_sky_pixel();               /* 0x32c2:1519 */
-extern int g_blast_lo;                      /* 0xee8c */
-extern int g_blast_hi;                      /* 0xee8e */
 extern unsigned char far *g_blast_texture;  /* 0x5104 */
-extern int g_tex_ox;                        /* 0xee90 */
-extern int g_tex_oy;                        /* 0xee92 */
+
+int g_blast_lo;                         /* 0xee8c */
+int g_blast_hi;                         /* 0xee8e */
+int g_tex_ox;                           /* 0xee90 */
+int g_tex_oy;                           /* 0xee92 */
 extern int g_blast_texture_width;                    /* 0xe51e */
 extern void explode();                      /* 4d1e:015a, defined below */
 
@@ -175,7 +175,7 @@ int x, y, size, flag;
             int dmg;
             dist = sqrt(distance_squared(x, y, g_players[i].x, g_players[i].y));
             if ((double)size > dist) {
-                dmg = (int)((size - dist) * g_blast_damage / size);
+                dmg = (int)((size - dist) * 1e+02 / size);
                 dmg = (g_current_weapon + 1) * dmg;
                 if (dmg > 0x64)
                     dmg = 0x6e;
