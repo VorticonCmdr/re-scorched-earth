@@ -33,11 +33,25 @@ struct rect { int x1, y1, x2, y2; };
 
 extern struct item g_weapons[];         /* 0x11f6 */
 extern struct player *g_current_player; /* 0x5182 */
-extern struct rect *g_shield_skip;      /* 0xec7c: leave this area alone, or 0 */
-extern int  g_shield_color;             /* 0xec80 */
-extern int  g_recolor_top;              /* 0xec82 */
-extern int  g_recolor_from;             /* 0xec84 */
-extern int  g_recolor_to;               /* 0xec86 */
+
+struct shield g_shield_types[6] = {     /* 0x616c */
+    { 0, 0, 0, 0, 0, 0, 0, -1 },
+    { 1, 55, 16, 63, 63, 23, 2, 0 },
+    { 2, 100, 15, 63, 63, 63, 0, 0 },
+    { 3, 100, 15, 63, 23, 63, 1, 0 },
+    { 4, 150, 16, 63, 63, 63, 0, 0 },
+    { 5, 200, 16, 63, 53, 33, 4, 0 }
+};
+struct shield *g_shield_ptrs[6] = {
+    &g_shield_types[0], &g_shield_types[1], &g_shield_types[2], &g_shield_types[3],
+    &g_shield_types[4], &g_shield_types[5]
+}; /* 0x61cc */
+int g_shield_kind_count = 5;            /* 0x61e4 */
+struct rect *g_shield_skip;             /* 0xec7c: leave this area alone, or 0 */
+int g_shield_color;                     /* 0xec80 */
+int g_recolor_top;                      /* 0xec82 */
+int g_recolor_from;                     /* 0xec84 */
+int g_recolor_to;                       /* 0xec86 */
 extern int  g_item_mag_deflector;       /* 0xd558 */
 extern int  g_item_super_mag;           /* 0xd560 */
 extern int  g_auto_defense_panel;       /* 0x5108 */
