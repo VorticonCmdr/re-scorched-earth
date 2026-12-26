@@ -153,7 +153,7 @@ void human_turn()
     adjust_tank_contrast();
     shift = 0;
     if (g_current_player->inventory[g_current_player->weapon] <= 0) {
-        assert_failed_msg("play.cpp", 75L, "Current weapon <= 0 in TankPlay");
+        assert_failed_msg("play.cpp", 75L, "Current weapon <= 0 in TankPlays");
         select_weapon(0);
     }
     pointer_reset_show();
