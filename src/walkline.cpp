@@ -34,9 +34,10 @@ extern int   g_field_right;         /* 0xef3c */
 extern int   g_field_top;           /* 0xef40 */
 extern int   g_field_bottom;        /* 0xef38 */
 extern int   g_walls_wrap;          /* 0x510e : 1 for Wrap-around walls */
-extern int   g_ball_cx;             /* 0xce34 : static-ball centre x */
-extern int   g_ball_cy;             /* 0xce36 : static-ball centre y */
-extern int   g_ball_color;          /* 0xce38 : the ball's pixel colour */
+
+int g_ball_cx;                          /* 0xce34 : static-ball centre x */
+int g_ball_cy;                          /* 0xce36 : static-ball centre y */
+int g_ball_color;                       /* 0xce38 : the ball's pixel colour */
 extern "C" int   random_below(...);        /* 2bf9:048b */
 extern int   (*g_get_pixel)(...);      /* 0xeef8 */
 extern void  (*g_put_pixel)(...);      /* 0xeef4 */
@@ -79,8 +80,8 @@ extern "C" void  erase_player_bar(...);     /* 2ef5:0742 */
 extern void  (*g_fill_rect)(...);      /* 0xef14 : (col, row, ?, ?, ?) */
 extern int   cfg_play_mode;          /* 0x5188 */
 extern int   g_status_y;            /* 0x518e */
-extern int   g_status_name_right;               /* 0xe9de */
-extern int   g_status_name_x;               /* 0xe9dc */
+extern int  g_status_x[];                /* 0xe9d4: columns of the first line */
+extern int  g_status2_x[];               /* 0xe9e8: columns of the second line */
 extern int   g_color_panel;            /* 0xef28 */
 extern struct player *g_current_player; /* 0x5182 */
 extern int   cfg_talking_tanks;          /* 0x5118 */
@@ -89,10 +90,6 @@ struct weapon { char _p00[0x18]; int radius; char _p1a[0x1a]; };
 extern struct weapon g_weapons[];       /* 0x11f6 */
 extern struct player *g_dying_tank;  /* 0xdd58 (far) */
 extern int   cfg_status_bar;           /* 0x5142 */
-extern int   g_status_power_x;            /* 0xe9d6 */
-extern int   g_status_angle_x;            /* 0xe9da */
-extern int   g_status_max_power_x;            /* 0xe9ea */
-extern int   g_status_battery_x;            /* 0xe9ee */
 
 void death_siren(int color);                  /* defined below */
 void death_static_ball(int x, int y);            /* defined below */
@@ -125,10 +122,10 @@ void tank_dies(struct player *p)
     int pi;
 
     if (cfg_play_mode == 0 || cfg_play_mode == 2) {
-        (*g_fill_rect)(g_status_name_x, g_status_y, g_status_name_right - 1,
+        (*g_fill_rect)(g_status_x[4], g_status_y, g_status_x[5] - 1,
                         g_status_y + 0xb, g_color_panel);
         set_draw_color(p->color);
-        draw_text(g_status_name_x, g_status_y, p->name);
+        draw_text(g_status_x[4], g_status_y, p->name);
     }
     award_kill(g_current_player, p);
     if (cfg_talking_tanks > 1 || p->field_22 != 0)
@@ -209,16 +206,16 @@ void tank_dies(struct player *p)
     settle_dirt();
     if (cfg_play_mode == 1) {
         pi = p->field_a0;
-        erase_player_bar(pi * 6 + g_status_power_x, g_status_y + 1,
-                         pi * 6 + g_status_power_x + 5, g_status_y + 0xa, pi);
-        (*g_fill_rect)(pi * 0xb + g_status_angle_x, g_status_y,
-                        (pi + 1) * 0xb + g_status_angle_x - 1, g_status_y + 0xb,
+        erase_player_bar(pi * 6 + g_status_x[1], g_status_y + 1,
+                         pi * 6 + g_status_x[1] + 5, g_status_y + 0xa, pi);
+        (*g_fill_rect)(pi * 0xb + g_status_x[3], g_status_y,
+                        (pi + 1) * 0xb + g_status_x[3] - 1, g_status_y + 0xb,
                         g_color_panel);
         if (cfg_status_bar != 0) {
-            erase_player_bar(pi * 6 + g_status_max_power_x, g_status_y + 0xd,
-                             pi * 6 + g_status_max_power_x + 5, g_status_y + 0x16, pi);
-            erase_player_bar(pi * 6 + g_status_battery_x, g_status_y + 0xd,
-                             pi * 6 + g_status_battery_x + 5, g_status_y + 0x16, pi);
+            erase_player_bar(pi * 6 + g_status2_x[1], g_status_y + 0xd,
+                             pi * 6 + g_status2_x[1] + 5, g_status_y + 0x16, pi);
+            erase_player_bar(pi * 6 + g_status2_x[3], g_status_y + 0xd,
+                             pi * 6 + g_status2_x[3] + 5, g_status_y + 0x16, pi);
         }
     }
     return;
