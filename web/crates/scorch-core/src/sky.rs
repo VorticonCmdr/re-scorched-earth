@@ -62,8 +62,11 @@ impl State {
         self.sky_bitmap[x][index(y >> 3)] |= 1 << (y & 7);
     }
 
+    /// The flames of a dying tank at the right edge ask for columns beyond the picture when the walls wrap. The original reads
+    /// foreign memory there and draws the pixels at the left edge; here the answer is always no.
     fn get_bit(&self, x: i16, y: i16) -> bool {
-        self.sky_bitmap[x][index(y >> 3)] & 1 << (y & 7) != 0
+        let column = usize::try_from(x).ok().and_then(|x| self.sky_bitmap.get(x));
+        column.is_some_and(|bits| bits[index(y >> 3)] & 1 << (y & 7) != 0)
     }
 }
 
