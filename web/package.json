@@ -4,10 +4,18 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "node scripts/wasm.mjs && tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "test": "cargo test -q && node --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "test:oracle": "node scripts/oracle.mjs",
     "test:spike": "node spike/run.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

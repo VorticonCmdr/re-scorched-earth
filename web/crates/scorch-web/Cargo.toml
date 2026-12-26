@@ -10,6 +10,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 scorch-core = { path = "../scorch-core" }
+# the same version as the command line tool, see scripts/wasm.mjs
+wasm-bindgen = "=0.2.131"
 
 [lints]
 workspace = true

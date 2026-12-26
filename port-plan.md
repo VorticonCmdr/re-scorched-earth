@@ -398,6 +398,10 @@ npm project, Rust workspace with the settings of 5.1, Vite plugin, start screen,
 **Done when** the page shows a font table, all icons and a decoded mountain, all read live from the original files, and the
 "no game data in the build" test passes.
 
+**Result (2026-12-26): done.** The canvas in Chromium, Firefox and WebKit equals the picture of the native build in every pixel, with `vite dev`,
+`vite preview` and a static host in a subfolder. Font and icons equal the original's own drawing functions (409 pictures), all ten mountains
+decode to their last byte. Not used yet: `wasm-opt` (the WASM has 38 KB). Saving files (`storage.ts`) comes with phase 2.
+
 ### Phase 2: platform layer and wave 1
 
 Section 6 complete, then the base modules.

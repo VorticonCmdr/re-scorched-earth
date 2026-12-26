@@ -62,6 +62,7 @@ name = "scorch-web"
 version = "0.1.0"
 dependencies = [
  "scorch-core",
+ "wasm-bindgen",
 ]
 
 [[package]]

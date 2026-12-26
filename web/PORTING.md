@@ -112,7 +112,7 @@ Before a commit: `cargo fmt`, `cargo clippy --all-targets`, `cargo test`, `pytho
 
 ## State of the modules
 
-Phase 0 has ported single functions to prove the method; their modules are not complete.
+Phases 0 and 1 have ported single functions; their modules are not complete.
 
 | Module | Functions done |
 |---|---|
@@ -120,3 +120,9 @@ Phase 0 has ported single functions to prove the method; their modules are not c
 | walkline | `walk_line` |
 | guidance | `solve_power` |
 | projectiles | `compute_step_rates`; the first part of `update_projectiles` |
+| font | `init_font`, the pixel loop of `draw_text` (all 255 characters equal to the original except `~` and `@`, which `draw_text` treats differently) |
+| drawicon | all, equal to the original |
+| ranges | decoding of the files, the file check of `mountain_find_file`; `mountain_draw` is missing |
+| x360mode | `x360_put_pixel`, `x360_get_pixel` in `platform/vga.rs` |
+
+`gallery.rs` is not part of the game. It goes away when the game itself starts.
