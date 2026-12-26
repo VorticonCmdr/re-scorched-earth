@@ -38,7 +38,11 @@ struct weapon {                     /* stride 0x34 */
     char _r[0x12];
 };
 extern struct weapon g_weapons[];           /* 0x11f6 */
-extern double g_moron_buy_weights[];        /* 0x52ae */
+
+double g_moron_buy_weights[30] = {      /* 0x52ae */
+    0.0, 3.0, 2.0, 1.0, 2.0, 1.0, 0.2, 0.1, 0.2, 0.1, 0.0, 0.0, 0.2, 0.1, 0.1, 0.0, 0.0,
+    0.0, 0.0, 0.5, 0.5, 2.0, 0.5, 0.5, 2.0, 0.4, 0.2, 0.1, 0.2, 0.0
+};
 extern arbint player_get_cash(struct player *p);        /* 0x1089:0038 */
 extern void normalize_weights(int n, double *w);        /* 0x2bf9:01d5 */
 extern int  pick_weighted(int n, double *w);            /* 0x2bf9:0165 */
