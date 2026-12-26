@@ -275,7 +275,7 @@ fn simultaneous_computer_step(g: &mut Game) {
 }
 
 /// `draw_small_bar` (4249:05f2): 6 wide and up to 10 high
-fn draw_small_bar(g: &mut Game, x: i16, y: i16, value: i16, color: i16) {
+pub fn draw_small_bar(g: &mut Game, x: i16, y: i16, value: i16, color: i16) {
     let value = value.clamp(0, 10);
     if value != 10 {
         g.fill_rect(x, y, x + 5, y + 9 - value, g.gfxvars.color_black);

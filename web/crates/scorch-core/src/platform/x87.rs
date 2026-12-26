@@ -11,7 +11,7 @@
 //! assert_eq!(third, 1.0 / 3.0);
 //! ```
 
-use super::num::{count, exponent, high64, low_word, low64, wide, with_sign};
+use super::num::{count, exponent, high64, low_long, low_word, low64, wide, with_sign};
 use super::wide::{self, Wide};
 use std::cmp::Ordering;
 use std::ops::{Add, Div, Mul, Neg, Sub};
@@ -210,6 +210,12 @@ impl X87 {
     #[must_use]
     pub fn trunc_to_i16(self) -> i16 {
         low_word(self.trunc())
+    }
+
+    /// C: `(long)` of a floating point value. Numbers that do not fit wrap.
+    #[must_use]
+    pub fn trunc_to_i32(self) -> i32 {
+        low_long(self.trunc())
     }
 
     /// The ten bytes in memory, for tests: mantissa, then sign and exponent.

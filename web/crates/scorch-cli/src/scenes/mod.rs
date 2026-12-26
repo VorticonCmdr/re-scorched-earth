@@ -2,6 +2,7 @@
 //! and at the end all variables must be equal. Each area of the game has its list of functions in a file of its own.
 
 mod base;
+mod economy;
 mod land;
 mod menus;
 mod turns;
@@ -15,6 +16,7 @@ use scorch_core::platform::num::low16;
 use scorch_core::player::PlayerId;
 use scorch_core::savearea::{restore_screen_area, save_screen_area};
 use scorch_core::state::Game;
+use scorch_core::teams::TeamId;
 use std::error::Error;
 use std::path::Path;
 
@@ -27,6 +29,8 @@ pub enum Arg {
     /// a kind of shield
     Shield(i16),
     Player(PlayerId),
+    Team(TeamId),
+    Long(i32),
     Double(f64),
     Dialog(DialogId),
     /// a callback, by its name in C or in the scene
@@ -94,7 +98,7 @@ pub(crate) use calls;
 
 type Call = fn(&mut Game, &str, &[Arg]) -> Answer;
 /// One for each area.
-const AREAS: [Call; 4] = [base::call, land::call, menus::call, turns::call];
+const AREAS: [Call; 5] = [base::call, economy::call, land::call, menus::call, turns::call];
 
 pub fn bytes(hex: &str) -> Res<Vec<u8>> {
     let mut out = Vec::new();
@@ -109,6 +113,8 @@ fn arg(word: &str) -> Res<Arg> {
         ("$", hex) => Arg::Text(bytes(hex)?),
         ("p", number) => Arg::Player(PlayerId::new(number.parse()?)),
         ("s", number) => Arg::Shield(number.parse()?),
+        ("m", number) => Arg::Team(TeamId::new(number.parse()?)),
+        ("l", number) => Arg::Long(number.parse()?),
         ("d", hex) => Arg::Double(f64::from_bits(u64::from_str_radix(hex, 16)?)),
         ("w", number) => Arg::Dialog(DialogId::new(number.parse()?)),
         ("f", name) => Arg::Function(name.into()),
@@ -196,10 +202,12 @@ fn play(g: &mut Game, (waiting, tones): &(Waiting, Tones), folder: &Path, text: 
                     return differs(&format!("time {spent}"));
                 }
             }
+            [] => {}
             [name, ..] => {
                 let what = match *name {
                     "nearest" | "nth" => turns::check(g, &words, right)?,
                     name if menus::CHECKS.contains(&name) => menus::check(g, &words, right)?,
+                    name if economy::CHECKS.contains(&name) => economy::check(g, &words, right)?,
                     _ => match land::check(g, &words, right)? {
                         Some(what) => what,
                         None => base::check(g, &words, right)?,

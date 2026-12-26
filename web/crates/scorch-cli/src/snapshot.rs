@@ -2,12 +2,12 @@
 //! clock (8 bytes), memory from 0 to 640 KB, the four planes of the screen, the palette.
 //!
 //! Not in the table, because their form in Rust is different or they lie on the heap (load them in the scene if needed):
-//! comments.attack_comments, comments.die_comments, computer.ai_types, config.config_name, config.config_file,
-//! config.line, config.name, controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
+//! comments.attack_comments, comments.die_comments, computer.ai_types (only the names are loaded), config.config_name, config.config_file,
+//! controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
 //! dialog.drag_saved, digger.tunnels, firewall.debug_file, flame.fractal, game.blast_texture, game.players, game.teams,
 //! keyboard.kb_hook, keyboard.kb_player_keys, liquid.drops, mainmenu.icon_draw, plasma.plasma_texture,
 //! playersetup.setup_dialogs, projectiles.step_hooks, projectiles.draw_shot_fn, projectiles.projectiles,
-//! rankings.rankings_dialogs, shield.shield_types, shop.max_cash, shop.max_interest, tankpanel.saved_area,
+//! rankings.rankings_dialogs, shield.shield_types (only the items), shop.max_cash, shop.max_interest, tankpanel.saved_area,
 //! videomodes.video_modes
 //!
 //! Without a counterpart in Rust, because closures hold them there: all variables of drawtank.cpp and tankicon.cpp, and
@@ -141,7 +141,7 @@ impl Snapshot {
             green: v(0x1e),
             blue: v(0x20),
             computer_type: v(0x22),
-            type_hidden: v(0x24) != 0,
+            type_hidden: v(0x24),
             field_26: v(0x26),
             parachute_ready: v(0x28) != 0,
             trigger_on: v(0x2a) != 0,
@@ -863,12 +863,22 @@ impl Snapshot {
             }
         }
     }
+
+    /// `item` of a kind of shield
+    fn shield_item(&self, i: usize) -> i16 {
+        i16::take(self.data(SHIELD_TYPES + i * 16 + 14))
+    }
+
+    fn static_text(&self, g: &Game, offset: usize) -> &'static [u8] {
+        let b = self.data(offset);
+        g.exe.text_at(FarPtr { offset: u16::take(b), segment: u16::take(&b[2..]) })
+    }
 }
 
 /// The numbers of an item in `g_weapons`; the functions `split` and `at_split` are missing here.
 fn load_item(s: &Snapshot, g: &mut Game, i: usize) {
     let b = s.data(WEAPONS + i * 0x34);
-    let name = g.exe.text_at(FarPtr { offset: u16::take(b), segment: u16::take(&b[2..]) });
+    let name = s.static_text(g, WEAPONS + i * 0x34);
     let w = &mut g.items.weapons[int(i)];
     w.name = name;
     w.blast_radius.load(&b[0xe..]);
@@ -892,6 +902,9 @@ fn compare_item(s: &Snapshot, g: &Game, i: usize, out: &mut Vec<String>) {
         ("price_term", w.price_term.differs(&b[0x24..])),
         ("market_price", w.market_price.differs(&b[0x2c..])),
     ];
+    if w.name != s.static_text(g, WEAPONS + i * 0x34) {
+        out.push(format!("item {i}: another name"));
+    }
     for (field, d) in differences {
         out.extend(d.map(|d| format!("item {i}: {field} = {d}")));
     }
@@ -903,6 +916,12 @@ impl Snapshot {
         load_variables(self, g);
         self.load_land(g);
         (0..48).for_each(|i| load_item(self, g, i));
+        for i in 0..7 {
+            g.computer.ai_types[int(i)].name = self.static_text(g, AI_TYPES + i * 16);
+        }
+        for (i, shield) in g.shield.shield_types.iter_mut().enumerate() {
+            shield.item = self.shield_item(i);
+        }
         g.game.players = Table::from((0..10).map(|i| self.player(i)).collect::<Vec<_>>());
         g.game.teams = Table::from((0..10).map(|i| self.team(i)).collect::<Vec<_>>());
         g.game.current_shield = self.current_shield();
@@ -942,6 +961,11 @@ impl Snapshot {
         compare_variables(self, g, &mut out);
         self.compare_land(g, &mut out);
         (0..48).for_each(|i| compare_item(self, g, i, &mut out));
+        for (i, shield) in g.shield.shield_types.iter().enumerate() {
+            if shield.item != self.shield_item(i) {
+                out.push(format!("shield {i}: item {} instead of {}", shield.item, self.shield_item(i)));
+            }
+        }
         for i in 0..10 {
             let (ours, theirs) = (&g.game.players[int(i)], &self.player(i));
             different(&format!("player {i}"), &format!("{ours:#?}"), &format!("{theirs:#?}"), &mut out);

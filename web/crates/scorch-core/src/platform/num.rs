@@ -8,6 +8,12 @@ pub const fn low_word(v: i64) -> i16 {
     v as i16
 }
 
+/// C: `(long)` of a wider number: the low 32 bits.
+#[must_use]
+pub const fn low_long(v: i64) -> i32 {
+    v as i32
+}
+
 /// C: `(unsigned)` of an `int`: the same bits.
 #[must_use]
 pub const fn unsigned(v: i16) -> u16 {

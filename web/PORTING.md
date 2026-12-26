@@ -165,6 +165,7 @@ A module with `not ported yet` at its top is a skeleton: signatures and state, n
 | keyboard | all; own tests |
 | savearea, speaker, palette | all, equal in scenes `saved_areas`, `speaker`, `palette` |
 | dbgprintf, firewall, gfxvars, videomodes | all; follow the source |
+| player, teams, cash, award, items, market, config | all with a caller, equal in scenes `players`, `friends`, `money`, `goods`, `prices`, `settings_file`, `saved_players`, `status_line`; files byte for byte. Not compared yet: damage and turning (scene `damage`, needs sky, drawtank, simround, statshld, tankicon), the team dialog |
 | fgdriver, x360mode, gfxpos, timer, strutil, messages | replaced by `platform/` and the methods of `Game` |
 
 `gallery.rs` is not part of the game. It goes away when the game itself starts.
