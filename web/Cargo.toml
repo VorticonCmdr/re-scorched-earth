@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/scorch-core", "crates/scorch-cli", "crates/scorch-web"]
+members = ["crates/scorch-core", "crates/scorch-cli", "crates/scorch-web", "spike/speed"]
 
 [workspace.package]
 version = "0.1.0"
