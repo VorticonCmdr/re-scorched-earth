@@ -31,7 +31,8 @@ struct weapon {
 };
 
 extern int (*g_hline)();        /* 0xef0c: driver x1, x2, y, colour */
-extern int g_item_sel;          /* 0xd086 */
+
+int g_item_sel;                         /* 0xd086 */
 extern int g_color_light_edge;  /* 0xef2e */
 extern int g_color_dark_edge;   /* 0xef30 */
 
