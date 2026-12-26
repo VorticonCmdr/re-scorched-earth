@@ -42,6 +42,25 @@ for i in range(N):
     L.append(" ".join([bits(a), bits(b)] + [ext(to80(x)) for x in r]))
 write("functions", L)
 
+# --- font and icons: 24x24 pixels, drawn by the original at (8, 8) on colour 1
+def pictures():
+    m = Machine(seed=1).boot(); L = []
+    m.wr(0x9FFF0, b"%c\0"); fmt = 0x9FFF0000
+    def one(name, number, color, fn, f, *a):
+        m.call("x360_fill_box", "5h", 0, 0, 31, 31, 1); m.call(fn, f, *a)
+        L.append("%s %d %d %s" % (name, number, color, m.screen()[4:28, 4:28].tobytes().hex()))
+    for c in range(1, 256):
+        if c not in b"~@":                              # draw_text has another meaning for them
+            m.set("g_draw_color", 7); one("glyph", c, 7, "draw_text", "2hIh", 8, 8, fmt, c)
+    m.set("g_color_panel", 9)
+    for i in range(48):
+        one("item", i, 5, "draw_item_icon", "4h", 8, 8, i, 5); one("shaded", i, 0, "draw_item_icon_shaded", "3h", 8, 8, i)
+        one("erase", i, 9, "erase_item_icon", "3h", 8, 8, i)
+    for i in range(12):
+        one("small", i, 5, "draw_small_icon", "4h", 8, 8, i, 5)
+    write("pictures", L)
+pictures()
+
 m = Machine(seed=1).boot()
 heap = 0x9000                   # free memory for records
 

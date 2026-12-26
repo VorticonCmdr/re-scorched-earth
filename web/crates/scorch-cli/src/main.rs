@@ -1,8 +1,11 @@
 //! `scorch-cli vectors <folder>`: compares scorch-core with results of the original program, which
 //! `tools/oracle_vectors.py` has written.
+//! `scorch-cli pictures <folder> <game>`: the same for font and icons; checks all mountains.
+//! `scorch-cli gallery <game> <file>`: the picture of the test page as width, height and RGB from 0 to 63.
 //! `scorch-cli speed`: how fast the 80-bit numbers are.
 #![forbid(unsafe_code)]
 
+mod pictures;
 mod speed;
 mod vectors;
 
@@ -13,11 +16,15 @@ fn main() -> ExitCode {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match words.as_slice() {
         ["vectors", folder] => vectors::check(folder),
+        ["pictures", folder, game] => pictures::check(folder, game),
+        ["gallery", game, out] => pictures::gallery(game, out).map(|()| true),
         ["speed"] => {
             speed::print();
             Ok(true)
         }
-        _ => Err("usage: scorch-cli vectors <folder> | speed".into()),
+        _ => {
+            Err("usage: scorch-cli vectors <folder> | pictures <folder> <game> | gallery <game> <file> | speed".into())
+        }
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,

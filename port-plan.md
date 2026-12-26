@@ -115,7 +115,7 @@ so any other version gets a clear message instead of a broken game.
 ### 4.2 Reading the EXE
 
 1. Check the MZ header (0x6A00 bytes) and copy the load image.
-2. Apply the 812 relocations with segment base 0x1000, so that far pointers equal the addresses in `docs/`.
+2. Apply the 6,136 relocations with segment base 0x1000, so that far pointers equal the addresses in `docs/`.
 3. DGROUP starts at image offset 0x4f380. Read through typed functions: `i16`, `f64`, far pointer, C string, record array.
 
 Typical content: glyphs (70e4–94e9), 48 + 12 icons, 7 tank types, shop table, 289 messages (1f84–31f3), quotations,

@@ -26,6 +26,12 @@ pub const fn low16(v: u32) -> u16 {
     v as u16
 }
 
+/// The low 8 bits.
+#[must_use]
+pub const fn low_byte(v: u16) -> u8 {
+    v as u8
+}
+
 pub(super) const fn high64(v: u128) -> u64 {
     (v >> 64) as u64
 }
