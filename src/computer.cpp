@@ -93,7 +93,7 @@ AiMethod g_ai_types[7] = {            /* 0x0272 */
     { 0, ai_buy, spoiler_aim, spoiler_after_shot },
     { 0, ai_buy, cyborg_aim, cyborg_after_shot }
 };
-AiMethod *g_ai_method_list[7] = {       /* 0x02e2 */
+AiMethod *g_ai_type_ptrs[7] = {       /* 0x02e2 */
     &g_ai_types[0], &g_ai_types[1], &g_ai_types[2], &g_ai_types[3],
     &g_ai_types[4], &g_ai_types[5], &g_ai_types[6]
 };
