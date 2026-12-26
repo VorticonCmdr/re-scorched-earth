@@ -67,7 +67,7 @@ int  g_setup_keys[6];                   /* 0xd08e */
 int  g_setup_tank;                      /* 0xd09a */
 int  g_setup_page_slider;               /* 0xd09c */
 int  g_setup_name;                      /* 0xd09e */
-Dialog *g_setup_dialogs[2];             /* 0xd0a0 */
+Dialog *g_setup_dialogs[3];             /* 0xd0a0 */
 int  g_setup_page;                      /* 0xd0ac: 0 = computer, 1 = human */
 
 extern void draw_small_icon(int x, int y, int icon, int color); /* 0x1f71:0210 */
