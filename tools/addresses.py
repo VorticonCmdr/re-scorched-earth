@@ -59,8 +59,9 @@ class Addresses:
     def word(self, x):
         return struct.unpack_from("<H", self.img, x)[0]
 
-    def module(self, name, o, placed):
-        """placed: (segment, start, end, image address, function, full public name, inline).
+    def module(self, name, o, placed, data=()):
+        """data: (segment, length, image address) of the module's _DATA.
+        placed: (segment, start, end, image address, function, full public name, inline).
 
         An inline virtual function is in the OBJ of every module that uses its class, and
         the linker keeps one copy: only that copy's own code addresses can be right."""
@@ -71,6 +72,8 @@ class Addresses:
             self.defs[x] = full
             if inline:
                 self.copies.setdefault(x, {}).setdefault(name, [])
+        placed = placed + [(si, 0, n, x, "_DATA", None, False) for si, n, x in data]
+        code = [t for t in placed if t[5]]
         for r in o.refs:
             if r["target"] in omf.FP_SECOND:
                 continue
@@ -85,7 +88,7 @@ class Addresses:
             add = (struct.unpack_from("<H", d, i)[0] + r["disp"]) & 0xFFFF
             loc = r["loc"]
             if loc == 3:                                # far pointer
-                if d[i - 1] == 0x9A and self.img[e - 1] != 0x9A:    # call made near by TLINK
+                if fn != "_DATA" and d[i - 1] == 0x9A and self.img[e - 1] != 0x9A:    # call made near by TLINK
                     got = e + 4 + struct.unpack_from("<h", self.img, e + 2)[0]
                 else:
                     got = self.word(e + 2) * 16 + self.word(e)
@@ -98,11 +101,11 @@ class Addresses:
                 self.segs.append((r, self.word(e), site))
                 t = r["target"]
                 if r["kind"] != 2:
-                    code = t is not None and o.segs[t]["name"].endswith("_TEXT")
-                    want = {self.para(y) for s, p, q, y, f, u, v in placed if s == t} if code else {0x4F38}
+                    text = t is not None and o.segs[t]["name"].endswith("_TEXT")
+                    want = {self.para(y) for s, p, q, y, f, u, v in code if s == t} if text else {0x4F38}
                     if self.word(e) not in want:
                         bad.append("segment %04x in %s:%s+%x is not that of its own %s" %
-                                        ((self.word(e),) + site + ("code" if code else "data",)))
+                                        ((self.word(e),) + site + ("code" if text else "data",)))
                 continue
             else:
                 self.bad.append("unknown fixup type %d in %s:%s+%x" % ((loc,) + site)); continue
@@ -115,8 +118,8 @@ class Addresses:
             t = r["target"]
             sec = o.segs[t]["name"] if t is not None else "DGROUP"
             if sec.endswith("_TEXT"):                   # code address in the module itself
-                near = {(y - p - 16 * self.para(y)) & 0xFFFF for s, p, q, y, f, u, v in placed if s == t}
-                far = {y - p for s, p, q, y, f, u, v in placed if s == t}
+                near = {(y - p - 16 * self.para(y)) & 0xFFFF for s, p, q, y, f, u, v in code if s == t}
+                far = {y - p for s, p, q, y, f, u, v in code if s == t}
                 if (got - add not in far) if loc == 3 else ((got - add) & 0xFFFF not in near):
                     bad.append("code address %x (%s+%x) in %s:%s+%x is not in its own module" %
                                     ((got, sec, add) + site))

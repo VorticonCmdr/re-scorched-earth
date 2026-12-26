@@ -23,7 +23,7 @@ which pads jump tables, unless its build line says -a-.
 import sys, os, re, struct, glob, shutil
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import omf, exe, addresses
+import omf, exe, addresses, layout
 RB = os.path.join(ROOT, "toolchain", "dos", "RB")
 SRC = sorted(glob.glob(os.path.join(ROOT, "src", "*.c")) +
              glob.glob(os.path.join(ROOT, "src", "*.cpp")) +
@@ -181,6 +181,7 @@ def type_info(o, x):
 def check(only, verbose, private=False):
     syms = symbols(); addrs = sorted(syms)
     book = addresses.Addresses(IMG, syms, plain)
+    data = layout.Layout(IMG, book)
     good = {}; bad = []; missing = []; dup = []
     for m, p in modules():
         name = os.path.splitext(os.path.basename(p))[0]
@@ -271,7 +272,8 @@ def check(only, verbose, private=False):
             placed.append((si, a, whole, x, n, full[0], virtual(si)))
             if verbose:
                 print("ok  %-13s %-32s %s %5d %s" % (name, n, syms[x][0], b - a, note))
-        book.module(name, o, placed)
+        book.module(name, o, placed, data.sections(name, o))
+        data.module(name, o)
     for x, name, n, k, gap in dup:
         if x in good:
             continue                # the kept copy is checked in full in its own module
@@ -286,10 +288,17 @@ def check(only, verbose, private=False):
     wrong = book.finish()
     for t in wrong:
         print("ADR", t)
+    wrong_data = data.finish(not only)
+    for t in sorted(wrong_data):
+        print("DATA %-13s %s" % t)
     print("%d functions byte-exact, %d bytes; %d not matching; %d modules without OBJ" %
           (len(good), sum(v[2] for v in good.values()), len(bad), len(missing)))
     print("%d addresses checked: %d names lead to more than one place, %d differences from the symbol "
           "list or the public names, %d other" % (book.count, book.two, book.names, len(wrong) - book.two - book.names))
+    print("%d data bytes checked, %d of them addresses: %d differ; %d sections in more than one piece%s; %d failures" %
+          (data.bytes, data.fixed, data.differ, len(book.private_gaps()),
+           "" if only else "; %d data names, %d not defined in exactly one module" %
+           (data.names, sum("defined in" in t[1] for t in wrong_data)), len(wrong_data)))
     if private:
         print("own data sections that do not lie in one piece (base in 5f38: references, offsets in our section):")
         for m, sec, parts in book.private_gaps():
@@ -304,7 +313,7 @@ def check(only, verbose, private=False):
         extra = [syms[x][1] for x in good if x not in game]
         print("%d of %d game functions byte-exact, %d bytes; besides them: %s" %
               (len(game & set(good)), len(game), sum(good[x][2] for x in game & set(good)), ", ".join(extra) or "none"))
-    return not (bad or missing or wrong)
+    return not (bad or missing or wrong or wrong_data)
 
 
 if __name__ == "__main__":
