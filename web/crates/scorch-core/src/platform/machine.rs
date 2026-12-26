@@ -203,16 +203,17 @@ impl Machine {
 
     /// C: `time`, in local time
     pub fn time(&mut self) -> i32 {
-        self.spend(Work::ReadTicks);
         let seconds = u64::from(self.start_time) + self.clock.nanoseconds() / 1_000_000_000;
+        self.spend(Work::ReadTicks);
         i32::try_from(seconds).unwrap_or(i32::MAX)
     }
 
     /// C: `biostime(0)`, ticks since midnight
     pub fn bios_time(&mut self) -> i32 {
-        self.spend(Work::ReadTicks);
         let midnight = u64::from(self.start_time % 86_400) * 1_193_182 / 65_536;
-        i32::try_from(midnight + self.clock.bios_ticks()).unwrap_or(i32::MAX)
+        let ticks = midnight + self.clock.bios_ticks();
+        self.spend(Work::ReadTicks);
+        i32::try_from(ticks).unwrap_or(i32::MAX)
     }
 
     #[must_use]

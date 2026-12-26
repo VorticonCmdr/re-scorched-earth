@@ -295,6 +295,17 @@ def human(s):
     s.call("pointer_set_pos", 100, 200); s.mouse(500, 3); s.mouse(600, 0); s.call("human_turn")
 
 
+@scene(start=ready("human_turn", types=[0, 1, 3], tanks=(0, 1, 2), cfg_fast_computers=0))
+def menu_keys(s):
+    """the keys that open the System Menu in a turn, which Esc closes; Ctrl is 1D, Alt 38"""
+    change(s, cfg_play_mode=2, g_fast_mode=0)
+    for with_, k in ((None, 0x3B), (0x38, 0x1F), (0x1D, 0x2E), (0x1D, 0x10), (0x1D, 0x1F), (None, 0x10)):
+        current(s, 0); s.call("draw_player_status", P(0)); t = 200
+        for c in ([with_] if with_ else []) + [k, k | 0x80] + ([with_ | 0x80] if with_ else []):
+            s.key(t, c); t += 50
+        press(s, 1500, ESC, ENTER, ENTER, gap=800); s.call("human_turn"); pause(s, 3000)
+
+
 @scene(start=ready(cfg_talking_tanks=2, cfg_talk_probability=100, cfg_fast_computers=0))
 def talking(s):
     m = s.m

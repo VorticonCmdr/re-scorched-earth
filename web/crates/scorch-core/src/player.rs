@@ -133,6 +133,21 @@ pub struct Player {
     pub shield: i16,
 }
 
+impl Player {
+    /// A place in `g_players` before somebody plays there
+    #[must_use]
+    pub fn unused() -> Self {
+        let zeros = || Table::new(10);
+        Self {
+            grudge_game: zeros(),
+            grudge_round: zeros(),
+            not_a_target: zeros(),
+            inventory: Table::new(48),
+            ..Self::default()
+        }
+    }
+}
+
 /// `type_hidden` of a player whose type is a secret
 pub const HIDDEN: i16 = -2;
 

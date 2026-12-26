@@ -268,7 +268,7 @@ impl State {
             item_auto_defense: 0,
             item_fuel_tank: 0,
             item_contact_trigger: 0,
-            players: Table::new(10),
+            players: Table::from(vec![Player::unused(); 10]),
             dirt_red: 0,
             dirt_green: 0,
             dirt_blue: 0,
@@ -301,7 +301,7 @@ impl State {
             weapon_count: 0,
             accessory_count: 0,
             first_turn_slot: 0,
-            player_order: Table::new(10),
+            player_order: Table::from(vec![PlayerId::NOBODY; 10]),
             blast_texture_width: 0,
             blast_texture_height: 0,
         }
@@ -811,7 +811,7 @@ pub fn prepare_weapon_settings(g: &mut Game) {
 }
 
 /// `system_menu_key_hook` (33a1:1241): F1, Alt-S, Ctrl-C and Ctrl-Q open the System Menu
-fn system_menu_key_hook(g: &mut Game, key: i16, shift: i16) -> i16 {
+pub fn system_menu_key_hook(g: &mut Game, key: i16, shift: i16) -> i16 {
     if g.game.in_key_hook {
         return key;
     }

@@ -5,7 +5,7 @@
 //! comments.attack_comments, comments.die_comments, computer.ai_types (only the names are loaded), config.config_name, config.config_file,
 //! controlpanel.panel_win, dbgprintf.debug_fp, dialog.arena, dialog.next_dialog,
 //! dialog.drag_saved, firewall.debug_file, game.players, game.teams,
-//! keyboard.kb_hook, keyboard.kb_player_keys, plasma.plasma_texture,
+//! keyboard.kb_player_keys, plasma.plasma_texture,
 //! rankings.rankings_close_time (see `TIME_ZONE`), playersetup.setup_dialogs, rankings.rankings_dialogs, shield.shield_types (only the items), shop.max_cash, shop.max_interest, tankpanel.saved_area,
 //! videomodes.video_modes
 //!
@@ -23,6 +23,7 @@ use scorch_core::digger::Tunnel;
 use scorch_core::dirtcolumns::DirtColumns;
 use scorch_core::environment::{DefaultLand, Land, Terrain};
 use scorch_core::exe::FarPtr;
+use scorch_core::game::system_menu_key_hook;
 use scorch_core::guidance::{homing_step, horz_guidance_step, lazy_boy_step};
 use scorch_core::keyboard::{kb_poll_ascii, kb_poll_scan};
 use scorch_core::liquid::Drop;
@@ -71,6 +72,8 @@ const SKY_ROW_COLORS: usize = 0x6242;
 const SKY_BITMAP: usize = 0x6246;
 const DIRT_COLUMNS: usize = 0xce18;
 const MENU_GET_KEY: usize = 0x6ff6;
+/// null, or `system_menu_key_hook`
+const KB_HOOK: usize = 0xd0b4;
 const RAW_KEY_FN: usize = 0xf056;
 const POINTER_ARROW: usize = 0x703a;
 const POINTER_SAVED: usize = 0xf1f8;
@@ -1083,6 +1086,10 @@ impl Snapshot {
         g.machine.rand.state = u32::take(self.data(RAND_STATE));
         // what kb_install has chosen
         g.keyboard.old_int9 = self.pointer(DGROUP + RAW_KEY_FN).is_some();
+        g.keyboard.kb_hook = match self.pointer(DGROUP + KB_HOOK) {
+            Some(_) => Some(system_menu_key_hook),
+            None => None,
+        };
         g.dialog.raw_key_fn = g.keyboard.old_int9.then_some(kb_poll_scan);
         g.dialog.menu_get_key = match self.pointer(DGROUP + MENU_GET_KEY) {
             Some(MENU_GET_KEY_DOS) => menu_get_key_dos,
