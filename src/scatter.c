@@ -8,15 +8,16 @@
  * skips out-of-range cells, and reports each in-range cell exactly once.
  */
 
-extern int g_scat_x0;              /* 0xce1c : x origin           */
-extern int g_scat_y0;              /* 0xce1e : y origin           */
-extern int g_scat_xmax;            /* 0xce20 : x extent           */
-extern int g_scat_ymax;            /* 0xce22 : y extent           */
-extern unsigned long g_scat_index;      /* 0xce24 : current index      */
-extern unsigned long g_scat_interleave; /* 0xce28 : X/Y bit selector   */
-extern unsigned long g_scat_end;        /* 0xce2c : one past last index */
-extern int g_scat_totbits;         /* 0xce30 : xbits + ybits      */
-extern int g_scat_xsmaller;        /* 0xce32 : xbits < ybits      */
+
+int g_scat_x0;                          /* 0xce1c : x origin           */
+int g_scat_y0;                          /* 0xce1e : y origin           */
+int g_scat_xmax;                        /* 0xce20 : x extent           */
+int g_scat_ymax;                        /* 0xce22 : y extent           */
+unsigned long g_scat_index;             /* 0xce24 : current index      */
+unsigned long g_scat_interleave;        /* 0xce28 : X/Y bit selector   */
+unsigned long g_scat_end;               /* 0xce2c : one past last index */
+int g_scat_totbits;                     /* 0xce30 : xbits + ybits      */
+int g_scat_xsmaller;                    /* 0xce32 : xbits < ybits      */
 
 /* scatter_bit_width (2676:0003): number of bits needed to hold x (signed). */
 scatter_bit_width(x)
